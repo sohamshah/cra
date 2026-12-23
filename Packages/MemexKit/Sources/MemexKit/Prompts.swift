@@ -71,15 +71,14 @@ public enum Prompts {
         .init(name: "quiz", about: "Questions to test me", prompt: "Ask me five questions that test whether I understood this page, hardest last. Don't give the answers until I reply."),
     ]
 
-    public static func journal(_ day: DaySummary) -> String {
-        """
-        Write the entry for this day in my reading journal, from the record below. Three to six sentences in the second person: what you were trying to find out, what you read most, what it said, \
-        and what was left open. Name pages and cite them as [p123]. No headings, no praise, nothing the record doesn't show.
-
-        <memory>
-        \(clean(MemoryTools.describe(day)))
-        </memory>
-        """
+    /// `room`: the characters the model takes in one prompt.
+    public static func journal(_ day: DaySummary, room: Int = .max) -> String {
+        let ask = """
+            Write the entry for this day in my reading journal, from the record below. Three to six sentences in the second person, as a friend would tell it: \
+            what you were after, the pages that took most of the time and what each one said, and what connects them. Say what a page found or claimed, not that it was read. \
+            Cite a page as [p123]. The record doesn't show what was finished or understood, so leave that out. No headings, no praise, nothing the record doesn't show.
+            """
+        return "\(ask)\n\n<memory>\n\(clean(MemoryTools.describe(day, saying: true)).prefix(max(0, room - ask.count - 40)))\n</memory>"
     }
 
     /// The ids an answer cites, in order.

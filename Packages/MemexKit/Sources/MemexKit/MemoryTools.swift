@@ -108,18 +108,25 @@ public struct MemoryTools: Sendable {
         }
     }
 
-    /// A day in words, for a model or a terminal.
-    public static func describe(_ day: DaySummary) -> String {
+    /// A day in words, for a model or a terminal; `saying` adds what the pages looked at longest said.
+    public static func describe(_ day: DaySummary, saying: Bool = false) -> String {
         guard day.visits > 0 else { return "Nothing was browsed on \(self.day(day.day))." }
         var out = "\(self.day(day.day)): \(day.pages) pages, \(Int(day.seconds / 60)) minutes\n"
         if !day.topics.isEmpty { out += "Mostly about: \(day.topics.prefix(8).map(\.name).joined(separator: ", "))\n" }
         let clock = DateFormatter()
         clock.dateFormat = "HH:mm"
+        let longest = saying ? Set(day.trails.flatMap(\.steps).filter { $0.seconds >= 20 }.sorted { $0.seconds > $1.seconds }.prefix(14).map(\.page.id)) : []
+        // The same words on two pages are the site's own, not the page's.
+        let abouts = Dictionary(day.trails.flatMap(\.steps).map { ($0.page.about, Set([$0.page.id])) }, uniquingKeysWith: { $0.union($1) })
         for trail in day.trails.reversed() {
             out += "\n\(clock.string(from: trail.start)) \(trail.title) (\(Int(trail.seconds / 60)) min)\n"
             if !trail.searches.isEmpty { out += "  searched: \(trail.searches.prefix(6).joined(separator: "; "))\n" }
             for step in trail.steps.filter({ !$0.page.kind.isPassing }).prefix(15) {
                 out += String(repeating: "  ", count: step.depth + 1) + "- [p\(step.page.id)] \(step.page.displayTitle) (\(step.page.host), \(Int(step.seconds)) s)\n"
+                let gist = !step.page.summary.isEmpty ? step.page.summary : abouts[step.page.about]?.count == 1 ? step.page.about : ""
+                if longest.contains(step.page.id), !gist.isEmpty {
+                    out += String(repeating: "  ", count: step.depth + 2) + "says: \(gist.split(whereSeparator: \.isNewline).joined(separator: " ").prefix(260))\n"
+                }
             }
         }
         return out

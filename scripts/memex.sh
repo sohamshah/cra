@@ -5,8 +5,9 @@
 #   scripts/memex.sh adopt          copy Cra's profile (tabs, history, sign-ins, extensions) into Memex's data folder
 #   scripts/memex.sh start          adopt if there is a Cra profile and Memex has none, install if needed, and open it
 #   scripts/memex.sh sync           merge upstream's changes, which bring Chromium's security fixes, then build
-# MEMEX_SIGN_IDENTITY=<name> signs with a certificate instead of ad hoc; macOS then keeps what it was allowed from one
-# build to the next.
+# Signed ad hoc unless a code signing certificate is named, once: git config memex.signIdentity "<its name>". One made in
+# Keychain Access will do. Saved sign-ins and passwords are then encrypted with a secret in the Keychain, and macOS keeps
+# what the app was allowed from one build to the next.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 NAME=Memex
@@ -25,8 +26,11 @@ holder() {
 }
 
 build() {
+  local identity
+  identity="$(git config --get memex.signIdentity || true)"
   CRA_APP_NAME="$NAME" CRA_BUNDLE_ID="$BUNDLE_ID" CRA_APP_ICON=resources/Memex.icon \
-    CRA_VERSION="${CRA_VERSION:-0.1.0}" CRA_SIGN_IDENTITY="${MEMEX_SIGN_IDENTITY:--}" scripts/build.sh release
+    CRA_VERSION="${CRA_VERSION:-0.1.0}" CRA_SIGN_IDENTITY="${identity:--}" CRA_SIGN_LOCAL="$([ -n "$identity" ] && echo 1 || echo 0)" \
+    scripts/build.sh release
 }
 
 install_app() {
@@ -78,5 +82,5 @@ case "${1:-build}" in
     git fetch upstream
     git merge --no-edit upstream/main
     build ;;
-  *) sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2 ;;
+  *) sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2 ;;
 esac

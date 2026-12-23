@@ -154,6 +154,9 @@ cp -R resources/l10n "$APP/Contents/Resources/l10n"
 cp -R resources/live-folder-plugins "$APP/Contents/Resources/live-folder-plugins"
 
 IDENTITY="${CRA_SIGN_IDENTITY:--}"
+# CRA_SIGN_LOCAL=1: CRA_SIGN_IDENTITY is a certificate of one's own, with no team. Signed without the hardened runtime,
+# which would refuse to load the frameworks of an app that has none, and not to be notarized.
+LOCAL_SIGN="${CRA_SIGN_LOCAL:-0}"
 REUSE_FW=0
 REUSE_SPARKLE=0
 FW_NAME="Cra Framework"
@@ -279,8 +282,8 @@ done
 # then notarizes the result.
 sign() {  # sign <path> [entitlements]
   local target="$1" ent="${2:-}"
-  if [ "$IDENTITY" = "-" ]; then
-    codesign --force --sign - "$target"
+  if [ "$IDENTITY" = "-" ] || [ "$LOCAL_SIGN" = 1 ]; then
+    codesign --force --sign "$IDENTITY" "$target"
   else
     local args=(--force --sign "$IDENTITY" --options runtime --timestamp)
     [ -n "$ent" ] && args+=(--entitlements "$ent")
@@ -422,7 +425,9 @@ if [ "$CLOUDKIT_RELEASE" = 1 ]; then
   grep -q '<string>CloudKit</string>' <<<"$claimed" && grep -q '<key>com.apple.developer.aps-environment</key>' <<<"$claimed" ||
     { echo "CloudKit sync: the signed app doesn't claim CloudKit and aps-environment" >&2; exit 1; }
 fi
-if [ "$IDENTITY" != "-" ]; then
+if [ "$LOCAL_SIGN" = 1 ]; then
+  codesign --verify --deep --strict "$APP"
+elif [ "$IDENTITY" != "-" ]; then
   codesign --verify --deep --strict --verbose=2 "$APP"
   # No hardened-runtime exception beyond Chrome's: JIT for the Renderer and GPU helpers, Widevine's for the plain one (#1793).
   scripts/check-hardened-runtime.sh "$APP"

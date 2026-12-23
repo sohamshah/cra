@@ -67,7 +67,7 @@ enum SafeStorage {
         loadedKey = mockKey
         keyLoaded = true
         keyLock.unlock()
-        guard profileIsFree, isSignedByTeam, frameworkUsesCraItem, let secret = keychainSecret() else { return }
+        guard profileIsFree, isSignedWithCertificate, frameworkUsesCraItem, let secret = keychainSecret() else { return }
         let newKey = ChromiumCrypto.key(fromSecret: secret)
         guard migrate(to: newKey) else { return }
         try? FileManager.default.createDirectory(at: AppPaths.chromiumCache, withIntermediateDirectories: true)
@@ -106,16 +106,21 @@ enum SafeStorage {
         return secret
     }
 
-    /// Signed with a Developer ID (a team), so the Keychain keeps trusting Cra across updates.
-    private static var isSignedByTeam: Bool {
+    /// Signed with a certificate, a Developer ID or one of the user's own, so the Keychain keeps trusting Cra across
+    /// updates. An ad-hoc signature is another one each build.
+    private static var isSignedWithCertificate: Bool {
         var code: SecCode?
         var staticCode: SecStaticCode?
-        var info: CFDictionary?
         guard SecCodeCopySelf([], &code) == errSecSuccess, let code,
-              SecCodeCopyStaticCode(code, [], &staticCode) == errSecSuccess, let staticCode,
-              SecCodeCopySigningInformation(staticCode, SecCSFlags(rawValue: kSecCSSigningInformation), &info) == errSecSuccess
-        else { return false }
-        return (info as? [String: Any])?[kSecCodeInfoTeamIdentifier as String] is String
+              SecCodeCopyStaticCode(code, [], &staticCode) == errSecSuccess, let staticCode else { return false }
+        return hasCertificate(staticCode)
+    }
+
+    static func hasCertificate(_ code: SecStaticCode) -> Bool {
+        var info: CFDictionary?
+        guard SecCodeCopySigningInformation(code, SecCSFlags(rawValue: kSecCSSigningInformation), &info) == errSecSuccess,
+              let info = info as? [String: Any] else { return false }
+        return info[kSecCodeInfoTeamIdentifier as String] is String || (info[kSecCodeInfoCertificates as String] as? [Any])?.isEmpty == false
     }
 
     /// A framework that still looks for "Chromium Safe Storage" would make its own secret

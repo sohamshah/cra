@@ -108,7 +108,7 @@ struct MemexTodayView: View {
         MemexColumn(title: "") {
             HStack(alignment: .firstTextBaseline) {
                 Text(isToday ? "Today" : date.formatted(.dateTime.weekday(.wide).day().month(.wide))).font(.system(size: MemexLook.Size.title, weight: .semibold))
-                if let day, day.visits > 0 { Text("\(day.pages) pages · \(MemexText.time(day.seconds))").foregroundStyle(.secondary) }
+                if let day, day.visits > 0 { Text("\(day.pages) page\(day.pages == 1 ? "" : "s") · \(MemexText.time(day.seconds))").foregroundStyle(.secondary) }
                 Spacer()
                 Button { move(-1) } label: { Image(systemName: "chevron.left") }.help("Previous Day").accessibilityLabel("Previous Day")
                 Button { move(1) } label: { Image(systemName: "chevron.right") }.disabled(isToday).help("Next Day").accessibilityLabel("Next Day")
@@ -185,7 +185,7 @@ private struct MemexActivity: View {
                     .frame(maxWidth: .infinity, maxHeight: 38, alignment: .bottom)
                     .contentShape(Rectangle())
                     .onTapGesture { pick(day.day) }
-                    .help("\(day.day.formatted(date: .abbreviated, time: .omitted)): \(day.pages) pages, \(MemexText.time(day.seconds))")
+                    .help("\(day.day.formatted(date: .abbreviated, time: .omitted)): \(day.pages) page\(day.pages == 1 ? "" : "s"), \(MemexText.time(day.seconds))")
             }
         }
         .accessibilityElement()

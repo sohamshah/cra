@@ -49,6 +49,7 @@ final class MemexService {
 
     @ObservationIgnored private let fetcher = PageFetcher()
     @ObservationIgnored private var lastBackup = Date.distantPast
+    @ObservationIgnored private var journalTries = 0
 
     static let tick: TimeInterval = 5
     /// Without a key or the pointer this long, nobody is reading; a page of text takes longer than a glance.
@@ -298,8 +299,8 @@ extension MemexService {
                         self?.activity = "Reading imported pages"
                         if try await store.fillIn(8, with: fetcher).read > 0 { self?.hasNews = true }
                     }
-                    if settings.digests { try await self?.digestSome(store) }
-                    if settings.journal { try await self?.writeJournal(store, reader) }
+                    if settings.digests { _ = try await self?.digestSome(store) }
+                    if settings.journal { try await self?.writeJournal(store, reader, digesting: settings.digests) }
                     if settings.backups { try await self?.backUp(store, paths) }
                 }
             } catch is CancellationError {} catch { CraLog.note("memex: background work stopped: \(error)") }
@@ -307,10 +308,11 @@ extension MemexService {
         }
     }
 
-    private func digestSome(_ store: MemexStore) async throws {
+    private func digestSome(_ store: MemexStore) async throws -> Int {
         #if canImport(FoundationModels)
-        guard #available(macOS 26.0, *), OnDeviceProvider.isAvailable else { return }
-        for (page, body) in try await store.waitingForDigest(limit: 3) {
+        guard #available(macOS 26.0, *), OnDeviceProvider.isAvailable else { return 0 }
+        let waiting = try await store.waitingForDigest(limit: 3)
+        for (page, body) in waiting {
             activity = "Reading \(page.displayTitle)"
             do {
                 try await store.save(PageDigester().digest(title: page.title, body: body), page: page.id)
@@ -321,24 +323,32 @@ extension MemexService {
             }
             hasNews = true
         }
+        return waiting.count
+        #else
+        return 0
         #endif
     }
 
-    private func writeJournal(_ store: MemexStore, _ reader: MemexReader) async throws {
+    private func writeJournal(_ store: MemexStore, _ reader: MemexReader, digesting: Bool) async throws {
         guard let yesterday = Calendar.current.date(byAdding: .day, value: -1, to: Calendar.current.startOfDay(for: Date())),
-              try await store.setting("journal") != MemexReader.dayName(yesterday) else { return }
-        try await store.set("journal", MemexReader.dayName(yesterday))
+              journalTries < 3, try await store.setting("journal") != MemexReader.dayName(yesterday) else { return }
         let day = try await reader.day(yesterday)
-        guard day.pages >= 5, day.seconds > 300 else { return }
-        #if canImport(FoundationModels)
-        guard #available(macOS 26.0, *), OnDeviceProvider.isAvailable else { return }
-        activity = "Writing yesterday's journal"
-        try await writeJournal(day, with: OnDeviceProvider(), named: "On this Mac")
-        #endif
+        if day.pages >= 5, day.seconds > 300 {
+            #if canImport(FoundationModels)
+            guard #available(macOS 26.0, *), OnDeviceProvider.isAvailable else { return }
+            journalTries += 1
+            // The entry says what the pages said, which it takes from their digests.
+            if digesting { for _ in 0..<8 where try await digestSome(store) == 0 { break } }
+            activity = "Writing yesterday's journal"
+            try await writeJournal(reader.day(yesterday), with: OnDeviceProvider(), named: "On this Mac")
+            #endif
+        }
+        try await store.set("journal", MemexReader.dayName(yesterday))
+        journalTries = 0
     }
 
     func writeJournal(_ day: DaySummary, with provider: AssistantProvider, named name: String) async throws {
-        let prompt = String(Prompts.journal(day).prefix(provider.room))
+        let prompt = Prompts.journal(day, room: provider.room)
         let text = try await provider.answer(.init(system: Prompts.memory(now: Date(), lookups: false), messages: [.init(.user, prompt)], memory: false))
         guard !text.isEmpty else { return }
         try await store?.write(journal: text, day: day.day, by: name)

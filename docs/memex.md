@@ -70,15 +70,29 @@ claude mcp add memex -- /Applications/Memex.app/Contents/MacOS/memex mcp
 ## Build and update
 
 ```sh
+scripts/memex.sh start     # the first time: builds, copies Cra's profile, installs and opens Memex
 scripts/memex.sh           # build/Memex/Memex.app
 scripts/memex.sh install   # also copies it to /Applications
 scripts/memex.sh adopt     # copies Cra's profile: tabs, history, sign-ins, extensions
 scripts/memex.sh sync      # merges upstream, then builds
 ```
 
-Memex has its own bundle id and data folder, so it runs beside Cra. `adopt` copies Cra's profile, brings its history into the graph, and leaves the original as it was. macOS asks once if Memex may use the Keychain item “Cra Safe Storage”: the copied sign-ins are encrypted with it.
+Memex has its own bundle id and data folder, so it runs beside Cra. `adopt` copies Cra's profile, brings its history into the graph, and leaves the original as it was.
 
 A copy that you build does not update itself. Chromium's security fixes arrive through upstream, so run `scripts/memex.sh sync` often. A build without `CRA_GOOGLE_API_KEY` has no Google Safe Browsing warnings ([release.md](release.md)).
+
+### Sign it with a certificate
+
+Without a certificate, the build is signed ad hoc. Cra then encrypts saved cookies and passwords with a fixed, public key, because the Keychain cannot recognise the app from one build to the next. Any program that can read the profile can read them.
+
+Name a certificate once to fix this. A self-signed one is enough: Keychain Access ▸ Certificate Assistant ▸ Create a Certificate, type *Code Signing*.
+
+```sh
+git config memex.signIdentity "<name of the certificate>"
+scripts/memex.sh install
+```
+
+At its next start, Memex encrypts the saved sign-ins again with a secret in the Keychain. macOS can ask once if Memex may use “Cra Safe Storage”.
 
 ## Tests
 

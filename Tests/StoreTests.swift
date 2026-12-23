@@ -13217,6 +13217,13 @@ enum StoreTests {
         SafeStorage.prepare(profileIsFree: false)
         expect(!SafeStorage.usesKeychain, "without marker, SafeStorage uses mock keychain")
         expect(SafeStorage.key == ChromiumCrypto.key(fromSecret: "mock_password"), "mock keychain returns mock key")
+        // This test is signed ad hoc and Finder by Apple: only a certificate lets the Keychain know a copy again.
+        var own: SecCode?, ownStatic: SecStaticCode?, finder: SecStaticCode?
+        SecCodeCopySelf([], &own)
+        own.map { _ = SecCodeCopyStaticCode($0, [], &ownStatic) }
+        SecStaticCodeCreateWithPath(URL(fileURLWithPath: "/System/Library/CoreServices/Finder.app") as CFURL, [], &finder)
+        expect(ownStatic.map(SafeStorage.hasCertificate) == false, "an ad-hoc signature has no certificate")
+        expect(finder.map(SafeStorage.hasCertificate) == true, "a signed app has one")
 
         // With marker: sets usesKeychain without reading Keychain during prepare.
         expect(fm.createFile(atPath: marker.path, contents: Data()), "marker file created")
