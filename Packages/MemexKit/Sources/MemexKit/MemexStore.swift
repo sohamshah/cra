@@ -70,7 +70,7 @@ public actor MemexStore {
     private func upsertPage(_ address: PageAddress, raw: String, title: String, at: Date, space: String, folder: String, source: String) throws -> Int64 {
         if let known = try db.first("SELECT id, title FROM pages WHERE key = ?", address.key) {
             let id = known.int("id")
-            if !title.isEmpty, title != known.text("title") { try setTitle(title, page: id) }
+            if Self.improves(title, on: known.text("title"), address: raw) { try setTitle(title, page: id) }
             if !space.isEmpty { try db.run("UPDATE pages SET space = ?, folder = ? WHERE id = ?", space, folder, id) }
             return id
         }
@@ -95,10 +95,19 @@ public actor MemexStore {
         try db.run("UPDATE documents SET title = ? WHERE page = ?", title, page)
     }
 
+    /// Whether `title` is worth putting in place of `known`. A PDF's tab goes by its file and a loading page by its address,
+    /// each time it opens: neither takes the place of a name.
+    static func improves(_ title: String, on known: String, address: String) -> Bool {
+        func isOnlyAnAddress(_ text: String) -> Bool {
+            !text.contains(" ") && (text.lowercased().hasSuffix(".pdf") || text.contains(".") && address.localizedCaseInsensitiveContains(text) || text.contains("://"))
+        }
+        return !title.isEmpty && title != known && (known.isEmpty || !isOnlyAnAddress(title) || isOnlyAnAddress(known))
+    }
+
     /// The title a page set after its visit was recorded.
     public func retitle(address raw: String, title: String) throws {
-        guard !title.isEmpty, !rules.keepsOut(text: title), let address = PageAddress(raw),
-              let known = try db.first("SELECT id, title FROM pages WHERE key = ?", address.key), known.text("title") != title else { return }
+        guard !rules.keepsOut(text: title), let address = PageAddress(raw), let known = try db.first("SELECT id, title FROM pages WHERE key = ?", address.key),
+              Self.improves(title, on: known.text("title"), address: raw) else { return }
         try db.transaction { try setTitle(title, page: known.int("id")) }
     }
 

@@ -11,6 +11,8 @@ struct MemexGraphView: View {
     @State private var panStart: CGSize?
     @State private var zoom = 1.0
     @State private var zoomStart: Double?
+    /// The view is as `fit` left it: nobody has moved it or zoomed since.
+    @State private var isFitted = false
     @State private var hovered: Int?
     @State private var span = 0
     @State private var loaded = false
@@ -26,10 +28,10 @@ struct MemexGraphView: View {
                 }
                 .contentShape(Rectangle())
                 .gesture(drag(space.size))
-                .gesture(MagnifyGesture().onChanged { value in zoomStart = zoomStart ?? zoom; zoom = min(4, max(0.25, (zoomStart ?? 1) * value.magnification)) }.onEnded { _ in zoomStart = nil })
+                .gesture(MagnifyGesture().onChanged { value in zoomStart = zoomStart ?? zoom; zoom = min(4, max(0.25, (zoomStart ?? 1) * value.magnification)); isFitted = false }.onEnded { _ in zoomStart = nil })
                 .onContinuousHover { phase in if case .active(let point) = phase { hovered = node(at: point, space.size) } else { hovered = nil } }
                 .onAppear { area = space.size }
-                .onChange(of: space.size) { area = space.size }
+                .onChange(of: space.size) { area = space.size; if isFitted { fit(layout) } }
                 .accessibilityLabel("Graph of \(graph.nodes.count) names and pages. People & Topics lists the same names.")
             }
             HStack {
@@ -37,14 +39,21 @@ struct MemexGraphView: View {
                     Picker("Span", selection: $span) { Text("All time").tag(0); Text("Year").tag(365); Text("Month").tag(30); Text("Week").tag(7) }.pickerStyle(.segmented).labelsHidden().fixedSize()
                 } else { Button { open(MemexAddress(.graph)) } label: { Label("Whole Graph", systemImage: "chevron.left") } }
                 Spacer()
-                ForEach(EntityKind.allCases.filter { kind in graph.nodes.contains { $0.kind == .entity(kind) } }, id: \.self) { kind in
-                    HStack(spacing: 4) { Circle().fill(MemexText.color(kind)).frame(width: 7, height: 7); Text(MemexText.name(kind)) }.font(.system(size: MemexLook.Size.caption)).foregroundStyle(.secondary)
-                }
+                // Left out where it doesn't fit: People & Topics says the same in words.
+                ViewThatFits(in: .horizontal) { legend; Color.clear.frame(width: 0, height: 0) }
             }.padding(16)
             if loaded, graph.nodes.isEmpty { MemexEmpty(title: "The graph is empty", detail: "It grows from the pages you read: each name on them is a point, joined to the names it appears with.").padding(40).padding(.top, 30) }
         }
         .task(id: "\(entity ?? 0) \(span)") { await load(keeping: false) }
         .onChange(of: service.revision) { Task { await load(keeping: true) } }
+    }
+
+    private var legend: some View {
+        HStack {
+            ForEach(EntityKind.allCases.filter { kind in graph.nodes.contains { $0.kind == .entity(kind) } }, id: \.self) { kind in
+                HStack(spacing: 4) { Circle().fill(MemexText.color(kind)).frame(width: 7, height: 7); Text(MemexText.name(kind)) }.font(.system(size: MemexLook.Size.caption)).foregroundStyle(.secondary)
+            }
+        }.lineLimit(1).fixedSize()
     }
 
     private func load(keeping: Bool) async {
@@ -68,6 +77,7 @@ struct MemexGraphView: View {
         let room = CGSize(width: max(200, area.width - 150), height: max(200, area.height - 130))
         zoom = min(2.2, max(0.35, min(room.width / max(box.width, 1), room.height / max(box.height, 1))))
         pan = CGSize(width: -box.midX * zoom, height: -box.midY * zoom + 14)
+        isFitted = true
     }
 
     private func place(_ index: Int, _ size: CGSize) -> CGPoint {
@@ -90,7 +100,9 @@ struct MemexGraphView: View {
                     guard moved > 3 else { return }
                     layout.move(index, to: .init(x: (value.location.x - size.width / 2 - pan.width) / zoom, y: (value.location.y - size.height / 2 - pan.height) / zoom))
                     layout.warm(0.3)
-                } else if let start = panStart { pan = CGSize(width: start.width + value.translation.width, height: start.height + value.translation.height) }
+                } else if let start = panStart { pan = CGSize(width: start.width + value.translation.width, height: start.height + value.translation.height)
+                    if moved > 3 { isFitted = false }
+                }
             }
             .onEnded { value in
                 if let index = layout.held, hypot(value.translation.width, value.translation.height) <= 3, graph.nodes.indices.contains(index) {

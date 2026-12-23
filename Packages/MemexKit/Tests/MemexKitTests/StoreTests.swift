@@ -127,6 +127,30 @@ struct Fixture {
         #expect(try await f.reader.search("papers").first?.id == page.id)
     }
 
+    @Test func aFileNameNeverTakesATitlesPlace() async throws {
+        let f = try Fixture(), paper = "https://arxiv.org/pdf/1706.03762"
+        try await f.visit(paper, "1706.03762v7.pdf", id: 1)
+        try await f.store.retitle(address: paper, title: "Attention Is All You Need")
+        try await f.visit(paper, "1706.03762v7.pdf", id: 2)
+        try await f.store.retitle(address: paper, title: "arxiv.org/pdf/1706.03762")
+        #expect(try await f.reader.page(address: paper)?.title == "Attention Is All You Need")
+        try await f.store.retitle(address: paper, title: "Attention Is All You Need (v8)")
+        #expect(try await f.reader.page(address: paper)?.title == "Attention Is All You Need (v8)")
+        #expect(MemexStore.improves("Next.js", on: "Home", address: "https://nextjs.org/"))
+    }
+
+    @Test func crasOwnHistoryComesIn() async throws {
+        let f = try Fixture()
+        let file = f.folder.appendingPathComponent("history.json")
+        try """
+            [{"url":"https://a.com/1","title":"One","lastVisit":"2026-01-02T03:04:05Z","visitCount":7,"typedCount":1,"profiles":["x"]},
+             {"url":"https://www.google.com/search?q=swift+actors","title":"swift actors - Google Search","lastVisit":"2026-01-02T03:04:05Z","visitCount":2}]
+            """.write(to: file, atomically: true, encoding: .utf8)
+        #expect(try await f.store.bring(file: file, from: "cra") == .init(added: 1, searches: 1))
+        let page = try #require(try await f.reader.page(address: "https://a.com/1"))
+        #expect(page.visits == 7 && page.lastSeen == MemexDates.parse("2026-01-02T03:04:05Z") && page.source == "cra")
+    }
+
     @Test func aBackupIsWhole() async throws {
         let f = try Fixture()
         try await f.visit("https://a.com/x", "Kept", id: 1, text: "walnut")

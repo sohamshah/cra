@@ -449,11 +449,13 @@ extension MemexService {
         if front != address { front = address }
     }
 
-    /// Memex's tab: the one there is in this window's space, or a new one.
+    /// Memex's tab in this window's space, on the page it was left at, or a new one. From that tab itself: Today.
     func showHome() {
         guard let app, let main = app.main, !main.isIncognito else { return }
         let space = main.focusedSpaceID
-        if let tab = app.store.reusableTab(for: MemexAddress(.today).url, in: space, fresh: true, window: main.windowID) { app.store.selectTab(tab, in: space, window: main.windowID) }
+        let tabs = app.store.visibleTabs(in: space).filter { MemexAddress.matches($0.tab?.url ?? "") }.map(\.id)
+        if let front = tabs.first(where: { main.browsers.visibleTabIDs.contains($0) }) { browser(of: front)?.loadURL(MemexAddress(.today).url) }
+        else if let tab = tabs.first { app.store.selectTab(tab, in: space, window: main.windowID) }
         else { open(MemexAddress(.today)) }
         main.window?.makeKeyAndOrderFront(nil)
     }

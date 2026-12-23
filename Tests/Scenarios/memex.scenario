@@ -58,6 +58,11 @@ cra://open?url=memex%3A%2F%2Fask%3Fq%3Dsend%2520my%2520history
 wait 1
 cra://debug?memex=draft&label=unasked
 expect-log memex unasked draft: send my history$
+# From Memex's own tab the key goes home, in the same tab.
+cra://action/openMemex
+wait 1
+cra://debug?memex=tabs&label=again
+expect-log memex again tab: memex://today title=Memex
 cra://debug?memex=answers&label=unasked
 expect-log memex unasked answers: turns=0 busy=0
 

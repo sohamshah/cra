@@ -28,17 +28,21 @@ public struct ImportedPage: Codable, Sendable, Equatable {
         case firstSeen = "first_seen", lastSeen = "last_seen"
     }
 
+    /// What Cra's history.json calls them.
+    private enum HistoryKeys: String, CodingKey { case lastVisit, visitCount }
+
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        func moment(_ key: CodingKeys) -> Double? {
+        let history = try decoder.container(keyedBy: HistoryKeys.self)
+        func moment<Key>(_ key: Key, in c: KeyedDecodingContainer<Key>) -> Double? {
             if let number = try? c.decodeIfPresent(Double.self, forKey: key) { return number }
             guard let text = try? c.decodeIfPresent(String.self, forKey: key) else { return nil }
             return MemexDates.parse(text)?.timeIntervalSince1970
         }
         url = try c.decodeIfPresent(String.self, forKey: .url) ?? ""
         title = try c.decodeIfPresent(String.self, forKey: .title)
-        (firstSeen, lastSeen) = (moment(.firstSeen), moment(.lastSeen))
-        visits = try c.decodeIfPresent(Int.self, forKey: .visits)
+        (firstSeen, lastSeen) = (moment(.firstSeen, in: c), moment(.lastSeen, in: c) ?? moment(.lastVisit, in: history))
+        visits = try c.decodeIfPresent(Int.self, forKey: .visits) ?? history.decodeIfPresent(Int.self, forKey: .visitCount)
         space = try c.decodeIfPresent(String.self, forKey: .space)
         folder = try c.decodeIfPresent(String.self, forKey: .folder)
         topic = try c.decodeIfPresent(String.self, forKey: .topic)
@@ -111,7 +115,7 @@ extension MemexStore {
         return result
     }
 
-    /// Reads a file of JSON lines. A line that can't be read is counted and passed over.
+    /// Reads a file of JSON lines, or Cra's history.json (one array). A line that can't be read is counted and passed over.
     public func bring(file: URL, from source: String) throws -> ImportResult {
         var total = ImportResult()
         var batch: [ImportedPage] = []
@@ -121,7 +125,16 @@ extension MemexStore {
             total.added += r.added; total.known += r.known; total.keptOut += r.keptOut; total.searches += r.searches; total.unreadable += r.unreadable
             batch.removeAll(keepingCapacity: true)
         }
-        for line in try Data(contentsOf: file, options: .mappedIfSafe).split(separator: UInt8(ascii: "\n")) where !line.isEmpty {
+        let data = try Data(contentsOf: file, options: .mappedIfSafe)
+        if data.first(where: { !" \n\r\t".utf8.contains($0) }) == UInt8(ascii: "[") {
+            batch = try decoder.decode([ImportedPage].self, from: data).map { page in
+                guard page.search == nil, let asked = SearchAddress(page.url) else { return page }
+                return ImportedPage(url: "", lastSeen: page.lastSeen, visits: page.visits, search: asked.query, engine: asked.engine)
+            }
+            try flush()
+            return total
+        }
+        for line in data.split(separator: UInt8(ascii: "\n")) where !line.isEmpty {
             guard let page = try? decoder.decode(ImportedPage.self, from: line) else { total.unreadable += 1; continue }
             batch.append(page)
             if batch.count == 2000 { try flush() }
