@@ -234,7 +234,7 @@ final class ExtensionSidePanelController: NSObject, @preconcurrency CraBrowserDe
 
     var isShowing: Bool { shownSlot != nil || own != nil }
 
-    /// A view of the app's own in the card instead of an extension's page (Memex's panel).
+    /// A view of the app's own in the card instead of an extension's page (Blas's panel).
     private(set) var own: NSView?
 
     func showOwn(_ view: NSView, name: String, icon: NSImage?) {

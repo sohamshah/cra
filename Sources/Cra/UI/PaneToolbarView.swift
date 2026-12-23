@@ -259,7 +259,7 @@ final class PaneToolbarView: NSView {
             (m.lead, m.host, m.path) = (address.lead, address.host, address.path)
             // An easel's bar shows its name (Arc 1.172.1).
             if Easel.id(fromURL: t.url) != nil { m.lead = ""; m.host = item.displayTitle; m.path = "" }
-            if MemexAddress.matches(t.url) { m.lead = ""; m.host = ForkIdentity.name; m.path = "" }
+            if BlasAddress.matches(t.url) { m.lead = ""; m.host = ForkIdentity.memory; m.path = "" }
         }
         m.protectedMedia = m.tabID.flatMap { ui.navState(for: $0).protectedMedia }
         m.compass = SafariEngineNotice.showsCompass(service: m.protectedMedia, webEngine: PageEngines.defaultEngine) ? m.protectedMedia : nil

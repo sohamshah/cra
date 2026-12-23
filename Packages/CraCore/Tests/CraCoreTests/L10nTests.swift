@@ -524,10 +524,10 @@ struct L10nTests {
 
     @Test func aCopyUnderAnotherNameSaysItsOwn() {
         var catalog = L10nCatalog(language: "da", strings: ["Quit Cra?": "Slut Cra?"])
-        catalog.appName = "Memex"
+        catalog.appName = "Blas"
         L10n.using(catalog) {
-            #expect(L10n.tr("Quit Cra?") == "Slut Memex?")
-            #expect(L10n.lookup("Set Cra as Cra's default") == "Set Memex as Memex's default")
+            #expect(L10n.tr("Quit Cra?") == "Slut Blas?")
+            #expect(L10n.lookup("Set Cra as Cra's default") == "Set Blas as Blas's default")
             #expect(L10n.tr("Close \("Cra docs")") == "Close Cra docs")
             #expect(L10n.tr("Crash in CraDev, 100%") == "Crash in CraDev, 100%")
         }

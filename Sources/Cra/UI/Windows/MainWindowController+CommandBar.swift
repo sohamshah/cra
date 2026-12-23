@@ -336,7 +336,7 @@ extension MainWindowController {
                 DesignGalleryWindow.shared.show()
                 return
             }
-            if MemexAddress.matches(url) {
+            if BlasAddress.matches(url) {
                 store.createTab(url: url, select: true, window: windowID)
                 return
             }

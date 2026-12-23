@@ -16,7 +16,7 @@ cd "$(dirname "$0")/.."
 OUT="${1:?usage: scripts/compile-app-icon.sh <out dir>}"
 mkdir -p "$OUT"
 OUT="$(cd "$OUT" && pwd)"
-ICON="$PWD/${CRA_APP_ICON:-resources/AppIcon.icon}"  # another icon for a build under another name (scripts/memex.sh)
+ICON="$PWD/${CRA_APP_ICON:-resources/AppIcon.icon}"  # another icon for a build under another name (scripts/blas.sh)
 # The same inputs make the same files, so they are kept in build/app-icon-cache/<stamp>: the Xcode, the macOS that draws
 # the pictures, CRA_RELEASE, the icon's files and these two scripts (scripts/build.sh's stamp). The build and CraCore's
 # icon tests then compile it once a change, not each time.

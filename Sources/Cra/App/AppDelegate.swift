@@ -299,7 +299,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         if startOnNewTab { logWhatEndsTheNewTabStart() }
         // Before any page is made: an easel's tab opens its canvas.
         EaselBrowser.register()
-        MemexBrowser.register()
+        BlasBrowser.register()
         CaptureOverlay.easels = { EaselFiles.all().map { CaptureMenuLayout.Destination(id: $0.id, title: $0.title) } }
         CaptureEditors.make = { frame, image in CaptureEditorView(frame: frame, image: image) }
         EaselBrowser.registerServices(self)
@@ -350,7 +350,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         installCommandFileWatcher()
         handoff.start()
         MCPServer.shared.start(app: self)
-        MemexService.shared.start(app: self)
+        BlasService.shared.start(app: self)
         composition.startPeriodicWork(autoArchived: { [weak self] in self?.noteAutoArchived($0) }) { [weak self] in self?.sleepIdleTabs() }
         composition.sync.keybindingsChanged = { [weak self] in self?.bindings.reloadOverrides() }
         composition.sync.changeOpenEasel = { EaselFiles.changeOpen($0, $1) }
@@ -3616,11 +3616,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         case "viewDownloads": main.toggleLibrary(.downloads)
         case "viewMedia": main.showLibrary(.media)
         case "viewEasels": main.showLibrary(.easels)
-        case "openMemex": MemexService.shared.showHome()
-        case "askMemex": MemexService.shared.togglePanel()
-        case "saveToMemex": MemexService.shared.saveSelection()
-        case "forgetSiteMemex": MemexService.shared.forgetSiteInFront()
-        case "pauseMemex": MemexService.shared.togglePause()
+        case "openBlas": BlasService.shared.showHome()
+        case "askBlas": BlasService.shared.togglePanel()
+        case "saveToBlas": BlasService.shared.saveSelection()
+        case "forgetSiteBlas": BlasService.shared.forgetSiteInFront()
+        case "pauseBlas": BlasService.shared.togglePause()
         case "viewBoosts": main.showLibrary(.boosts)
         case "goBack": main.goBack()
         case "goForward": main.currentBrowser?.goForward()
@@ -4057,7 +4057,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         window.addItem(std(L10n.tr("Minimize Window"), #selector(NSWindow.performMiniaturize(_:)), "m", beforePage: true))
         window.addItem(std(L10n.tr("Zoom"), #selector(NSWindow.performZoom(_:))))
         window.addItem(.separator())
-        for id in ["openMemex", "askMemex", "saveToMemex", "forgetSiteMemex", "pauseMemex"] { window.addItem(item(id)) }
+        for id in ["openBlas", "askBlas", "saveToBlas", "forgetSiteBlas", "pauseBlas"] { window.addItem(item(id)) }
         window.addItem(.separator())
         window.addItem(item("openLibrary")); window.addItem(item("viewDownloads")); window.addItem(item("viewEasels")); window.addItem(item("viewMedia")); window.addItem(item("viewBoosts"))
         window.addItem(.separator())

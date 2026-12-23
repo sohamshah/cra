@@ -58,7 +58,7 @@ if [ "${CRA_ENGINE_TEST:-}" = 1 ]; then
   EXE=CraEngine
 fi
 # CRA_APP_NAME builds under another name, in a folder of its own (build/<name>/<name>.app), so Cra.app and its dSYMs
-# stay as they are; CRA_BUNDLE_ID and CRA_APP_ICON (an Icon Composer file) go with it (scripts/memex.sh).
+# stay as they are; CRA_BUNDLE_ID and CRA_APP_ICON (an Icon Composer file) go with it (scripts/blas.sh).
 [ -n "${CRA_APP_NAME:-}" ] && FINAL_APP="$(dirname "$FINAL_APP")/$CRA_APP_NAME/$CRA_APP_NAME.app"
 scripts/fetch-sparkle.sh
 
@@ -94,8 +94,8 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" "$APP/Contents/Framewor
 # Clones (copy on write) where the volume allows: the debug binary is ~90 MB.
 cp -c "$BIN/Cra" "$APP/Contents/MacOS/$EXE" 2>/dev/null || cp "$BIN/Cra" "$APP/Contents/MacOS/$EXE"
 cp -c "$BIN/CraPluginHost" "$APP/Contents/MacOS/CraPluginHost" 2>/dev/null || cp "$BIN/CraPluginHost" "$APP/Contents/MacOS/CraPluginHost"
-# The knowledge graph's command (Sources/memex): for a terminal, and for assistants over MCP.
-cp -c "$BIN/memex" "$APP/Contents/MacOS/memex" 2>/dev/null || cp "$BIN/memex" "$APP/Contents/MacOS/memex"
+# The knowledge graph's command (Sources/blas): for a terminal, and for assistants over MCP.
+cp -c "$BIN/blas" "$APP/Contents/MacOS/blas" 2>/dev/null || cp "$BIN/blas" "$APP/Contents/MacOS/blas"
 sed -e "s/__VERSION__/$VERSION/" -e "s/__BUILD__/$BUILD_NUMBER/" resources/Info.plist > "$APP/Contents/Info.plist"
 # CRA_BUNDLE_ID builds under another identifier: a test build signed with one's own team and
 # a provisioning profile for it (docs/release.md, "iCloud sync"). The data folder stays Cra's,
@@ -214,7 +214,7 @@ PINCH_HELPER="$APP/Contents/Helpers/CraPinchHelper.app"
 scripts/pinch-helper.sh "$BIN/CraPinchHelper" "$APP" "$VERSION" "$BUILD_NUMBER"
 
 # Every executable must run on the CPU this build is for (Sparkle was thinned above).
-for exe in "$APP/Contents/MacOS/$EXE" "$APP/Contents/MacOS/CraPluginHost" "$APP/Contents/MacOS/memex" \
+for exe in "$APP/Contents/MacOS/$EXE" "$APP/Contents/MacOS/CraPluginHost" "$APP/Contents/MacOS/blas" \
            "$DOCK_TILE/Contents/MacOS/CraDockTile" "$PINCH_HELPER/Contents/MacOS/CraPinchHelper" \
            "$APP/Contents/Frameworks/$FW_NAME.framework/$FW_NAME" \
            "$APP/Contents/Frameworks/Sparkle.framework/Versions/B/Sparkle"; do
@@ -225,17 +225,17 @@ if [ "$CONFIG" = release ]; then
   scripts/strip-release-binaries.sh "$STAGE/dSYMs" \
     --exec "$APP/Contents/MacOS/$EXE" \
     --exec "$APP/Contents/MacOS/CraPluginHost" \
-    --exec "$APP/Contents/MacOS/memex" \
+    --exec "$APP/Contents/MacOS/blas" \
     --exec "$PINCH_HELPER/Contents/MacOS/CraPinchHelper" \
     --dylib "$DOCK_TILE/Contents/MacOS/CraDockTile"
 fi
 # Three checks that only read Cra's own binaries, at once; the build fails after all three if any failed.
 CHECK_PIDS=()
 # Cra's own binaries carry the SDK they were built with, so AppKit gives them this macOS's windows (#876).
-scripts/check-sdk-version.sh "$APP/Contents/MacOS/$EXE" "$APP/Contents/MacOS/CraPluginHost" "$APP/Contents/MacOS/memex" \
+scripts/check-sdk-version.sh "$APP/Contents/MacOS/$EXE" "$APP/Contents/MacOS/CraPluginHost" "$APP/Contents/MacOS/blas" \
   "$DOCK_TILE/Contents/MacOS/CraDockTile" "$PINCH_HELPER/Contents/MacOS/CraPinchHelper" & CHECK_PIDS+=($!)
 # No call to a symbol a beta of the newest macOS can lack: 0.1.59's Date <= crashed on a macOS 27.2 beta.
-scripts/check-weak-imports.sh "$APP/Contents/MacOS/$EXE" "$APP/Contents/MacOS/CraPluginHost" "$APP/Contents/MacOS/memex" \
+scripts/check-weak-imports.sh "$APP/Contents/MacOS/$EXE" "$APP/Contents/MacOS/CraPluginHost" "$APP/Contents/MacOS/blas" \
   "$DOCK_TILE/Contents/MacOS/CraDockTile" "$PINCH_HELPER/Contents/MacOS/CraPinchHelper" & CHECK_PIDS+=($!)
 # Agents run `Cra --mcp` in their own sandbox, where nothing from Cra.app may be mapped (crash-mcp-bridge-sandboxed-launch).
 # A binary that already passed isn't launched again (about 2 s of a build with nothing changed); a release always launches it.
@@ -257,7 +257,7 @@ for pid in "${CHECK_PIDS[@]}"; do wait "$pid" || CHECKS_FAILED=1; done
 # Sparkle loads through @rpath, so that path comes first: syspolicy_check calls it a fatal "Bad Load Command" and
 # macOS's malware check could fail on a Mac without that Xcode (GitHub #720, 0.1.54 for Intel). It goes before
 # signing; nothing in the bundle may point outside it and the system after that.
-scripts/check-load-paths.sh --strip "$APP/Contents/MacOS/$EXE" "$APP/Contents/MacOS/CraPluginHost" "$APP/Contents/MacOS/memex" \
+scripts/check-load-paths.sh --strip "$APP/Contents/MacOS/$EXE" "$APP/Contents/MacOS/CraPluginHost" "$APP/Contents/MacOS/blas" \
   "$DOCK_TILE/Contents/MacOS/CraDockTile" "$PINCH_HELPER/Contents/MacOS/CraPinchHelper"
 scripts/check-load-paths.sh "$APP"
 
@@ -325,7 +325,7 @@ if [ "$REUSE_SPARKLE" = 0 ]; then
   sign_bg "$SPARKLE/Versions/B/Updater.app"
 fi
 sign_bg "$APP/Contents/MacOS/CraPluginHost"
-sign_bg "$APP/Contents/MacOS/memex"
+sign_bg "$APP/Contents/MacOS/blas"
 sign_bg "$DOCK_TILE"
 sign_bg "$PINCH_HELPER"
 sign_wait

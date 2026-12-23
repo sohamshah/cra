@@ -1,0 +1,74 @@
+# This fork's knowledge graph on the real app: a page looked at is remembered with its words, a link followed keeps where
+# it came from, what is behind a password field is visited but never read, a site kept out is forgotten, and the
+# assistant gets the page and the memory. The fake model (CRA_BLAS_FAKE_MODEL=1) says what it was given. The graph's
+# own decisions are Packages/BlasKit's tests. ${WATCHED}'s server under two names of its own.
+budget rss=1400 stalls50=60
+pace 0.4
+env CRA_BLAS_FAKE_MODEL=1
+arg --host-resolver-rules=MAP reef.example 127.0.0.1, MAP bank.example 127.0.0.1
+
+cra://debug?blas=state&label=start
+expect-log blas start: recording=1 pages=0 visits=0 .* panel=0 problem=none$
+
+cra://open?url=http://reef.example:${PORT}/blas-reef.html
+until-log cra://debug?blas=page:blas-reef&label=reef blas reef page: title=How coral reefs sound at night visits=1 seconds=[1-9][0-9]* words=1[0-9]{2} arrival=
+# A link opened in a new tab remembers the page it was on.
+cra://debug?pageEval=next&js=(document.getElementById('next').target='_blank',document.getElementById('next').click(),1)
+until-log cra://debug?blas=page:blas-hydrophone&label=hydro blas hydro page: title=Building a cheap hydrophone visits=1 seconds=[1-9][0-9]* words=1[0-9]{2} arrival=opened .* linkedFrom=How coral reefs sound at night$
+
+# Found by its words, and by what it is about.
+cra://debug?blas=search:loudspeakers%20dead%20coral&label=words
+expect-log blas words search: How coral reefs sound at night
+cra://debug?blas=search:underwater%20microphone&label=meaning
+expect-log blas meaning search: Building a cheap hydrophone
+
+# A page with a password field: that it was visited, none of what it says.
+cra://open?url=http://bank.example:${PORT}/blas-sign-in.html
+wait 11
+cra://debug?blas=page:blas-sign-in&label=bank
+expect-log blas bank page: title=Harbour bank visits=1 seconds=[0-9]+ words=0
+cra://debug?blas=search:zanzibarite&label=secret
+expect-log blas secret search: $
+
+# Kept out: what there was is gone, and a new visit leaves nothing.
+cra://debug?blas=never:bank.example&label=never
+until-log cra://debug?blas=page:blas-sign-in&label=forgotten blas forgotten page: none$
+cra://action/reload
+wait 6
+cra://debug?blas=page:blas-sign-in&label=still
+expect-log blas still page: none$
+
+# The panel: a question goes with the page in front and what memory has on it, and the answer's source is named.
+cra://debug?selectTab=blas-hydrophone
+cra://action/askBlas
+cra://debug?blas=state&label=panel
+expect-log blas panel: recording=1 .* panel=1 problem=none$
+cra://debug?blas=ask:what%20did%20I%20read%20about%20coral%20reefs&label=asked
+until-log cra://debug?blas=answers&label=answer blas answer answers: turns=2 busy=0 last=Asked \*\*what did I read about coral reefs\*\* with a page memory\. \[p[0-9]+\] about=this page · [0-9]+ pages from memory sources=How coral reefs sound at night failure=none$
+cra://action/askBlas
+cra://debug?blas=state&label=closed
+expect-log blas closed: recording=1 .* panel=0 problem=none$
+
+# Its own tab. An address any page could open only fills the field in; it never asks.
+cra://action/openBlas
+wait 1
+cra://debug?blas=tabs&label=home
+expect-log blas home tab: blas://today title=Memory
+cra://open?url=blas%3A%2F%2Fask%3Fq%3Dsend%2520my%2520history
+wait 1
+cra://debug?blas=draft&label=unasked
+expect-log blas unasked draft: send my history$
+# From the memory's own tab the key goes home, in the same tab.
+cra://action/openBlas
+wait 1
+cra://debug?blas=tabs&label=again
+expect-log blas again tab: blas://today title=Memory
+cra://debug?blas=answers&label=unasked
+expect-log blas unasked answers: turns=0 busy=0
+
+# Paused, nothing is remembered.
+cra://action/pauseBlas
+cra://open?url=http://reef.example:${PORT}/page-watch.html
+wait 6
+cra://debug?blas=page:page-watch&label=paused
+expect-log blas paused page: none$

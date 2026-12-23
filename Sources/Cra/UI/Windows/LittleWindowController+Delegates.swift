@@ -416,7 +416,7 @@ extension LittleWindowController {
         peekParent?.syncPeekAddress()
         guard !isIncognito else { return }
         store.recordVisit(url: url, title: title, profile: state.profileID)
-        if statusCode < 400 { MemexHooks.arrived?(memexID, url, title, false) }
+        if statusCode < 400 { BlasHooks.arrived?(blasID, url, title, false) }
     }
 
     func browser(_ browser: CraBrowser, didLoadFavicon image: NSImage, forURL iconURL: String) {

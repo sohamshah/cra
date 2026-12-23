@@ -1,4 +1,4 @@
-> **This is a personal fork of [Cra](https://github.com/crabrowser/cra).** It adds Memex: a memory of the pages you visit, a graph of what is in them, and an assistant that answers from it. See [docs/memex.md](docs/memex.md). The rest of this page is Cra's own. For the browser itself, use Cra.
+> **This is a personal fork of [Cra](https://github.com/crabrowser/cra).** It adds Blas: a memory of the pages you visit, a graph of what is in them, and an assistant that answers from it. See [docs/blas.md](docs/blas.md). The rest of this page is Cra's own. For the browser itself, use Cra.
 
 <p align="center">
   <img src="brand/cra-segments-icon.svg" alt="Cra logo" width="128" height="128">

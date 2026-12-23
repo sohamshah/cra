@@ -20,7 +20,7 @@ public struct L10nCatalog: @unchecked Sendable {
     /// The counted texts each of those files has in a form that reads one whole number (`L10nPlurals.safeKeys`).
     let pluralKeys: Set<String>
     let englishPluralKeys: Set<String>
-    /// The name a copy built under another one goes by, put where the texts say Cra (scripts/memex.sh); nil for Cra.
+    /// The name a copy built under another one goes by, put where the texts say Cra (scripts/blas.sh); nil for Cra.
     public var appName: String?
 
     /// The pseudo-language (`CRA_PSEUDO_L10N=1`): every looked-up text comes back accented, longer and in brackets,

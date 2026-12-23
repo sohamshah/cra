@@ -2857,7 +2857,7 @@ final class BrowserManager: NSObject, @preconcurrency CraBrowserDelegate, WebKit
               rt.historyTitle.movedWithinPage(to: url, replaced: replaced, at: clock.now) else { return }
         // The document's title until the page sets the new page's, as Chromium's entry keeps it.
         store.recordVisit(url: url, title: browser.currentTitle, profile: store.profileID(item: id))
-        MemexHooks.arrived?(id, url, browser.currentTitle, true)
+        BlasHooks.arrived?(id, url, browser.currentTitle, true)
     }
 
     func browser(_ browser: CraBrowser, didFinishLoadingURL url: String, title: String, statusCode: Int) {
@@ -2895,7 +2895,7 @@ final class BrowserManager: NSObject, @preconcurrency CraBrowserDelegate, WebKit
         if url.hasPrefix("chrome://settings") { watchClearBrowsingData(browser, item: id) }
         store.recordVisit(url: url, title: title.isEmpty ? (store.item(id)?.tab?.savedTitle ?? "") : title, profile: store.profileID(item: id))
         // An error page or a refusal isn't something visited.
-        if statusCode < 400, runtimes[id]?.errorPageTitle.namesTab != false { MemexHooks.arrived?(id, url, title, false) }
+        if statusCode < 400, runtimes[id]?.errorPageTitle.namesTab != false { BlasHooks.arrived?(id, url, title, false) }
     }
 
     /// A page that loaded without reporting a title names the tab by its own `document.title` (#1560): one without a
@@ -3281,7 +3281,7 @@ final class BrowserManager: NSObject, @preconcurrency CraBrowserDelegate, WebKit
     func noteExplicitNavigation(_ tabID: UUID) {
         redirectStates[tabID] = nil
         runtimes[tabID]?.addressLoad = true
-        MemexHooks.typed?(tabID)
+        BlasHooks.typed?(tabID)
     }
 
     private func isRouteSpaceAvailable(_ sid: UUID) -> Bool {
