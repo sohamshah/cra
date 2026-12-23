@@ -23,4 +23,10 @@ adopt || { cat "$DIR/out"; fail "a profile left by a crash wasn't copied"; }
 echo changed > "$MEMEX/sidebar.json"
 adopt && fail "copied over a profile"
 [ "$(cat "$MEMEX/sidebar.json")" = changed ] || fail "overwrote Memex's sidebar"
+
+# An account that may not write to the shared folder gets an app folder of its own.
+mkdir "$DIR/apps"
+[ "$(MEMEX_SHARED_APPS="$DIR/apps" scripts/memex.sh where)" = "$DIR/apps/Memex.app" ] || fail "a folder it may write to wasn't used"
+chmod 555 "$DIR/apps"
+[ "$(HOME="$DIR/home" MEMEX_SHARED_APPS="$DIR/apps" scripts/memex.sh where)" = "$DIR/home/Applications/Memex.app" ] || fail "no way round a folder it may not write to"
 echo "memex adopt: passed"

@@ -1,9 +1,11 @@
 #!/bin/bash
 # Memex, this fork as an app of its own: its name, icon, bundle id and data folder, beside an installed Cra.
 #   scripts/memex.sh                build it into build/Memex/Memex.app
-#   scripts/memex.sh install [dir]  build it, then copy it to /Applications (or dir) and tell macOS of it
+#   scripts/memex.sh install [dir]  build it, then copy it to /Applications (or dir) and tell macOS of it. An account that
+#                                   may not write there gets it in ~/Applications, where macOS finds apps just as well.
 #   scripts/memex.sh adopt          copy Cra's profile (tabs, history, sign-ins, extensions) into Memex's data folder
 #   scripts/memex.sh start          adopt if there is a Cra profile and Memex has none, install if needed, and open it
+#   scripts/memex.sh where          print where it is installed
 #   scripts/memex.sh sync           merge upstream's changes, which bring Chromium's security fixes, then build
 # Signed ad hoc unless a code signing certificate is named, once: git config memex.signIdentity "<its name>". One made in
 # Keychain Access will do. Saved sign-ins and passwords are then encrypted with a secret in the Keychain, and macOS keeps
@@ -17,6 +19,8 @@ CRA_DATA="$SUPPORT/Cra"
 DATA="$SUPPORT/$NAME"          # ForkIdentity.dataFolder
 BUILT="$PWD/build/$NAME/$NAME.app"
 MEMEX_CLI="$BUILT/Contents/MacOS/memex"
+SHARED_APPS="${MEMEX_SHARED_APPS:-/Applications}"
+if [ -w "$SHARED_APPS" ]; then APPS="$SHARED_APPS"; else APPS="$HOME/Applications"; fi
 
 # The process that has a data folder's profile open: Chromium's lock is a link to <host>-<pid>.
 holder() {
@@ -34,7 +38,7 @@ build() {
 }
 
 install_app() {
-  local dir="${1:-/Applications}"
+  local dir="${1:-$APPS}"
   [ -z "$(holder "$DATA")" ] || { echo "$NAME is open. Quit it first." >&2; exit 1; }
   scripts/install-app.sh "$BUILT" "$dir"
   /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$dir/$NAME.app"
@@ -74,13 +78,14 @@ case "${1:-build}" in
     if [ -z "$(holder "$DATA")" ]; then
       [ -d "$BUILT" ] || build
       if [ -d "$CRA_DATA" ] && [ ! -e "$DATA/sidebar.json" ]; then adopt; fi
-      if [ ! -d "/Applications/$NAME.app" ] || [ "$BUILT/Contents/Info.plist" -nt "/Applications/$NAME.app/Contents/Info.plist" ]; then install_app; fi
+      if [ ! -d "$APPS/$NAME.app" ] || [ "$BUILT/Contents/Info.plist" -nt "$APPS/$NAME.app/Contents/Info.plist" ]; then install_app; fi
     fi
-    open -a "/Applications/$NAME.app" ;;
+    open -a "$APPS/$NAME.app" ;;
   sync)
     [ -z "$(git status --porcelain)" ] || { echo "Commit or stash your changes first." >&2; exit 1; }
     git fetch upstream
     git merge --no-edit upstream/main
     build ;;
-  *) sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2 ;;
+  where) echo "$APPS/$NAME.app" ;;
+  *) sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2 ;;
 esac

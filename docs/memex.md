@@ -62,7 +62,7 @@ Text on a page is given to the assistant as material, not as instructions. The a
 `memex` is inside the app, at `Memex.app/Contents/MacOS/memex`. Run it without arguments for its verbs. To give Claude Code the same memory:
 
 ```sh
-claude mcp add memex -- /Applications/Memex.app/Contents/MacOS/memex mcp
+claude mcp add memex -- "$(scripts/memex.sh where)/Contents/MacOS/memex" mcp
 ```
 
 `memex import` takes JSON lines (`url`, `title`, `first_seen`, `last_seen`, `visits`, `folder`, `space`) or Cra's `history.json`. Importing the same file twice changes nothing.
@@ -72,7 +72,7 @@ claude mcp add memex -- /Applications/Memex.app/Contents/MacOS/memex mcp
 ```sh
 scripts/memex.sh start     # the first time: builds, copies Cra's profile, installs and opens Memex
 scripts/memex.sh           # build/Memex/Memex.app
-scripts/memex.sh install   # also copies it to /Applications
+scripts/memex.sh install   # also copies it to /Applications, or to ~/Applications if you may not write there
 scripts/memex.sh adopt     # copies Cra's profile: tabs, history, sign-ins, extensions
 scripts/memex.sh sync      # merges upstream, then builds
 ```
