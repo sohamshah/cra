@@ -353,7 +353,9 @@ public struct Boost: Codable, Equatable, Identifiable, Sendable {
     static func compose(_ outer: [[Double]], after inner: [[Double]]) -> [[Double]] {
         (0..<3).map { i in
             (0..<4).map { j in
-                (0..<3).reduce(j == 3 ? outer[i][3] : 0) { $0 + outer[i][$1] * inner[$1][j] }
+                var acc: Double = j == 3 ? outer[i][3] : 0
+                for k in 0..<3 { acc += outer[i][k] * inner[k][j] }
+                return acc
             }
         }
     }

@@ -81,6 +81,9 @@ enum LayerCorners {
 /// The window's corners on macOS 27, one by one (#1819): a view over the whole window whose corners are concentric with
 /// the window's, so at no inset each comes out as the window's own corner there, the rounder one by a rounded screen
 /// corner included. It draws nothing and takes no clicks; the shell lays the pages out again when the corners change.
+// Needs the macOS 27 SDK (Xcode 27); compiled out on older toolchains — both
+// use sites are #available(macOS 27)-guarded, so nothing changes at runtime.
+#if CRA_SDK_MACOS27
 @available(macOS 27.0, *)
 final class WindowCornerProbe: NSView {
     var onChange: (() -> Void)?
@@ -102,3 +105,4 @@ final class WindowCornerProbe: NSView {
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
     override func isAccessibilityElement() -> Bool { false }
 }
+#endif

@@ -615,12 +615,14 @@ final class ShellView: NSView {
         vibrancy.state = .active
         vibrancy.isHidden = true
         addSubview(vibrancy)
+        #if CRA_SDK_MACOS27
         if #available(macOS 27.0, *) {
             let probe = WindowCornerProbe()
             probe.onChange = { [weak self] in self?.needsLayout = true; self?.onWindowCornersChange?() }
             addSubview(probe, positioned: .below, relativeTo: nil)
             cornerProbe = probe
         }
+        #endif
         addSubview(activeAppearance)
         backdropHost.wantsLayer = true
         // A CABackdropLayer only blurs what is behind the window through Core
@@ -1692,7 +1694,9 @@ final class ShellView: NSView {
     /// The window's corners one by one on macOS 27, nil before it, where a window has one radius (#1819).
     var windowCorners: WindowCorners? {
         if let debugWindowCorners { return debugWindowCorners }
+        #if CRA_SDK_MACOS27
         if #available(macOS 27.0, *) { return (cornerProbe as? WindowCornerProbe)?.corners }
+        #endif
         return nil
     }
     /// cra://debug?windowCorners=<tl>,<tr>,<bl>,<br> (#2275): stands in for macOS 27's corners on any macOS, so a scenario
