@@ -395,6 +395,7 @@ enum AskOnPageServiceTests {
             (Old.concurrentRequests(.init(debugDescription: "")), .busy, .generationFailed),
             (Old.decodingFailure(.init(debugDescription: "")), .decoding, .generationFailed),
             (Old.unsupportedGuide(.init(debugDescription: "")), .guide, .generationFailed)]
+#if CRA_SDK_MACOS27
         if #available(macOS 27.0, *) {
             let new: [Case] = [
                 (LanguageModelError.contextSizeExceeded(.init(contextSize: 4_096, tokenCount: 5_000, debugDescription: "")), .contextWindow, .contextOverflow),
@@ -409,6 +410,7 @@ enum AskOnPageServiceTests {
                 (LanguageModelError.timeout(.init(debugDescription: "")), .timeout, .generationFailed)]
             errors += new
         }
+#endif
         for (error, kind, failure) in errors {
             expect(LanguageModelFailure(error) == kind && AskOnPageLocalModel.failure(for: error) as? AskOnPageService.Failure == failure,
                    "\(type(of: error)) \(kind.rawValue) becomes \(failure)")

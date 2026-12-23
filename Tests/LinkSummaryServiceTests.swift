@@ -272,10 +272,12 @@ import FoundationModels
                               LanguageModelSession.GenerationError.refusal(.init(transcriptEntries: []), .init(debugDescription: "refusal"))]
         var overflows: [Error] = [overflow()]
         // What macOS 27's model throws instead.
+#if CRA_SDK_MACOS27
         if #available(macOS 27.0, *) {
             errors.append(LanguageModelError.guardrailViolation(.init(debugDescription: "guardrail")))
             overflows.append(LanguageModelError.contextSizeExceeded(.init(contextSize: 4_096, tokenCount: 5_000, debugDescription: "controlled context overflow")))
         }
+#endif
         for error in errors {
             var calls = 0, resets = 0
             let clock = ManualScheduler()
