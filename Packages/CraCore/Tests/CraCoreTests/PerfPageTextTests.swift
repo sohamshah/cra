@@ -93,17 +93,21 @@ struct PerfPageTextTests {
     }
 
     @Test(.bug("https://github.com/crabrowser/cra/issues/2486")) func eventsAndStatesAreShownInCrasLanguage() {
-        let lines = L10n.using(Self.pseudo) {
-            ["tracking", "modal", "launch", "other"].map { PerfPageText.title(Self.stall($0)) }
-                + [PerfPageText.title(Self.stall("default", freeze: true)), PerfPageText.title(Self.stall("default", .hang, freeze: true)),
-                   PerfPageText.detail(Self.stall("modal", marks: ["a"]))]
-                + ["tracking", "modal", "launch", "default", "common"].map(PerfPageText.loop)
-                + PerfCounter.pageCrashes.union(["unresponsive", "responsive again", "something new"])
-                    .map { PerfPageText.title(Self.event("renderer", $0)) }
-                + [Self.event("runaway", "14.0 GB"), Self.event("load", "error -105"), Self.event("load", "-105")].map(PerfPageText.title)
-                + PerfProcessKind.allCases.filter { $0 != .browser }.map(PerfPageText.name)
-                + [PerfSystemSample.Pressure.normal, .warning, .critical, .unknown].map(PerfPageText.name)
-                + ["nominal", "fair", "serious", "critical", "unknown"].map(PerfPageText.temperature)
+        // Appended line by line: as one sum, Swift 6.3's type checker gives up on it.
+        let lines = L10n.using(Self.pseudo) { () -> [String] in
+            var lines: [String] = ["tracking", "modal", "launch", "other"].map { PerfPageText.title(Self.stall($0)) }
+            lines.append(PerfPageText.title(Self.stall("default", freeze: true)))
+            lines.append(PerfPageText.title(Self.stall("default", .hang, freeze: true)))
+            lines.append(PerfPageText.detail(Self.stall("modal", marks: ["a"])))
+            lines += ["tracking", "modal", "launch", "default", "common"].map(PerfPageText.loop)
+            let renderer: Set<String> = PerfCounter.pageCrashes.union(["unresponsive", "responsive again", "something new"])
+            lines += renderer.map { PerfPageText.title(Self.event("renderer", $0)) }
+            lines += [Self.event("runaway", "14.0 GB"), Self.event("load", "error -105"), Self.event("load", "-105")].map(PerfPageText.title)
+            lines += PerfProcessKind.allCases.filter { $0 != .browser }.map(PerfPageText.name)
+            let pressures: [PerfSystemSample.Pressure] = [.normal, .warning, .critical, .unknown]
+            lines += pressures.map(PerfPageText.name)
+            lines += ["nominal", "fair", "serious", "critical", "unknown"].map(PerfPageText.temperature)
+            return lines
         }
         #expect(L10nPseudo.untranslated(lines) == [])
         #expect(PerfPageText.name(PerfProcessKind.browser) == "Cra")

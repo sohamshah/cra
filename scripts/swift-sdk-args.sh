@@ -5,3 +5,5 @@
 # macOS 26 (GitHub #876). scripts/check-sdk-version.sh catches a binary that still says otherwise.
 MACOS_SDK="$(xcrun --sdk macosx --show-sdk-path)"
 SWIFT_SDK_ARGS=(-Xswiftc -Xclang-linker -Xswiftc -isysroot -Xswiftc -Xclang-linker -Xswiftc "$MACOS_SDK")
+# CRA_SDK_MACOS27 compiles in what needs the macOS 27 SDK's symbols (`#if CRA_SDK_MACOS27`), so an older Xcode still builds.
+if [ "$(xcrun --sdk macosx --show-sdk-version | cut -d. -f1)" -ge 27 ]; then SWIFT_SDK_ARGS+=(-Xswiftc -DCRA_SDK_MACOS27); fi

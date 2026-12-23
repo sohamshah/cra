@@ -13,6 +13,7 @@ enum LanguageModelFailure: String {
 
     /// Nil when the error isn't the model's: a cancellation, or one of Cra's own.
     init?(_ error: any Error) {
+        #if CRA_SDK_MACOS27
         if #available(macOS 27.0, *) {
             switch error {
             case let error as LanguageModelError:
@@ -34,6 +35,7 @@ enum LanguageModelFailure: String {
             default: break
             }
         }
+        #endif
         guard let error = error as? LanguageModelSession.GenerationError else { return nil }
         self = switch error {
         case .exceededContextWindowSize: .contextWindow
