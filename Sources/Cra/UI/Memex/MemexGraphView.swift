@@ -14,6 +14,7 @@ struct MemexGraphView: View {
     @State private var hovered: Int?
     @State private var span = 0
     @State private var loaded = false
+    @State private var area = CGSize(width: 900, height: 700)
     private let service = MemexService.shared
 
     var body: some View {
@@ -27,6 +28,8 @@ struct MemexGraphView: View {
                 .gesture(drag(space.size))
                 .gesture(MagnifyGesture().onChanged { value in zoomStart = zoomStart ?? zoom; zoom = min(4, max(0.25, (zoomStart ?? 1) * value.magnification)) }.onEnded { _ in zoomStart = nil })
                 .onContinuousHover { phase in if case .active(let point) = phase { hovered = node(at: point, space.size) } else { hovered = nil } }
+                .onAppear { area = space.size }
+                .onChange(of: space.size) { area = space.size }
                 .accessibilityLabel("Graph of \(graph.nodes.count) names and pages. People & Topics lists the same names.")
             }
             HStack {
@@ -53,10 +56,18 @@ struct MemexGraphView: View {
         let old = keeping ? Dictionary(uniqueKeysWithValues: zip(graph.nodes.map(\.id), layout.points)) : [:]
         var next = GraphLayout(made, keeping: old)
         // Most of the way before it is shown, so it doesn't burst open.
-        if keeping { next.warm(0.15) } else { next.settle(160); pan = .zero; zoom = made.nodes.count > 60 ? 0.85 : 1 }
+        if keeping { next.warm(0.15) } else { next.settle(220); fit(next) }
         hovered = nil
         graph = made
         layout = next
+    }
+
+    /// The whole graph in view, clear of the controls over it.
+    private func fit(_ layout: GraphLayout) {
+        guard let box = layout.bounds else { return }
+        let room = CGSize(width: max(200, area.width - 150), height: max(200, area.height - 130))
+        zoom = min(2.2, max(0.35, min(room.width / max(box.width, 1), room.height / max(box.height, 1))))
+        pan = CGSize(width: -box.midX * zoom, height: -box.midY * zoom + 14)
     }
 
     private func place(_ index: Int, _ size: CGSize) -> CGPoint {

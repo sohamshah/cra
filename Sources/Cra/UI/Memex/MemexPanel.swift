@@ -58,6 +58,7 @@ final class MemexPanel {
     private(set) lazy var view: NSView = {
         let host = NSHostingView(rootView: MemexPanelView(conversation: conversation))
         host.sizingOptions = []
+        host.safeAreaRegions = []
         return host
     }()
 }

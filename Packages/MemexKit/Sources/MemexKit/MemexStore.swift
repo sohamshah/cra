@@ -25,6 +25,7 @@ public actor MemexStore {
     public func close() { db.close() }
 
     func allows(_ address: String) -> Bool { rules.remembering(address) != .never }
+    func allowsText(_ address: String) -> Bool { rules.remembering(address) == .everything }
     func isKeptOut(_ text: String) -> Bool { rules.keepsOut(text: text) }
 
     // MARK: Visits

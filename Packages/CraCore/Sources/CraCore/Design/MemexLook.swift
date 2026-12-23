@@ -33,8 +33,8 @@ public enum MemexLook {
         /// Of the accent colour, behind a chip that is on.
         public static let chosen = 0.16
         /// An edge or a point the pointer isn't near.
-        public static let edge = 0.06
-        public static let edgeWeight = 0.14
+        public static let edge = 0.1
+        public static let edgeWeight = 0.28
         public static let edgeNear = 0.4
         public static let edgeFaded = 0.04
         public static let pageRing = 0.5

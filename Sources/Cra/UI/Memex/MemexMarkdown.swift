@@ -8,6 +8,8 @@ struct MemexMarkdown: View {
     let text: String
     /// Each cited page's number, by its id.
     var numbers: [Int64: Int] = [:]
+    /// Too narrow for a table's columns: each row is a paragraph of its own.
+    var narrow = false
 
     enum Block: Equatable {
         case heading(Int, String), paragraph(String), item(String, marker: String, level: Int), quote(String), code(String), rule
@@ -31,12 +33,23 @@ struct MemexMarkdown: View {
                 case .code(let source):
                     ScrollView(.horizontal, showsIndicators: false) { Text(source).font(.system(size: MemexLook.Size.note, design: .monospaced)).padding(10) }
                         .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: MemexLook.Radius.row))
+                case .table(let rows) where narrow && (rows.first?.count ?? 0) > 1:
+                    VStack(alignment: .leading, spacing: 10) {
+                        ForEach(Array(rows.dropFirst().enumerated()), id: \.offset) { _, row in
+                            VStack(alignment: .leading, spacing: 3) {
+                                ForEach(Array(row.enumerated()), id: \.offset) { column, cell in
+                                    if column == 0 { Text(inline(cell)).fontWeight(.medium) }
+                                    else if !cell.isEmpty { Text(inline((row.count > 2 ? "\(rows[0].indices.contains(column) ? rows[0][column] : ""): " : "") + cell)).foregroundStyle(.secondary) }
+                                }
+                            }
+                        }
+                    }
                 case .table(let rows):
                     ScrollView(.horizontal, showsIndicators: false) {
                         Grid(alignment: .topLeading, horizontalSpacing: 16, verticalSpacing: 6) {
                             ForEach(Array(rows.enumerated()), id: \.offset) { index, row in
                                 GridRow { ForEach(Array(row.enumerated()), id: \.offset) { _, cell in
-                                    Text(inline(cell)).fontWeight(index == 0 ? .semibold : .regular).frame(maxWidth: 280, alignment: .leading)
+                                    Text(inline(cell)).fontWeight(index == 0 ? .semibold : .regular).fixedSize(horizontal: false, vertical: true).frame(minWidth: 60, maxWidth: 280, alignment: .leading)
                                 } }
                                 if index == 0 { Divider() }
                             }

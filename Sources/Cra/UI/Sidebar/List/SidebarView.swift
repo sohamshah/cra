@@ -1262,7 +1262,7 @@ final class SidebarTopBarView: NSView {
         } else if showsAddress {
             let url = tab?.tab?.url ?? ""
             // The host as people read it: Cyrillic, not Punycode (IDNDisplay, #1148).
-            let host = IDNDisplay.host(URL(string: url)?.host ?? "")
+            let host = MemexAddress.matches(url) ? ForkIdentity.name : IDNDisplay.host(URL(string: url)?.host ?? "")
             // With no tab the field reads its placeholder instead (SidebarAddressField).
             let text = host.isEmpty ? SuggestionEngine.humanURL(url) : host.replacingOccurrences(of: "www.", with: "")
             let ext = ExtensionStore.shared

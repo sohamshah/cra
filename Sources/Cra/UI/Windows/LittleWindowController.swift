@@ -216,6 +216,8 @@ final class LittleWindowController: NSWindowController, NSWindowDelegate, @preco
     /// A Peek over an incognito window (#907): its page is on that window's off-the-record profile, and nothing it
     /// does is kept (history, typed addresses, icons on disk); its page goes to that window when it becomes a tab.
     private(set) var isIncognito = false
+    /// What Memex follows this window's page by, as a tab's id is for a tab.
+    let memexID = UUID()
     let isPeek: Bool
     private(set) weak var peekParent: MainWindowController?
     /// The browser window currently hosting Capture for this window, if any (#835).

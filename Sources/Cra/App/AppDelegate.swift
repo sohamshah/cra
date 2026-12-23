@@ -3619,6 +3619,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         case "openMemex": MemexService.shared.showHome()
         case "askMemex": MemexService.shared.togglePanel()
         case "saveToMemex": MemexService.shared.saveSelection()
+        case "forgetSiteMemex": MemexService.shared.forgetSiteInFront()
         case "pauseMemex": MemexService.shared.togglePause()
         case "viewBoosts": main.showLibrary(.boosts)
         case "goBack": main.goBack()
@@ -4056,7 +4057,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         window.addItem(std(L10n.tr("Minimize Window"), #selector(NSWindow.performMiniaturize(_:)), "m", beforePage: true))
         window.addItem(std(L10n.tr("Zoom"), #selector(NSWindow.performZoom(_:))))
         window.addItem(.separator())
-        for id in ["openMemex", "askMemex", "saveToMemex", "pauseMemex"] { window.addItem(item(id)) }
+        for id in ["openMemex", "askMemex", "saveToMemex", "forgetSiteMemex", "pauseMemex"] { window.addItem(item(id)) }
         window.addItem(.separator())
         window.addItem(item("openLibrary")); window.addItem(item("viewDownloads")); window.addItem(item("viewEasels")); window.addItem(item("viewMedia")); window.addItem(item("viewBoosts"))
         window.addItem(.separator())

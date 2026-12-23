@@ -45,7 +45,7 @@ public struct MemoryTools: Sendable {
 
     private func find(_ raw: String) async throws -> PageRecord {
         let text = raw.trimmingCharacters(in: CharacterSet(charactersIn: "[] \n"))
-        if text.hasPrefix("p"), let id = Int64(text.dropFirst()), let page = try await reader.page(id) { return page }
+        if let id = Int64(text.hasPrefix("p") ? String(text.dropFirst()) : text), let page = try await reader.page(id) { return page }
         if let page = try await reader.page(address: text) { return page }
         throw Failure(message: "No visited page has the id or address \(raw). Search for it first.")
     }

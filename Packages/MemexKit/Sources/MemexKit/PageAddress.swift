@@ -30,6 +30,31 @@ public struct PageAddress: Hashable, Sendable {
     ]
 
     /// nil for what is never a page to remember (a browser's own page, an extension's, a blob).
+    private static let separators = [" - ", " | ", " · ", " — ", " – ", " • ", " :: "]
+    /// Names sites go by that aren't in their addresses.
+    private static let nicknames: Set<String> = ["hacker news", "paper page", "x"]
+
+    /// A title without its site's name at either end: "Gnosticism - Wikipedia" is about Gnosticism.
+    public static func subject(of title: String, host: String) -> String {
+        let labels = host.lowercased().split(separator: ".").dropLast().map(String.init).filter { $0.count > 2 && $0 != "www" }
+        func isSite(_ part: Substring) -> Bool {
+            let words = part.lowercased().split(whereSeparator: { !$0.isLetter && !$0.isNumber })
+            guard !words.isEmpty, words.count < 6 else { return false }
+            if nicknames.contains(words.joined(separator: " ")) { return true }
+            let joined = words.joined()
+            return labels.contains { $0 == joined || (joined.count > 3 && $0.contains(joined)) || (joined.count < 24 && joined.contains($0)) }
+        }
+        var rest = title[...]
+        while let cut = separators.compactMap({ rest.range(of: $0, options: .backwards) }).max(by: { $0.lowerBound < $1.lowerBound }), isSite(rest[cut.upperBound...]) { rest = rest[..<cut.lowerBound] }
+        if let cut = separators.compactMap({ rest.range(of: $0) }).min(by: { $0.lowerBound < $1.lowerBound }), isSite(rest[..<cut.lowerBound]) { rest = rest[cut.upperBound...] }
+        let left = rest.trimmingCharacters(in: .whitespaces)
+        return left.isEmpty ? title : left
+    }
+
+    /// Hosts that only pass a link on.
+    public static func isShortener(_ host: String) -> Bool { shorteners.contains(host) }
+    private static let shorteners: Set<String> = ["t.co", "bit.ly", "lnkd.in", "goo.gl", "tinyurl.com", "ow.ly", "buff.ly", "is.gd", "dub.sh", "rebrand.ly", "youtu.be", "shorturl.at"]
+
     public init?(_ raw: String) {
         guard var parts = URLComponents(string: raw), let scheme = parts.scheme?.lowercased() else { return nil }
         if scheme == "file" {

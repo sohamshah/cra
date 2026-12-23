@@ -100,6 +100,13 @@ public struct GraphLayout: Sendable {
         radii = graph.nodes.map { 4 + 14 * (max(0, $0.weight) / max(heaviest, 0.001)).squareRoot() }
     }
 
+    public var bounds: CGRect? {
+        guard let first = points.first else { return nil }
+        let (left, right) = points.reduce((first.x, first.x)) { (min($0.0, $1.x), max($0.1, $1.x)) }
+        let (top, bottom) = points.reduce((first.y, first.y)) { (min($0.0, $1.y), max($0.1, $1.y)) }
+        return CGRect(x: left, y: top, width: right - left, height: bottom - top)
+    }
+
     public var isSettled: Bool { heat < 0.02 && held == nil }
     public mutating func warm(_ to: Double = 0.4) { heat = max(heat, to) }
     public mutating func move(_ index: Int, to point: Point) { points[index] = point; speed[index] = Point(x: 0, y: 0) }
@@ -114,7 +121,7 @@ public struct GraphLayout: Sendable {
                 if dx == 0, dy == 0 { dx = Double(i - j) * 0.01; dy = 0.01 }
                 let square = max(dx * dx + dy * dy, 25)
                 let distance = square.squareRoot()
-                var push = 1500 / square
+                var push = 2600 / square
                 let room = radii[i] + radii[j] + 10
                 if distance < room { push += (room - distance) * 0.25 }
                 force[i].x += dx / distance * push; force[i].y += dy / distance * push

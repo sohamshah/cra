@@ -194,7 +194,9 @@ public actor MemexReader {
             return SearchHit(page: page, score: score, snippet: "", byMeaning: !worded.contains(page.id))
         }
         hits.sort { $0.score > $1.score }
-        hits = Array(hits.prefix(limit))
+        // The short link a page was reached through says nothing its page doesn't.
+        let titles = Set(hits.filter { !PageAddress.isShortener($0.page.host) }.map(\.page.title))
+        hits = Array(hits.filter { !PageAddress.isShortener($0.page.host) || !titles.contains($0.page.title) }.prefix(limit))
         guard !quick else { return hits }
         for i in hits.indices { hits[i].snippet = try snippet(hits[i], query: query, passage: passages[hits[i].id]) }
         return hits
@@ -203,7 +205,10 @@ public actor MemexReader {
     private func snippet(_ hit: SearchHit, query: SearchQuery, passage: Int64?) throws -> String {
         if !hit.byMeaning, let match = query.match(all: false),
            let row = try db.first("SELECT snippet(page_words, -1, ?, ?, '…', 28) AS s FROM page_words WHERE page_words MATCH ? AND rowid = ?", SearchHit.open, SearchHit.close, match, hit.id) {
-            return row.text("s").split(whereSeparator: \.isNewline).joined(separator: " ")
+            let found = row.text("s").split(whereSeparator: \.isNewline).joined(separator: " ")
+            let plain = found.replacingOccurrences(of: SearchHit.open, with: "").replacingOccurrences(of: SearchHit.close, with: "").trimmingCharacters(in: CharacterSet(charactersIn: "… "))
+            // The title is over the snippet already.
+            if !hit.page.title.contains(plain) { return found }
         }
         if let passage, let text = try db.first("SELECT text FROM passages WHERE id = ?", passage)?.text("text") {
             return String(text.split(whereSeparator: \.isNewline).joined(separator: " ").prefix(240))
@@ -279,9 +284,13 @@ public actor MemexReader {
                 add(other.int("page"), rarity * mention.double("weight") * other.double("weight"), "Also about \(mention.text("name"))")
             }
         }
-        if let packed = try db.first("SELECT vector FROM passages WHERE page = ? AND place = 0", page)?.data("vector"), let vector = Embedder.unpacked(packed) {
+        // What the page is about: its head and its passages together, the head counting twice.
+        let own = try db.rows("SELECT vector FROM passages WHERE page = ? ORDER BY place LIMIT 16", page).compactMap { $0.data("vector").flatMap(Embedder.unpacked) }
+        if let head = own.first, own.count > 1 || Embedder.telling(source.title + " " + source.about).count > 1 {
+            var sum = head
+            for vector in own { for i in sum.indices { sum[i] += vector[i] } }
             try refreshIndex()
-            for hit in index.nearest(vector, limit: 40, excluding: [page], atLeast: 0.45) { add(hit.page, Double(hit.score) * 0.6, "Similar") }
+            for hit in index.nearest(Embedder.unit(sum) ?? head, limit: 60, excluding: [page], atLeast: 0.5) { add(hit.page, Double(hit.score) * 0.6, "Similar") }
         }
         let best = scores.sorted { ($0.value.score, $1.key) > ($1.value.score, $0.key) }.prefix(limit * 4)
         var titles: Set<String> = [source.title.lowercased()]
@@ -289,6 +298,8 @@ public actor MemexReader {
         for page in try pages(best.map(\.key)) where !page.kind.isPassing && !page.title.isEmpty {
             // One article at five addresses is one article.
             guard titles.insert(page.title.lowercased()).inserted, let known = scores[page.id], known.score >= 0.18 else { continue }
+            // One word is like too much.
+            if known.reason == "Similar", page.words == 0, Embedder.telling(PageAddress.subject(of: page.title, host: page.host) + " " + page.about).count < 2 { continue }
             found.append(Related(page: page, reason: known.reason, score: known.score))
             if found.count == limit { break }
         }

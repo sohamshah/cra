@@ -7,7 +7,7 @@ import NaturalLanguage
 /// models did, and a page takes under a millisecond. Words it doesn't know (names, jargon) are the keyword index's job.
 public final class Embedder: @unchecked Sendable {
     /// Raise it when vectors made before no longer compare with new ones: pages are embedded again.
-    public static let version = 1
+    public static let version = 2
     public static let dimension = 300
 
     private let model: NLEmbedding?
@@ -26,11 +26,16 @@ public final class Embedder: @unchecked Sendable {
         the their them then there these they this those through to too two under until up upon us use used using ve very via want was way we
         well were what when where which while who whom why will with within without would yes yet you your yours www http https com org net
         html htm page home site click new
+        blog blogs doc docs documentation wiki wikipedia collection collections official website webpage index untitled login signin
+        dashboard account overview welcome github huggingface youtube twitter reddit arxiv pdf post posts
         """.split(whereSeparator: \.isWhitespace).map(String.init))
 
     static func words(_ text: String) -> [String] {
         text.lowercased().split(whereSeparator: { !$0.isLetter }).map(String.init).filter { $0.count > 1 && !common.contains($0) }
     }
+
+    /// The words that tell what a text is about, each once.
+    static func telling(_ text: String) -> Set<String> { Set(words(text)) }
 
     private func vector(word: String) -> [Float]? {
         if let known = kept[word] { return known }

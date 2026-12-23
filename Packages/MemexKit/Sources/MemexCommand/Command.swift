@@ -15,6 +15,7 @@ public enum Command {
           memex stats                     how much is remembered
           memex import <file.jsonl>       bring pages in, one JSON object a line (url, title, first_seen, last_seen, visits, folder…)
           memex link                      find names and meanings for pages that wait for it
+          memex fetch [100]               read pages brought in with only their titles, asking their sites without cookies
           memex export <folder>           Markdown files that link to each other, for Obsidian
           memex backup <file>             a whole copy of the database
           memex rules                     apply memex-rules.json to what is already kept
@@ -106,10 +107,18 @@ public enum Command {
             var done = 0
             while case let some = try await store.linkSome(batch: 200, embedder: embedder), some > 0 {
                 done += some
-                FileHandle.standardError.write(Data("\r\(done) pages".utf8))
+                if isatty(2) == 1 { FileHandle.standardError.write(Data("\r\(done) pages".utf8)) }
             }
             FileHandle.standardError.write(Data("\n".utf8))
             try await store.tidy()
+        case "fetch":
+            let store = try store(), fetcher = PageFetcher(), most = Int(words.first ?? "") ?? 100
+            var tried = 0, read = 0
+            while tried < most, case let some = try await store.fillIn(min(24, most - tried), with: fetcher), some.tried > 0 {
+                (tried, read) = (tried + some.tried, read + some.read)
+                if isatty(2) == 1 { FileHandle.standardError.write(Data("\r\(tried) asked for, \(read) read".utf8)) }
+            }
+            print("\(read) of \(tried) pages read. Run “memex link” to join them to the rest.")
         case "export":
             let target = URL(fileURLWithPath: (try one("a folder") as NSString).expandingTildeInPath, isDirectory: true)
             let result = try await MarkdownExport.write(reader(), to: target)

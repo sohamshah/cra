@@ -466,6 +466,7 @@ extension KeyBindingRegistry {
                       triggers: ["ask", "assistant", "summarize", "chat", "ai"], symbol: "bubble.left"),
             KeyAction(id: "saveToMemex", name: L10n.key("Save Selection to Memex"), section: .window, shortcuts: [Shortcut("s", [.command, .option])],
                       triggers: ["highlight", "save selection", "note"], symbol: "highlighter"),
+            KeyAction(id: "forgetSiteMemex", name: L10n.key("Never Remember This Site…"), section: .window, shortcuts: [], triggers: ["forget site", "block site from memory"], symbol: "eye.slash"),
             KeyAction(id: "pauseMemex", name: L10n.key("Pause or Resume Memex"), section: .window, shortcuts: [], triggers: ["pause memory", "stop remembering"], symbol: "pause.circle"),
             // Arc: Window ▸ View Boosts….
             KeyAction(id: "viewBoosts", name: L10n.key("View Boosts…"), section: .window, shortcuts: [], triggers: ["boosts"]),

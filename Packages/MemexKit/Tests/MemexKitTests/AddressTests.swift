@@ -64,3 +64,16 @@ import Testing
         #expect(rules.never.isEmpty && rules.visitsOnly == ["a.com"])
     }
 }
+
+@Suite struct SubjectTests {
+    @Test(arguments: [
+        ("Gnosticism - Wikipedia", "en.wikipedia.org", "Gnosticism"),
+        ("Quickstart - Lumen", "getlumen.example", "Quickstart"),
+        ("All-Attention Transformer | Hacker News", "news.ycombinator.com", "All-Attention Transformer"),
+        ("Meet the new model - IBM Research", "research.ibm.com", "Meet the new model"),
+        ("Paper page - Learning to Rest", "huggingface.co", "Learning to Rest"),
+        ("GitHub - owner/repo: A thing · GitHub", "github.com", "owner/repo: A thing"),
+        ("State - of - the art", "example.org", "State - of - the art"),
+        ("Wikipedia", "en.wikipedia.org", "Wikipedia"),
+    ]) func leavesOutTheSitesName(title: String, host: String, subject: String) { #expect(PageAddress.subject(of: title, host: host) == subject) }
+}

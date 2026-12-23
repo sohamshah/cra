@@ -5,6 +5,8 @@ import MemexKit
 enum MemexPageScript {
     static let reading = #"""
     (() => {
+      // The PDF viewer keeps its words to itself.
+      if (document.contentType === "application/pdf" || document.querySelector('body > embed[type="application/pdf"]')) return JSON.stringify({ pdf: true, url: location.href });
       const meta = (...names) => {
         for (const n of names) {
           const e = document.querySelector(`meta[property="${n}"],meta[name="${n}"],meta[itemprop="${n}"]`);
@@ -88,12 +90,13 @@ enum MemexPageScript {
         return (object?["result"] as? [String: Any])?["value"]
     }
 
-    enum Reading: Sendable { case page(url: String, PageReading), secret, nothing }
+    enum Reading: Sendable { case page(url: String, PageReading), pdf(url: String), secret, nothing }
 
     static func reading(_ value: Any?) -> Reading {
         guard let text = value as? String, let made = try? JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any] else { return .nothing }
         if made["secret"] as? Bool == true { return .secret }
         guard let url = made["url"] as? String else { return .nothing }
+        if made["pdf"] as? Bool == true { return .pdf(url: url) }
         func string(_ key: String) -> String { made[key] as? String ?? "" }
         let links = (made["links"] as? [[String]] ?? []).compactMap { $0.count == 2 ? PageReading.Link(address: $0[0], anchor: $0[1]) : nil }
         return .page(url: url, PageReading(title: string("title"), about: string("about"), author: string("author"), siteName: string("site"), image: string("image"),

@@ -69,8 +69,10 @@ struct MemexSettingsView: View {
             MemexSection(title: "While you're away") {
                 Toggle("Summarize pages I read, and note who and what they are about", isOn: $service.settings.digests)
                 Toggle("Write a journal entry for the day before", isOn: $service.settings.journal)
+                Toggle("Read imported pages that have only a title", isOn: $service.settings.fillsIn)
+                note("Asks each page's site for it again, a few pages at a time and without your cookies. Addresses that hold a key or a sign-in are left out. This one does use the network; it is off until you turn it on.")
                 Toggle("Keep a backup of the last three days", isOn: $service.settings.backups)
-                note("Done by the model on this Mac, after the keyboard has been still for a while. None of it is sent anywhere.")
+                note("Summaries and the journal are written by the model on this Mac, after the keyboard has been still for a while. Nothing read is sent anywhere.")
             }
             MemexSection(title: "Command bar") { Toggle("Suggest remembered pages", isOn: $service.settings.suggestsInCommandBar) }
             MemexSection(title: "Bring in and take out") {

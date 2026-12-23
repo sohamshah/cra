@@ -9,6 +9,7 @@ struct MemexAskView: View {
     var compact = false
     var open: (MemexAddress) -> Void
     @State private var talks: [TalkRecord] = []
+    @State private var height: CGFloat = 0
     @FocusState private var typing: Bool
     private let service = MemexService.shared
 
@@ -18,15 +19,22 @@ struct MemexAskView: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 18) {
                         if conversation.turns.isEmpty { opening }
-                        ForEach(conversation.turns) { turn in MemexTurnView(turn: turn, working: conversation.isAnswering && turn.id == conversation.turns.last?.id, open: open) }
-                        Color.clear.frame(height: 1).id("end")
+                        ForEach(conversation.turns) { turn in
+                            let isLast = turn.id == conversation.turns.last?.id
+                            MemexTurnView(turn: turn, working: conversation.isAnswering && isLast, compact: compact, open: open).id(turn.id)
+                                // Room under a new question, so it can stand at the top while its answer grows.
+                                .frame(minHeight: isLast && conversation.turns.count > 2 ? max(0, height - 110) : nil, alignment: .top)
+                        }
                     }
                     .padding(compact ? 14 : 28)
                     .frame(maxWidth: 760)
                     .frame(maxWidth: .infinity)
                 }
-                .onChange(of: conversation.turns.count) { withAnimation(.easeOut(duration: Design.Motion.moving(Design.Motion.fade, reduceMotion: ReduceMotion.isOn))) { proxy.scrollTo("end", anchor: .bottom) } }
-                .onChange(of: conversation.turns.last?.text) { if conversation.isAnswering { proxy.scrollTo("end", anchor: .bottom) } }
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
+                .onChange(of: conversation.turns.count) {
+                    guard conversation.turns.count > 2, let question = conversation.turns.dropLast().last?.id else { return }
+                    withAnimation(.easeOut(duration: Design.Motion.moving(Design.Motion.fade, reduceMotion: ReduceMotion.isOn))) { proxy.scrollTo(question, anchor: .top) }
+                }
             }
             field
         }
@@ -104,7 +112,7 @@ struct MemexAskView: View {
                 .focused($typing)
                 .onSubmit { send() }
             HStack(spacing: 6) {
-                if compact { MemexToggleChip(title: "This page", symbol: "doc.text", on: $conversation.usesPage) }
+                if compact { MemexToggleChip(title: "Page", symbol: "doc.text", on: $conversation.usesPage) }
                 MemexToggleChip(title: "Memory", symbol: "brain", on: $conversation.usesMemory)
                 Spacer()
                 Text(service.providerKind == .chatServer ? service.settings.serverModel : service.providerKind.short).font(.system(size: MemexLook.Size.caption)).foregroundStyle(.tertiary).lineLimit(1)
@@ -134,6 +142,7 @@ struct MemexAskView: View {
 private struct MemexTurnView: View {
     let turn: MemexConversation.Turn
     let working: Bool
+    let compact: Bool
     var open: (MemexAddress) -> Void
     @State private var showsSteps = false
 
@@ -151,7 +160,7 @@ private struct MemexTurnView: View {
                     }.buttonStyle(.plain).font(.system(size: MemexLook.Size.caption)).foregroundStyle(.secondary)
                     if showsSteps { ForEach(Array(turn.steps.enumerated()), id: \.offset) { _, step in Text(step).font(.system(size: MemexLook.Size.caption)).foregroundStyle(.tertiary) } }
                 }
-                if !turn.text.isEmpty { MemexMarkdown(text: turn.text, numbers: numbers) }
+                if !turn.text.isEmpty { MemexMarkdown(text: turn.text, numbers: numbers, narrow: compact) }
                 if working { ProgressView().controlSize(.small).accessibilityLabel("Answering") }
                 if let failure = turn.failure { Label(failure, systemImage: "exclamationmark.circle").font(.system(size: MemexLook.Size.note)).foregroundStyle(.secondary).textSelection(.enabled) }
                 if !turn.sources.isEmpty {
@@ -185,7 +194,7 @@ struct MemexToggleChip: View {
     @Binding var on: Bool
     var body: some View {
         Button { on.toggle() } label: {
-            Label(title, systemImage: symbol).font(.system(size: MemexLook.Size.caption, weight: .medium)).padding(.vertical, 3).padding(.horizontal, 8)
+            Label(title, systemImage: symbol).lineLimit(1).fixedSize().font(.system(size: MemexLook.Size.caption, weight: .medium)).padding(.vertical, 3).padding(.horizontal, 8)
                 .background(on ? Color.accentColor.opacity(MemexLook.Ink.chosen) : Color.primary.opacity(MemexLook.Ink.fill), in: Capsule())
                 .foregroundStyle(on ? Color.accentColor : .secondary)
         }.buttonStyle(.plain).accessibilityAddTraits(on ? .isSelected : [])

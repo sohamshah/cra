@@ -31,6 +31,8 @@ struct MemexSettings: Codable, Equatable {
     /// Writes yesterday's journal entry each morning, with the on-device model.
     var journal = true
     var suggestsInCommandBar = true
+    /// Asks sites again for pages brought in with only their titles (PageFetcher). It goes to the network, so it is asked for.
+    var fillsIn = false
     var backups = true
     var exportFolder = ""
 
@@ -49,6 +51,7 @@ struct MemexSettings: Codable, Equatable {
         digests = value(.digests, standard.digests)
         journal = value(.journal, standard.journal)
         suggestsInCommandBar = value(.suggestsInCommandBar, standard.suggestsInCommandBar)
+        fillsIn = value(.fillsIn, standard.fillsIn)
         backups = value(.backups, standard.backups)
         exportFolder = value(.exportFolder, standard.exportFolder)
     }

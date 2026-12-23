@@ -47,6 +47,7 @@ final class MemexService {
         case reading(PageReading, address: String, at: Date)
     }
 
+    @ObservationIgnored private let fetcher = PageFetcher()
     @ObservationIgnored private var lastBackup = Date.distantPast
 
     static let tick: TimeInterval = 5
@@ -61,7 +62,10 @@ extension MemexService {
     func start(app: AppDelegate) {
         guard self.app == nil else { return }
         self.app = app
-        settings = settingsFile.load(or: { MemexSettings() })
+        let kept = settingsFile.loadWithData(or: { MemexSettings() })
+        settings = kept.value
+        // Unreadable, it can't say that remembering was off.
+        if kept.corrupt { settings.recording = false; CraLog.note("memex: settings unreadable, paused") }
         do {
             rules = try PrivacyRules.load(paths.rules)
         } catch {
@@ -87,6 +91,8 @@ extension MemexService {
                 CraLog.note("memex: can't open the database: \(error)")
             }
         }
+        // Tabs not opened since launch have no page to give them their icon.
+        app.favicons.store(MemexMark.icon, forKeys: MemexAddress.Page.allCases.map(\.rawValue), persist: false)
         MemexHooks.arrived = { [weak self] tab, url, title, within in self?.arrived(tab, url: url, title: title, within: within) }
         MemexHooks.typed = { [weak self] tab in self?.tracker.willLoadTyped(tab) }
         MemexHooks.look = { [weak self] query, done in self?.look(query, done: done) }
@@ -154,19 +160,30 @@ extension MemexService {
         return (runtime.tabID, runtime.browser)
     }
 
+    /// The page being looked at: the one above, or a Little Window's while it has the keys.
+    private var pageWatched: (tab: UUID, browser: CraBrowser)? {
+        let window = app?.main?.window, key = NSApp.keyWindow
+        if let little = app?.littleWindows.first(where: { $0.window === key }), key != nil { return little.browser.map { (little.memexID, $0) } }
+        guard Self.isBackgroundTest || key === window || key?.parent === window else { return nil }
+        return pageInFront
+    }
+
+    private func browser(of tab: UUID) -> CraBrowser? {
+        if let runtime = app?.runtime(for: tab) { return runtime.discarded ? nil : runtime.browser }
+        return app?.littleWindows.first(where: { $0.memexID == tab })?.browser
+    }
+
     private func tickNow() {
         let now = Date(), elapsed = now.timeIntervalSince(lastTick)
         lastTick = now
         guard let app else { return }
-        for tab in tracker.tracked where app.runtime(for: tab)?.discarded != false {
+        for tab in tracker.tracked where browser(of: tab) == nil {
             titles[tab] = nil
             send(tracker.closed(tab))
         }
         let anyInput = CGEventType(rawValue: ~0)!
         let still = CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: anyInput)
-        let window = app.main?.window
-        let isWatched = Self.isBackgroundTest || (NSApp.isActive && (NSApp.keyWindow === window || NSApp.keyWindow?.parent === window))
-        if isWatched, settings.recording, let (tab, browser) = pageInFront, !browser.isIncognito {
+        if NSApp.isActive || Self.isBackgroundTest, settings.recording, let (tab, browser) = pageWatched, !browser.isIncognito {
             if let waiting = unseen.removeValue(forKey: tab) {
                 titles[tab] = waiting.page.title
                 send(tracker.arrived(tab, at: waiting.page, within: waiting.within, restored: waiting.restored, now: now))
@@ -197,11 +214,23 @@ extension MemexService {
     }
 
     private func read(_ tab: UUID, address: String) {
-        guard rules.remembering(address) == .everything, let browser = app?.runtime(for: tab)?.browser, !browser.isIncognito, browser.currentURL == address else { return }
+        guard rules.remembering(address) == .everything, let browser = browser(of: tab), !browser.isIncognito, browser.currentURL == address else { return }
         browser.evaluate(inIsolatedWorld: PageScript.world, params: MemexPageScript.parameters(MemexPageScript.reading)) { [weak self] answer, _ in
+            if case .pdf(let url) = MemexPageScript.reading(MemexPageScript.value(answer)) { DispatchQueue.main.async { self?.readPDF(url, visitedAs: address) }; return }
             // The tab may have moved on while the page answered: what came back says whose words they are.
             guard case .page(let url, let reading) = MemexPageScript.reading(MemexPageScript.value(answer)), PageAddress(url)?.key == PageAddress(address)?.key else { return }
             DispatchQueue.main.async { self?.queue?.yield(.reading(reading, address: address, at: Date())) }
+        }
+    }
+
+    private func readPDF(_ url: String, visitedAs address: String) {
+        guard PageAddress(url)?.key == PageAddress(address)?.key, let store, let reader else { return }
+        Task { [fetcher] in
+            // Once is enough: a PDF doesn't change as a page does.
+            if let known = try? await reader.page(address: address), known.words > 0 { return }
+            guard let reading = await fetcher.pdf(address), rules.remembering(address) == .everything else { return }
+            queue?.yield(.reading(reading, address: address, at: Date()))
+            try? await store.nameIfNumbered(address, reading.title)
         }
     }
 
@@ -265,6 +294,10 @@ extension MemexService {
                 }
                 if linked > 0 { self?.hasNews = true }
                 if rested {
+                    if settings.fillsIn, let fetcher = self?.fetcher {
+                        self?.activity = "Reading imported pages"
+                        if try await store.fillIn(8, with: fetcher).read > 0 { self?.hasNews = true }
+                    }
                     if settings.digests { try await self?.digestSome(store) }
                     if settings.journal { try await self?.writeJournal(store, reader) }
                     if settings.backups { try await self?.backUp(store, paths) }
@@ -397,7 +430,14 @@ extension MemexService {
             }
         }
         let selection = await evaluate(MemexPageScript.selection) as? String ?? ""
-        guard case .page(let url, let reading) = MemexPageScript.reading(await evaluate(MemexPageScript.reading)) else { return nil }
+        let answer = MemexPageScript.reading(await evaluate(MemexPageScript.reading))
+        if case .pdf(let url) = answer {
+            var text = "", title = browser.currentTitle
+            if let known = try? await reader?.page(address: url), known.words > 0 { (text, title) = ((try? await reader?.text(known.id)) ?? "", known.displayTitle) }
+            if text.isEmpty, let reading = await fetcher.pdf(url) { (text, title) = (reading.text, reading.title.isEmpty ? title : reading.title) }
+            return text.isEmpty ? nil : (url, title, text, selection)
+        }
+        guard case .page(let url, let reading) = answer else { return nil }
         return (url, reading.title.isEmpty ? browser.currentTitle : reading.title, reading.text, selection)
     }
 
@@ -422,10 +462,15 @@ extension MemexService {
         guard let main = app?.main, !main.isIncognito else { NSSound.beep(); return }
         if main.sidePanel.own != nil { return main.sidePanel.hideOwn() }
         lookInFront()
-        let icon = NSImage(systemSymbolName: "brain", accessibilityDescription: nil)
-        main.sidePanel.showOwn(main.memexPanel.view, name: ForkIdentity.name, icon: icon)
+        main.sidePanel.showOwn(main.memexPanel.view, name: ForkIdentity.name, icon: MemexMark.icon)
         let view = main.memexPanel.view
         DispatchQueue.main.async { main.window?.makeFirstResponder(view) }
+    }
+
+    /// Asks, then keeps the site of the page in front out of the memory from now on.
+    func forgetSiteInFront() {
+        guard let host = pageInFront.flatMap({ PageAddress($0.browser.currentURL)?.host }), !host.isEmpty, pageInFront?.browser is NativePage == false else { NSSound.beep(); return }
+        MemexForget.site(host)
     }
 
     func togglePause() {

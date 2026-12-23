@@ -39,8 +39,12 @@ extension MemexStore {
         var texts = [[source.title, source.about, page.folder].filter { !$0.isEmpty }.joined(separator: ". ")]
         if source.kind != .search { texts += Passages.split(source.body) }
         let passages: [(text: String, vector: Data?)] = texts.enumerated().map { place, text in
-            // The first stands for the page: with only a title to go on, the address says more.
-            let read = place == 0 ? text + " " + MemexStore.addressWords(PageAddress(source.address)?.key ?? "") : text
+            guard place == 0 else { return (text, embedder.vector(text).map(Embedder.packed)) }
+            // The first stands for the page: what it is about, without its site's name, or every article of an encyclopedia
+            // is like every other. With little to go on, the rest of the address says more.
+            let address = PageAddress(source.address)
+            var read = [PageAddress.subject(of: source.title, host: address?.host ?? ""), source.about, page.folder].joined(separator: ". ")
+            if Embedder.telling(read).count < 3, let key = address?.key, let path = key.range(of: address?.host ?? "") { read += " " + MemexStore.addressWords(String(key[path.upperBound...])) }
             return (text, embedder.vector(read).map(Embedder.packed))
         }
         return Linked(page: page.id, title: source.title, mentions: mentions, passages: passages)

@@ -60,6 +60,8 @@ final class MemexBrowser: CraBrowser, NativePage {
             let host = NSHostingView(rootView: MemexRootView(navigator: navigator))
             // The tab's card decides the size; the view's own wishes must not push the window about.
             host.sizingOptions = []
+            // The window's title bar lies over the sidebar, not over the page.
+            host.safeAreaRegions = []
             host.frame = container.bounds
             host.autoresizingMask = [.width, .height]
             container.addSubview(host)
@@ -70,6 +72,7 @@ final class MemexBrowser: CraBrowser, NativePage {
             self.report()
             self.delegate?.browser?(self, didChangeCommittedLoad: true)
             self.delegate?.browser(self, didFinishLoadingURL: self.currentURL, title: self.currentTitle, statusCode: 200)
+            self.delegate?.browser(self, didLoadFavicon: MemexMark.icon, forURL: MemexAddress(.today).url)
             self.probeBackgroundColor()
         }
     }
