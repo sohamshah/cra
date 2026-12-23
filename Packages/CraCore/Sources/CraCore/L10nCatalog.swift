@@ -20,6 +20,8 @@ public struct L10nCatalog: @unchecked Sendable {
     /// The counted texts each of those files has in a form that reads one whole number (`L10nPlurals.safeKeys`).
     let pluralKeys: Set<String>
     let englishPluralKeys: Set<String>
+    /// The name a copy built under another one goes by, put where the texts say Cra (scripts/memex.sh); nil for Cra.
+    public var appName: String?
 
     /// The pseudo-language (`CRA_PSEUDO_L10N=1`): every looked-up text comes back accented, longer and in brackets,
     /// so text that skips the lookup, or gets cut off, stands out.
@@ -60,8 +62,21 @@ public struct L10nCatalog: @unchecked Sendable {
     /// The text for `english` in this language: its translation filled with its values, else the English.
     public func text(_ english: L10nString) -> String {
         if isPseudo { return L10nFormat.fill(L10nPseudo.transform(english.key), english.args) ?? english.english }
-        if let translated = strings[english.key], let filled = L10nFormat.fill(translated, english.args) { return filled }
-        return english.english
+        if let translated = strings[english.key], let filled = L10nFormat.fill(named(translated), english.args) { return filled }
+        guard appName != nil else { return english.english }
+        return L10nFormat.fill(named(english.key), english.args) ?? english.english
+    }
+
+    /// `text` with `appName` for each "Cra" that is a word of its own.
+    private func named(_ text: String) -> String {
+        guard let appName, text.contains("Cra") else { return text }
+        var out = "", rest = Substring(text)
+        while let found = rest.range(of: "Cra") {
+            let inWord = rest[found.upperBound...].first?.isLetter == true || (rest[..<found.lowerBound].last ?? out.last)?.isLetter == true
+            out += rest[..<found.lowerBound] + (inWord ? "Cra" : appName)
+            rest = rest[found.upperBound...]
+        }
+        return out + rest
     }
 
     /// The text for English that was written somewhere else (a command's name, a settings row's title): its

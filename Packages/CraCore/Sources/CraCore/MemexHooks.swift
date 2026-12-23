@@ -1,15 +1,5 @@
 import Foundation
 
-/// What this fork goes by. The name and the identifiers are here, in `CRA_BUNDLE_ID` of scripts/memex.sh and in
-/// `Command.defaultFolder` (MemexKit); the module stays Cra so upstream's changes keep merging.
-public enum ForkIdentity {
-    public static let name = "Memex"
-    public static let bundleID = "com.sohamshah.memex"
-    /// Under Application Support: its own, so an installed Cra and this never share a profile.
-    public static let dataFolder = "Memex"
-    public static let keychainService = "com.sohamshah.memex.assistant"
-}
-
 /// Where Memex, this fork's knowledge graph, is told of what the browser does. Upstream's files call these closures and
 /// know nothing else of it, so a merge from upstream meets a line here and there. Unset (in tests), nothing happens.
 @MainActor

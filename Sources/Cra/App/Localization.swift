@@ -5,8 +5,10 @@ import Foundation
 enum CraLocalization {
     static func installAtLaunch() {
         guard let folder = Bundle.main.resourceURL?.appendingPathComponent("l10n", isDirectory: true) else { return }
-        L10n.install(L10nLaunch.catalog(folder: folder, platform: "mac", preferred: Locale.preferredLanguages,
-                                        environment: ProcessInfo.processInfo.environment,
-                                        previewDefault: UserDefaults.standard.string(forKey: L10nLaunch.previewDefaultsKey)))
+        var catalog = L10nLaunch.catalog(folder: folder, platform: "mac", preferred: Locale.preferredLanguages,
+                                         environment: ProcessInfo.processInfo.environment,
+                                         previewDefault: UserDefaults.standard.string(forKey: L10nLaunch.previewDefaultsKey))
+        if ForkIdentity.isRunning { catalog.appName = ForkIdentity.name }
+        L10n.install(catalog)
     }
 }

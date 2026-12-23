@@ -279,7 +279,7 @@ enum MCPConnection {
         guard bundle.pathExtension == "app", let identifier = Bundle.main.bundleIdentifier else { return nil }
         // The data folder whose socket the agent gave (nil for the default one, as AppPaths.supportDir names it).
         let defaultFolder = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent(identifier == "dk.kildahl.cra.dev" ? "CraDev" : "Cra", isDirectory: true).path
+            .appendingPathComponent(identifier == "dk.kildahl.cra.dev" ? "CraDev" : ForkIdentity.dataFolder, isDirectory: true).path
         let folder = MCPAgentLaunch.dataFolder(socketPath: path, defaultFolder: defaultFolder, environment: environment)
         // Each running copy's data folder, from its environment: a copy on another folder never answers this socket.
         let me = getpid()

@@ -11,7 +11,7 @@ xcrun swiftc -swift-version 5 -parse-as-library ${CRA_TEST_SWIFTC_FLAGS:-} -I "$
   -Xlinker -rpath -Xlinker @executable_path \
   Packages/CraCore/Sources/CraCore/DateComparison.swift \
   Packages/CraCore/Sources/CraCore/CalendarPreview.swift Packages/CraCore/Sources/CraCore/L10n*.swift \
-  Packages/CraCore/Sources/CraCore/DataFolderPath.swift \
+  Packages/CraCore/Sources/CraCore/DataFolderPath.swift Packages/CraCore/Sources/CraCore/ForkIdentity.swift \
   Packages/CraCore/Sources/CraCore/Perf/*.swift \
   Sources/Cra/Perf/Perf.swift \
   Sources/Cra/Services/Persistence.swift \

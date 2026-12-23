@@ -57,6 +57,9 @@ if [ "${CRA_ENGINE_TEST:-}" = 1 ]; then
   FINAL_APP="$ROOT/build/engine$([ "$ARCH" = "$(uname -m)" ] || echo "-$ARCH")/Cra.app"
   EXE=CraEngine
 fi
+# CRA_APP_NAME builds under another name, in a folder of its own (build/<name>/<name>.app), so Cra.app and its dSYMs
+# stay as they are; CRA_BUNDLE_ID and CRA_APP_ICON (an Icon Composer file) go with it (scripts/memex.sh).
+[ -n "${CRA_APP_NAME:-}" ] && FINAL_APP="$(dirname "$FINAL_APP")/$CRA_APP_NAME/$CRA_APP_NAME.app"
 scripts/fetch-sparkle.sh
 
 # The link step gets the SDK as -isysroot, or Cra records SDK 14.0 and gets macOS 14's windows (#876).
@@ -98,6 +101,7 @@ sed -e "s/__VERSION__/$VERSION/" -e "s/__BUILD__/$BUILD_NUMBER/" resources/Info.
 # a provisioning profile for it (docs/release.md, "iCloud sync"). The data folder stays Cra's,
 # so run such a build with CRA_DATA_DIR.
 [ -n "${CRA_BUNDLE_ID:-}" ] && /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier $CRA_BUNDLE_ID" "$APP/Contents/Info.plist"
+[ -n "${CRA_APP_NAME:-}" ] && /usr/libexec/PlistBuddy -c "Set :CFBundleName $CRA_APP_NAME" -c "Set :CFBundleDisplayName $CRA_APP_NAME" "$APP/Contents/Info.plist"
 # Only release builds (scripts/release.sh) check the update feed; a dev build would
 # otherwise replace itself with the latest release. Intel copies have their own feed,
 # since each update archive holds one CPU's app (scripts/appcast.sh).
@@ -115,7 +119,7 @@ echo -n "APPL????" > "$APP/Contents/PkgInfo"
 # The stamp reads Xcode's version.plist: `xcodebuild -version` took about 12 s on a fresh CI runner, then aborted.
 ICON_OUT="build/app-icon"
 ICON_STAMP="$({ cat "$(xcode-select -p)/../version.plist" 2>/dev/null; sw_vers -productVersion; printf '%s\n' "${CRA_RELEASE:-}"; \
-  find resources/AppIcon.icon -type f | sort | while IFS= read -r f; do printf '%s\n' "$f"; cat "$f"; done; \
+  find "${CRA_APP_ICON:-resources/AppIcon.icon}" -type f | sort | while IFS= read -r f; do printf '%s\n' "$f"; cat "$f"; done; \
   cat scripts/compile-app-icon.sh scripts/render-icon-as-macos.sh scripts/icon-without-macos27-features.py; } | shasum | cut -c1-16)"
 if [ "$(cat "$ICON_OUT/.stamp" 2>/dev/null)" != "$ICON_STAMP" ] || \
    [ ! -s "$ICON_OUT/Assets.car" ] || [ ! -s "$ICON_OUT/AppIcon.icns" ] || [ ! -s "$ICON_OUT/segments-glass.png" ]; then
@@ -461,7 +465,7 @@ echo "Built $FINAL_APP"
 # Optional copy outside ~/Documents (an app that runs from Documents makes macOS ask
 # for folder access and blocks the main thread until answered).
 if [ -n "${CRA_INSTALL_DIR:-}" ]; then
-  INSTALL_APP="$CRA_INSTALL_DIR/Cra.app"
+  INSTALL_APP="$CRA_INSTALL_DIR/$(basename "$FINAL_APP")"
   scripts/install-app.sh "$FINAL_APP" "$CRA_INSTALL_DIR"
   "$LSREGISTER" -u "$INSTALL_APP" >/dev/null 2>&1 || true
   echo "Installed $INSTALL_APP"

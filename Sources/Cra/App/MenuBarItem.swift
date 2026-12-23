@@ -14,7 +14,7 @@ final class MenuBarItem: NSObject, NSMenuDelegate {
         super.init()
         item.button?.image = Self.icon
         item.button?.setAccessibilityLabel(L10n.tr("Cra"))
-        item.button?.toolTip = "Cra"
+        item.button?.toolTip = L10n.tr("Cra")
         let menu = NSMenu()
         menu.delegate = self
         item.menu = menu

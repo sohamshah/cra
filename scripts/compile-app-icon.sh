@@ -16,12 +16,12 @@ cd "$(dirname "$0")/.."
 OUT="${1:?usage: scripts/compile-app-icon.sh <out dir>}"
 mkdir -p "$OUT"
 OUT="$(cd "$OUT" && pwd)"
-ICON="$PWD/resources/AppIcon.icon"
+ICON="$PWD/${CRA_APP_ICON:-resources/AppIcon.icon}"  # another icon for a build under another name (scripts/memex.sh)
 # The same inputs make the same files, so they are kept in build/app-icon-cache/<stamp>: the Xcode, the macOS that draws
 # the pictures, CRA_RELEASE, the icon's files and these two scripts (scripts/build.sh's stamp). The build and CraCore's
 # icon tests then compile it once a change, not each time.
 STAMP="$({ cat "$(xcode-select -p)/../version.plist" 2>/dev/null; sw_vers -productVersion; printf '%s\n' "${CRA_RELEASE:-}"; \
-  find resources/AppIcon.icon -type f | sort | while IFS= read -r f; do printf '%s\n' "$f"; cat "$f"; done; \
+  find "$ICON" -type f | sort | while IFS= read -r f; do printf '%s\n' "$f"; cat "$f"; done; \
   cat scripts/compile-app-icon.sh scripts/render-icon-as-macos.sh scripts/icon-without-macos27-features.py; } | shasum | cut -c1-16)"
 CACHE="$PWD/build/app-icon-cache/$STAMP"
 FILES=(Assets.car partial.plist AppIcon.icns segments-glass.png)
@@ -42,9 +42,13 @@ if [ "${XCODE%%.*}" -lt 27 ] 2>/dev/null; then
     exit 1
   fi
   echo "compile-app-icon.sh: Xcode $XCODE can't read the icon's macOS 27 features; this build's icon goes without them" >&2
-  cp -R "$ICON" "$TMP/AppIcon.icon"
-  scripts/icon-without-macos27-features.py "$TMP/AppIcon.icon/icon.json"
-  ICON="$TMP/AppIcon.icon"
+  mkdir "$TMP/source"; cp -R "$ICON" "$TMP/source/AppIcon.icon"
+  scripts/icon-without-macos27-features.py "$TMP/source/AppIcon.icon/icon.json"
+  ICON="$TMP/source/AppIcon.icon"
+elif [ "$(basename "$ICON")" != AppIcon.icon ]; then
+  # actool finds the icon by its file's name.
+  mkdir "$TMP/source"; cp -R "$ICON" "$TMP/source/AppIcon.icon"
+  ICON="$TMP/source/AppIcon.icon"
 fi
 
 # The macOS drawing of the icon (below) runs while actool compiles the catalog.

@@ -4111,10 +4111,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         let version = info?["CFBundleShortVersionString"] as? String ?? ""
         let build = info?["CFBundleVersion"] as? String ?? ""
         NSApp.orderFrontStandardAboutPanel(options: [
-            .applicationName: "Cra",
+            .applicationName: L10n.tr("Cra"),
             .applicationVersion: version,
             .version: "\(build) · Chromium \(CraEngineRuntime.chromiumVersion())",
-        ])
+        ].merging(ForkIdentity.isRunning ? [.credits: NSAttributedString(string: ForkIdentity.credit)] : [:]) { $1 })
     }
 }
 

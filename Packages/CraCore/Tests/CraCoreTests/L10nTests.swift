@@ -522,6 +522,18 @@ struct L10nTests {
         }
     }
 
+    @Test func aCopyUnderAnotherNameSaysItsOwn() {
+        var catalog = L10nCatalog(language: "da", strings: ["Quit Cra?": "Slut Cra?"])
+        catalog.appName = "Memex"
+        L10n.using(catalog) {
+            #expect(L10n.tr("Quit Cra?") == "Slut Memex?")
+            #expect(L10n.lookup("Set Cra as Cra's default") == "Set Memex as Memex's default")
+            #expect(L10n.tr("Close \("Cra docs")") == "Close Cra docs")
+            #expect(L10n.tr("Crash in CraDev, 100%") == "Crash in CraDev, 100%")
+        }
+        #expect(L10n.tr("Quit Cra?") == "Quit Cra?")
+    }
+
     @Test func craCoreConstantsAndPageWatchSummariesLocalize() {
         #expect(ChatGPTCommandBar.actionName == "New ChatGPT Message")
         #expect(TabsMenu.openInName == "Open Little Window or Peek in…")
