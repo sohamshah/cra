@@ -29,7 +29,10 @@ final class BlasConversation {
     @ObservationIgnored private var sent: [AssistantMessage] = []
     @ObservationIgnored private let service: BlasService
 
-    init(usesPage: Bool) { (service, self.usesPage) = (.shared, usesPage) }
+    init(usesPage: Bool) {
+        (service, self.usesPage) = (.shared, usesPage)
+        BlasHeld.note(self)
+    }
 
     func clear() {
         stop()

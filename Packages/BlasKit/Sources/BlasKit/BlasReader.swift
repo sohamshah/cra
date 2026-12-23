@@ -19,7 +19,9 @@ public actor BlasReader {
     let db: SQLite
     public let embedder: Embedder
     private var index = VectorIndex()
-    private var indexedAt: (count: Int, last: Int64) = (-1, 0)
+    /// What the index was made from: the database's version, how many passages there were and the last one's id.
+    private var indexed: (version: Int, count: Int, last: Int64) = (-1, 0, 0)
+    private var passagesOf: [Int64: Int] = [:]
 
     public init(path: String, embedder: Embedder = Embedder()) throws {
         self.path = path
@@ -28,6 +30,8 @@ public actor BlasReader {
     }
 
     public func close() { db.close() }
+    /// Statements run so far: a view nobody sees should add none.
+    public var statementsRun: Int { db.ran }
 
     // MARK: Pages
 
@@ -103,17 +107,37 @@ public actor BlasReader {
 
     // MARK: Search
 
+    /// Brings the vectors up to date. Passages get ever higher ids and are never edited (BlasStore.save), so what is new
+    /// comes after the last one read, and a page with new ones has lost its old ones.
     private func refreshIndex() throws {
-        let now = try db.first("SELECT count(*) AS n, coalesce(max(id), 0) AS last FROM passages WHERE vector IS NOT NULL")
-        let state = (Int(now?.int("n") ?? 0), now?.int("last") ?? 0)
-        guard state != indexedAt else { return }
-        var entries: [(page: Int64, passage: Int64, vector: Data)] = []
-        entries.reserveCapacity(state.0)
-        try db.forEach("SELECT id, page, vector FROM passages WHERE vector IS NOT NULL") { row in
-            if let vector = row.data("vector") { entries.append((row.int("page"), row.int("id"), vector)) }
+        let version = try db.count("PRAGMA data_version")
+        guard version != indexed.version else { return }
+        let count = try db.count("SELECT count(*) FROM passages")
+        if indexed.last > 0, !index.isStale {
+            var added: [(page: Int64, passage: Int64, vector: Data?)] = []
+            try db.forEach("SELECT id, page, vector FROM passages WHERE id > ? ORDER BY id", with: [indexed.last]) { added.append(($0.int("page"), $0.int("id"), $0.data("vector"))) }
+            let pages = Set(added.map(\.page))
+            let replaced = pages.reduce(0) { $0 + (passagesOf[$1] ?? 0) }
+            // Otherwise something was forgotten too: read it all again.
+            if indexed.count - replaced + added.count == count {
+                index.remove(pages: pages)
+                for page in pages { passagesOf[page] = 0 }
+                for passage in added { passagesOf[passage.page, default: 0] += 1; if let vector = passage.vector { index.append(page: passage.page, passage: passage.passage, vector: vector) } }
+                indexed = (version, count, added.last?.passage ?? indexed.last)
+                return
+            }
         }
-        index = VectorIndex(entries)
-        indexedAt = state
+        var fresh = VectorIndex(), last: Int64 = 0
+        fresh.reserve(count)
+        passagesOf = [:]
+        index = VectorIndex()
+        try db.forEach("SELECT id, page, vector FROM passages ORDER BY id") { row in
+            last = row.int("id")
+            passagesOf[row.int("page"), default: 0] += 1
+            if let vector = row.data("vector") { fresh.append(page: row.int("page"), passage: last, vector: vector) }
+        }
+        fresh.centre()
+        (index, indexed) = (fresh, (version, count, last))
     }
 
     private func filters(_ query: SearchQuery) -> (sql: String, arguments: [SQLBindable?]) {

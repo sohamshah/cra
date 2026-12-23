@@ -4,6 +4,7 @@ import SwiftUI
 
 /// The conversation: questions, answers with their sources, and the field. In the side panel and in a tab.
 struct BlasAskView: View {
+    @Environment(BlasFreshness.self) private var fresh
     @Bindable var conversation: BlasConversation
     /// Narrow, in the side panel.
     var compact = false
@@ -44,7 +45,7 @@ struct BlasAskView: View {
             } else if ["http", "https"].contains(url.scheme) { service.open(page: url.absoluteString) }
             return .handled
         })
-        .task(id: service.revision) { talks = (try? await service.reader?.talks(limit: 12)) ?? [] }
+        .task(id: fresh.revision) { talks = (try? await service.reader?.talks(limit: 12)) ?? [] }
         .onAppear { typing = true }
     }
 

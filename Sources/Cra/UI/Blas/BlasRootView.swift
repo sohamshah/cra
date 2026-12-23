@@ -92,6 +92,7 @@ struct BlasColumn<Content: View>: View {
 }
 
 struct BlasTodayView: View {
+    @Environment(BlasFreshness.self) private var fresh
     var open: (BlasAddress) -> Void
     @State private var date = Calendar.current.startOfDay(for: Date())
     @State private var day: DaySummary?
@@ -142,7 +143,7 @@ struct BlasTodayView: View {
                 }
             }
         }
-        .task(id: "\(service.revision) \(date.timeIntervalSince1970)") { await load() }
+        .task(id: "\(fresh.revision) \(date.timeIntervalSince1970)") { await load() }
     }
 
     private func move(_ days: Int) { if let next = Calendar.current.date(byAdding: .day, value: days, to: date) { date = min(next, Calendar.current.startOfDay(for: Date())) } }

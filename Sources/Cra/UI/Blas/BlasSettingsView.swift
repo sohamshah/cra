@@ -4,6 +4,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 struct BlasSettingsView: View {
+    @Environment(BlasFreshness.self) private var fresh
     @State private var stats: BlasStats?
     @State private var never = ""
     @State private var visitsOnly = ""
@@ -104,7 +105,7 @@ struct BlasSettingsView: View {
             }
         }
         .onAppear(perform: loadSites)
-        .task(id: service.revision) { stats = try? await service.reader?.stats() }
+        .task(id: fresh.revision) { stats = try? await service.reader?.stats() }
     }
 
     private var effort: some View {

@@ -229,6 +229,69 @@ struct Fixture {
     }
 }
 
+@Suite struct IndexTests {
+    private static let reef = "Coral reefs crackle at night with snapping shrimp and grunting fish near the ocean floor."
+    private static let bread = "Knead the dough, let the yeast rise, then bake the loaf in a hot oven until the crust browns."
+
+    /// A page read again with other words is found by what it says now, though it is the only page there is and its
+    /// passages could get the ids of those they replace.
+    @Test func aPageReadAgainIsFoundByItsNewWords() async throws {
+        let f = try Fixture()
+        let page = try await f.visit("https://a.com/x", "Entry", id: 1, text: Self.reef)
+        try await f.link()
+        #expect(try await f.reader.search("underwater animals").first?.id == page)
+        try await f.store.save(.init(title: "Entry", text: Self.bread), address: "https://a.com/x", at: f.now + 50)
+        try await f.link()
+        #expect(try await f.reader.search("underwater animals").contains { $0.byMeaning } == false)
+        #expect(try await f.reader.search("pastry cooking").first?.id == page)
+    }
+
+    /// Brought up to date bit by bit, the index answers as one made anew does, also after pages are forgotten.
+    @Test func whatIsNewIsAddedAndWhatIsForgottenGoes() async throws {
+        let f = try Fixture()
+        for i in 1...30 { try await f.visit("https://a.com/\(i)", i % 2 == 0 ? "Ocean fish \(i)" : "Bread oven \(i)", id: Int64(i), text: i % 2 == 0 ? Self.reef : Self.bread) }
+        try await f.link()
+        _ = try await f.reader.search("underwater animals")
+        for i in 31...36 { try await f.visit("https://a.com/\(i)", "Violin concerto \(i)", id: Int64(i), text: "The orchestra plays a symphony while the violin and the piano take the melody.") }
+        try await f.link()
+        let added = try await f.reader.search("classical music")
+        #expect(added.count >= 6 && added.prefix(6).allSatisfy { $0.page.title.hasPrefix("Violin") })
+        _ = try await f.store.forget(pages: added.filter { ["/31", "/32", "/33"].contains(String($0.page.address.suffix(3))) }.map(\.id))
+        let left = try await f.reader.search("classical music").filter { $0.page.title.hasPrefix("Violin") }
+        #expect(left.count == 3)
+        let anew = try BlasReader(path: f.reader.path, embedder: Fixture.embedder)
+        #expect(try await anew.search("classical music").prefix(3).map(\.id).sorted() == left.map(\.id).sorted())
+    }
+
+    @Test func aReplacedPassageIsNoHit() {
+        func vector(_ hot: Int) -> Data { var v = [Float](repeating: 0.01, count: Embedder.dimension); v[hot] = 1; return Embedder.packed(v) }
+        func query(_ hot: Int) -> [Float] { Embedder.unpacked(vector(hot))! }
+        var index = VectorIndex((0..<40).map { (page: Int64($0), passage: Int64($0), vector: vector($0)) })
+        #expect(index.nearest(query(7), limit: 1).first?.page == 7)
+        index.remove(pages: [7])
+        index.append(page: 7, passage: 100, vector: vector(200))
+        #expect(index.count == 40 && !index.isStale)
+        #expect(!index.nearest(query(7), limit: 5, atLeast: 0.5).contains { $0.page == 7 })
+        #expect(index.nearest(query(200), limit: 1).first == VectorIndex.Hit(page: 7, passage: 100, score: index.nearest(query(200), limit: 1)[0].score))
+    }
+
+    /// A database of the first version keeps what it holds, and its passages are still found.
+    @Test func anOlderDatabaseIsBroughtUpToDate() async throws {
+        let f = try Fixture()
+        let page = try await f.visit("https://a.com/x", "Entry", id: 1, text: Self.reef)
+        try await f.link()
+        let path = f.reader.path
+        await f.store.close(); await f.reader.close()
+        let old = try SQLite(path: path)
+        try old.script("DROP INDEX pages_undigested; DROP INDEX mentions_entity; CREATE INDEX mentions_entity ON mentions(entity, page); DELETE FROM settings WHERE name = 'lastPassage'; PRAGMA user_version = 1;")
+        old.close()
+        let store = try BlasStore(path: path), reader = try BlasReader(path: path, embedder: Fixture.embedder)
+        #expect(try await reader.search("underwater animals").first?.id == page)
+        let plan = try SQLite(path: path, readOnly: true).rows("EXPLAIN QUERY PLAN SELECT id FROM pages p WHERE p.digested = 0 AND p.words > 80 ORDER BY p.last_seen DESC").map { $0.text("detail") }.joined()
+        #expect(plan.contains("pages_undigested"))
+    }
+}
+
 @Suite struct TrailTests {
     @Test func aTrailFollowsItsLinks() async throws {
         let f = try Fixture()

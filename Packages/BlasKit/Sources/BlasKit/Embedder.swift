@@ -10,6 +10,8 @@ public final class Embedder: @unchecked Sendable {
     public static let version = 2
     public static let dimension = 300
 
+    static let keptWords = 4000
+
     private let model: NLEmbedding?
     private let lock = NSLock()
     private var kept: [String: [Float]?] = [:]
@@ -40,7 +42,8 @@ public final class Embedder: @unchecked Sendable {
     private func vector(word: String) -> [Float]? {
         if let known = kept[word] { return known }
         let found = model?.vector(for: word).map { $0.map(Float.init) }
-        if kept.count > 60_000 { kept.removeAll(keepingCapacity: true) }
+        // 1.2 KB each. Looking one up takes microseconds; only a long run over many pages gains from keeping them.
+        if kept.count >= Self.keptWords { kept.removeAll(keepingCapacity: true) }
         kept[word] = .some(found)
         return found
     }
@@ -97,56 +100,83 @@ public struct VectorIndex: Sendable {
     }
 
     private var bytes: [Int8] = []
+    /// `gone` where the passage was replaced or has no vector.
     private var pages: [Int64] = []
     private var passages: [Int64] = []
+    private var lengths: [Float] = []
     /// The mean direction: every text shares some of it, and what is left after taking it away tells texts apart.
     private var mean = [Float](repeating: 0, count: Embedder.dimension)
     /// 1 / length of each vector once centred, in the stored bytes' scale.
     private var scale: [Float] = []
+    private var live = 0
+    /// What there was when the mean was taken.
+    private var centredAt = 0
+
+    private static let gone: Int64 = .min
 
     public init() {}
-    public var count: Int { pages.count }
-
     public init(_ entries: [(page: Int64, passage: Int64, vector: Data)]) {
-        let d = Embedder.dimension
-        let good = entries.filter { $0.vector.count == d }
-        bytes.reserveCapacity(good.count * d)
-        for entry in good {
-            entry.vector.withUnsafeBytes { bytes.append(contentsOf: $0.bindMemory(to: Int8.self)) }
-            pages.append(entry.page)
-            passages.append(entry.passage)
-        }
-        guard !good.isEmpty else { return }
-        var total = [Float](repeating: 0, count: d)
-        var row = [Float](repeating: 0, count: d)
-        var lengths = [Float](repeating: 0, count: good.count)
-        for i in good.indices {
-            read(i, into: &row)
-            var squares: Float = 0
-            vDSP_svesq(row, 1, &squares, vDSP_Length(d))
-            lengths[i] = max(squares.squareRoot(), 1e-6)
-            var weight = 1 / lengths[i]
-            vDSP_vsma(row, 1, &weight, total, 1, &total, 1, vDSP_Length(d))
-        }
-        // Centring a handful of texts would subtract what they are about.
-        if good.count >= 20 {
-            var by = 1 / Float(good.count)
-            vDSP_vsmul(total, 1, &by, &mean, 1, vDSP_Length(d))
-        }
-        scale = [Float](repeating: 0, count: good.count)
-        for i in good.indices {
-            read(i, into: &row)
-            var weight = 1 / lengths[i]
-            vDSP_vsmul(row, 1, &weight, &row, 1, vDSP_Length(d))
-            vDSP_vsub(mean, 1, row, 1, &row, 1, vDSP_Length(d))
-            var squares: Float = 0
-            vDSP_svesq(row, 1, &squares, vDSP_Length(d))
-            scale[i] = 1 / max(squares.squareRoot(), 1e-3)
-        }
-        self.lengths = lengths
+        reserve(entries.count)
+        for entry in entries { append(page: entry.page, passage: entry.passage, vector: entry.vector) }
+        centre()
     }
 
-    private var lengths: [Float] = []
+    public var count: Int { live }
+    /// Much was replaced or added since it was made: the rows are to be read anew.
+    public var isStale: Bool { pages.count > live + live / 4 + 200 || live > centredAt + centredAt / 4 + 200 }
+
+    mutating func reserve(_ count: Int) {
+        bytes.reserveCapacity(count * Embedder.dimension)
+        pages.reserveCapacity(count); passages.reserveCapacity(count); lengths.reserveCapacity(count); scale.reserveCapacity(count)
+    }
+
+    /// Adds a passage. Until `centre`, or in an index already centred, it is found at once.
+    mutating func append(page: Int64, passage: Int64, vector: Data) {
+        guard vector.count == Embedder.dimension else { return }
+        vector.withUnsafeBytes { bytes.append(contentsOf: $0.bindMemory(to: Int8.self)) }
+        pages.append(page)
+        passages.append(passage)
+        var row = [Float](repeating: 0, count: Embedder.dimension), squares: Float = 0
+        read(pages.count - 1, into: &row)
+        vDSP_svesq(row, 1, &squares, vDSP_Length(row.count))
+        lengths.append(max(squares.squareRoot(), 1e-6))
+        scale.append(centredScale(pages.count - 1, &row))
+        live += 1
+    }
+
+    /// Takes the pages' passages out.
+    mutating func remove(pages removed: Set<Int64>) {
+        guard !removed.isEmpty else { return }
+        for i in pages.indices where removed.contains(pages[i]) { pages[i] = Self.gone; live -= 1 }
+    }
+
+    /// Takes the mean of what is here now.
+    mutating func centre() {
+        let d = Embedder.dimension
+        var row = [Float](repeating: 0, count: d), total = row
+        centredAt = live
+        // Centring a handful of texts would subtract what they are about.
+        if live >= 20 {
+            for i in pages.indices where pages[i] != Self.gone {
+                read(i, into: &row)
+                var weight = 1 / lengths[i]
+                vDSP_vsma(row, 1, &weight, total, 1, &total, 1, vDSP_Length(d))
+            }
+            var by = 1 / Float(live)
+            vDSP_vsmul(total, 1, &by, &mean, 1, vDSP_Length(d))
+        }
+        for i in pages.indices { read(i, into: &row); scale[i] = centredScale(i, &row) }
+    }
+
+    /// `row` holds the passage's bytes, and is used up.
+    private func centredScale(_ index: Int, _ row: inout [Float]) -> Float {
+        let d = vDSP_Length(row.count)
+        var weight = 1 / lengths[index], squares: Float = 0
+        vDSP_vsmul(row, 1, &weight, &row, 1, d)
+        vDSP_vsub(mean, 1, row, 1, &row, 1, d)
+        vDSP_svesq(row, 1, &squares, d)
+        return 1 / max(squares.squareRoot(), 1e-3)
+    }
 
     private func read(_ index: Int, into row: inout [Float]) {
         let d = Embedder.dimension
@@ -177,7 +207,7 @@ public struct VectorIndex: Sendable {
             }
         }
         var best: [(score: Float, index: Int)] = []
-        for i in 0..<n {
+        for i in 0..<n where pages[i] != Self.gone {
             let score = (scores[i] / lengths[i] - shift) * scale[i]
             if score >= floor, !excluding.contains(pages[i]) { best.append((score, i)) }
         }

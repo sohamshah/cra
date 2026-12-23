@@ -52,6 +52,10 @@ extension BlasStore {
 
     public func save(_ results: [Linked]) throws {
         try db.transaction {
+            // Never one that was used before, or a reader couldn't tell what is new (BlasReader.refreshIndex).
+            var last = max(try db.first("SELECT max(id) AS last FROM passages")?.int("last") ?? 0, Int64(try setting("lastPassage") ?? "") ?? 0)
+            let before = last
+            defer { if last != before { try? set("lastPassage", String(last)) } }
             for result in results {
                 // Retitled or read again meanwhile: it still waits.
                 guard let now = try db.first("SELECT title FROM pages WHERE id = ?", result.page), now.text("title") == result.title else { continue }
@@ -61,7 +65,8 @@ extension BlasStore {
                 }
                 try db.run("DELETE FROM passages WHERE page = ?", result.page)
                 for (place, passage) in result.passages.enumerated() where !passage.text.isEmpty {
-                    try db.run("INSERT INTO passages(page, place, text, vector) VALUES (?,?,?,?)", result.page, place, passage.text, passage.vector)
+                    last += 1
+                    try db.run("INSERT INTO passages(id, page, place, text, vector) VALUES (?,?,?,?,?)", last, result.page, place, passage.text, passage.vector)
                 }
                 try db.run("UPDATE pages SET linked = 1, embedded = 1 WHERE id = ?", result.page)
             }

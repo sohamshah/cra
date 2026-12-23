@@ -3,6 +3,7 @@ import BlasKit
 import SwiftUI
 
 struct BlasSearchView: View {
+    @Environment(BlasFreshness.self) private var fresh
     let navigator: BlasNavigator
     @State private var query = ""
     @State private var hits: [SearchHit]?
@@ -45,7 +46,7 @@ struct BlasSearchView: View {
         }
         .onAppear { query = navigator.address.query; typing = true }
         .onChange(of: navigator.address.query) { if navigator.address.page == .search, navigator.address.query != query { query = navigator.address.query } }
-        .task(id: "\(query) \(service.revision)") {
+        .task(id: "\(query) \(fresh.revision)") {
             let asked = query.trimmingCharacters(in: .whitespaces)
             if asked.isEmpty { hits = nil; searches = (try? await service.reader?.recentSearches(limit: 24)) ?? []; return }
             try? await Task.sleep(nanoseconds: 90_000_000)
@@ -57,6 +58,7 @@ struct BlasSearchView: View {
 }
 
 struct BlasNamesView: View {
+    @Environment(BlasFreshness.self) private var fresh
     var open: (BlasAddress) -> Void
     @State private var kind: EntityKind?
     @State private var filter = ""
@@ -85,11 +87,12 @@ struct BlasNamesView: View {
                 }
             }.padding(.horizontal, -8)
         }
-        .task(id: "\(kind?.rawValue ?? "") \(filter) \(service.revision)") { names = (try? await service.reader?.entities(matching: filter, kind: kind, limit: 240)) ?? [] }
+        .task(id: "\(kind?.rawValue ?? "") \(filter) \(fresh.revision)") { names = (try? await service.reader?.entities(matching: filter, kind: kind, limit: 240)) ?? [] }
     }
 }
 
 struct BlasNameView: View {
+    @Environment(BlasFreshness.self) private var fresh
     let id: Int64
     let navigator: BlasNavigator
     @State private var entity: Entity?
@@ -120,7 +123,7 @@ struct BlasNameView: View {
                 BlasSection(title: "Pages") { VStack(spacing: 0) { ForEach(pages) { page in BlasPageRow(page: page, show: { navigator.go(BlasAddress(.page, id: page.id)) }) } }.padding(.horizontal, -8) }
             }
         }
-        .task(id: "\(id) \(service.revision)") {
+        .task(id: "\(id) \(fresh.revision)") {
             guard let reader = service.reader else { return }
             entity = (try? await reader.entity(id)) ?? nil
             navigator.heading = entity?.name ?? ""
@@ -132,6 +135,7 @@ struct BlasNameView: View {
 }
 
 struct BlasPageView: View {
+    @Environment(BlasFreshness.self) private var fresh
     let id: Int64
     let navigator: BlasNavigator
     @State private var page: PageRecord?
@@ -195,7 +199,7 @@ struct BlasPageView: View {
                 }
             }
         }
-        .task(id: "\(id) \(service.revision)") {
+        .task(id: "\(id) \(fresh.revision)") {
             guard let reader = service.reader else { return }
             page = (try? await reader.page(id)) ?? nil
             navigator.heading = page?.displayTitle ?? ""
@@ -207,7 +211,7 @@ struct BlasPageView: View {
             let shown = Set((before + after).map(\.id))
             related = ((try? await reader.related(to: id)) ?? []).filter { !shown.contains($0.id) }
         }
-        .task(id: "\(id) \(shown ?? 0) \(service.revision)") {
+        .task(id: "\(id) \(shown ?? 0) \(fresh.revision)") {
             if let shown { text = (try? await service.reader?.text(version: shown)) ?? "" } else { text = (try? await service.reader?.text(id)) ?? "" }
         }
     }
@@ -251,6 +255,7 @@ struct BlasNoteText: View {
 }
 
 struct BlasNotesView: View {
+    @Environment(BlasFreshness.self) private var fresh
     var open: (BlasAddress) -> Void
     @State private var notes: [(note: NoteRecord, page: PageRecord?)] = []
     private let service = BlasService.shared
@@ -263,11 +268,12 @@ struct BlasNotesView: View {
                     if let page = item.page { BlasPageRow(page: page, detail: "\(page.host) · \(item.note.at.formatted(date: .abbreviated, time: .shortened))", dense: true, show: { open(BlasAddress(.page, id: page.id)) }).padding(.horizontal, -8) }
                 }
             }
-        }.task(id: service.revision) { notes = (try? await service.reader?.recentNotes(limit: 200)) ?? [] }
+        }.task(id: fresh.revision) { notes = (try? await service.reader?.recentNotes(limit: 200)) ?? [] }
     }
 }
 
 struct BlasLaterView: View {
+    @Environment(BlasFreshness.self) private var fresh
     var open: (BlasAddress) -> Void
     @State private var waiting: [PageRecord] = []
     @State private var again: [PageRecord] = []
@@ -283,7 +289,7 @@ struct BlasLaterView: View {
                     VStack(spacing: 0) { ForEach(again) { page in BlasPageRow(page: page, show: { open(BlasAddress(.page, id: page.id)) }) } }.padding(.horizontal, -8)
                 }
             }
-        }.task(id: service.revision) {
+        }.task(id: fresh.revision) {
             waiting = (try? await service.reader?.neverGotTo(since: Date().addingTimeInterval(-30 * 86400))) ?? []
             again = (try? await service.reader?.revisit()) ?? []
         }

@@ -13,7 +13,10 @@ final class BlasNavigator {
     let conversation = BlasConversation(usesPage: false)
     @ObservationIgnored var moved: () -> Void = {}
 
-    init(_ address: BlasAddress) { self.address = address }
+    init(_ address: BlasAddress) {
+        self.address = address
+        BlasHeld.note(self)
+    }
 
     func go(_ next: BlasAddress, replacing: Bool = false) {
         guard next != address else { return }
@@ -45,26 +48,20 @@ final class BlasNavigator {
 final class BlasBrowser: CraBrowser, NativePage {
     nonisolated func owns(_ url: String) -> Bool { BlasAddress.matches(url) }
 
-    private let container: NSView
+    private let container: BlasSurface
     private let navigator: BlasNavigator
     var debugNavigator: BlasNavigator { navigator }
     private var closed = false
 
     override init(frame: NSRect, url: String?, delegate: CraBrowserDelegate?, incognito: Bool, profilePath: String?) {
-        container = NSView(frame: frame)
-        navigator = MainActor.assumeIsolated { BlasNavigator(url.flatMap(BlasAddress.init) ?? BlasAddress(.today)) }
+        (navigator, container) = MainActor.assumeIsolated {
+            let navigator = BlasNavigator(url.flatMap(BlasAddress.init) ?? BlasAddress(.today))
+            return (navigator, BlasSurface(frame: frame, BlasRootView(navigator: navigator)))
+        }
         super.init()
         self.delegate = delegate
         MainActor.assumeIsolated {
-            container.autoresizesSubviews = true
-            let host = NSHostingView(rootView: BlasRootView(navigator: navigator))
-            // The tab's card decides the size; the view's own wishes must not push the window about.
-            host.sizingOptions = []
-            // The window's title bar lies over the sidebar, not over the page.
-            host.safeAreaRegions = []
-            host.frame = container.bounds
-            host.autoresizingMask = [.width, .height]
-            container.addSubview(host)
+            BlasHeld.note(self)
             navigator.moved = { [weak self] in self?.report() }
         }
         DispatchQueue.main.async { [weak self] in
@@ -149,7 +146,7 @@ final class BlasBrowser: CraBrowser, NativePage {
         closed = true
         MainActor.assumeIsolated {
             navigator.conversation.stop()
-            for view in container.subviews { view.removeFromSuperview() }
+            container.empty()
         }
         DispatchQueue.main.async { [self] in delegate?.browserDidClose(self) }
     }

@@ -63,6 +63,7 @@ public final class SQLite {
     private var handle: OpaquePointer?
     private var statements: [String: OpaquePointer] = [:]
     private var depth = 0
+    public private(set) var ran = 0
 
     private static let transient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
 
@@ -98,6 +99,7 @@ public final class SQLite {
     }
 
     private func prepared(_ sql: String, _ arguments: [SQLBindable?]) throws -> OpaquePointer {
+        ran += 1
         let statement: OpaquePointer
         if let kept = statements[sql] {
             statement = kept

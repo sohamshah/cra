@@ -8,11 +8,16 @@ import BlasKit
 ///                      words= arrival= names= linkedFrom=", or "none"
 ///   search:<query>     "blas <label> search: <title> | <title>…"
 ///   answers            the front tab's conversation, or the panel's: "blas <label> answers: turns= busy= last= about= sources= failure="
+///   touch              the graph changed: what is seen of it loads again
 ///   ask:<question>     asks in the panel, with the page in front
 ///   draft              what stands unsent in the front Blas tab's field
 ///   never:<host>       Never Remember, without the question
+///   held               "blas <label> held: tabs= surfaces= navigators= conversations= queries=": what is in memory of its
+///                      views, and the statements read for them since the last time
 ///   tabs               the front Blas tab's address and title
 extension BlasService {
+    private static var debugStatements = 0
+
     func debug(_ raw: String, label: String) {
         let parts = raw.split(separator: ":", maxSplits: 1).map(String.init), text = parts.count > 1 ? parts[1] : ""
         func note(_ line: String) { CraLog.note("blas \(label)\(line)") }
@@ -36,9 +41,14 @@ extension BlasService {
             case "answers":
                 let turn = conversation?.turns.last, question = conversation?.turns.dropLast().last
                 note(" answers: turns=\(conversation?.turns.count ?? 0) busy=\(conversation?.isAnswering == true ? 1 : 0) last=\(turn?.text.replacingOccurrences(of: "\n", with: "⏎") ?? "none") about=\(question?.about ?? "none") sources=\(turn?.sources.map(\.displayTitle).joined(separator: ",") ?? "") failure=\(turn?.failure ?? "none")")
+            case "touch": changed()
             case "ask": app?.main?.blasPanel.conversation.ask(text)
             case "draft": note(" draft: \(conversation?.draft ?? "")")
             case "never": remember(.never, host: text)
+            case "held":
+                let held = BlasHeld.count, run = await reader.statementsRun, queries = run - Self.debugStatements
+                Self.debugStatements = run
+                note(" held: tabs=\(held["BlasBrowser"] ?? 0) surfaces=\(held["BlasSurface"] ?? 0) navigators=\(held["BlasNavigator"] ?? 0) conversations=\(held["BlasConversation"] ?? 0) queries=\(queries)")
             case "tabs": note(" tab: \(shown?.address.url ?? "none") title=\(shown?.title ?? "none") heading=\(shown?.heading ?? "")")
             default: note(": unknown step \(raw)")
             }

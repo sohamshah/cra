@@ -7,14 +7,16 @@
 #   ROUNDS=<n> (default 30)  EVERY=<rounds between readings> (default 5)  REST=<seconds before a reading> (default 20)
 #   IDLE=<seconds> (default 60) of quiet measured at the end, after 45 s for what waits to be written
 #   SEED=<folder>  files its data folder starts with, for a profile the size of a real one (a big history.json)
-#   PARTS="tabs bar sidebar windows spaces" (default: all) finds which part grows
+#   PARTS="tabs bar sidebar windows memory spaces" (default: all) finds which part grows
+#   HOST=<name> (default 127.0.0.1) the test pages' site: with another name Blas remembers them, as it does no local page
 #
 # soak.jsonl has a line per reading: the round, the main process's own footprint and the whole tree's (fp.swift), and
 # last a quiet stretch's CPU and wakeups. The first readings warm caches up: compare the slope after round 10
 # (soak.py prints it). The footprint counts compressed memory, so a busy Mac changes the pace, not the slope.
 set -uo pipefail
 APP="$1"; OUT="$2"; ROUNDS="${ROUNDS:-30}"; EVERY="${EVERY:-5}"; REST="${REST:-20}"; IDLE="${IDLE:-60}"
-PARTS=" ${PARTS:-tabs bar sidebar windows spaces} "
+PARTS=" ${PARTS:-tabs bar sidebar windows memory spaces} "; HOST="${HOST:-127.0.0.1}"
+SCHEME="${SCHEME:-blas}"; ASK="${ASK:-askBlas}"
 B="$(cd "$(dirname "$0")" && pwd)"
 TOOLS="$B/../../build/perf"
 mkdir -p "$TOOLS"
@@ -26,9 +28,9 @@ echo '{"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true, "disabledDef
 python3 -I -u "$B/server.py" "$B/pages" 0 "$OUT/marks.jsonl" > "$OUT/port" 2>"$OUT/server.err" &
 SRV=$!; PORT=""
 for _ in $(seq 100); do PORT=$(head -1 "$OUT/port"); [ -n "$PORT" ] && break; sleep 0.1; done
-PAGE="http://127.0.0.1:$PORT/bench.html"
+PAGE="http://$HOST:$PORT/bench.html"
 env CRA_DATA_DIR="$DATA" CRA_COMMAND_FILE="$OUT/commands" CRA_TEST_BACKGROUND=1 ${BENCH_ENV:-} \
-  "$APP/Contents/MacOS/Cra" -ApplePersistenceIgnoreState YES --disable-backgrounding-occluded-windows --mute-audio ${BENCH_ARGS:-} \
+  "$APP/Contents/MacOS/Cra" -ApplePersistenceIgnoreState YES --disable-backgrounding-occluded-windows --mute-audio "--host-resolver-rules=MAP $HOST 127.0.0.1" ${BENCH_ARGS:-} \
   > "$OUT/stdout.log" 2>&1 &
 PID=$!
 finish() {
@@ -64,6 +66,11 @@ for r in $(seq 1 "$ROUNDS"); do
   if has windows; then
     do_ action/newWindow 1.5; do_ "open?url=$PAGE?r=$r-win" 1.2; do_ action/closeWindow 1
     do_ action/newLittleWindow 1.2; do_ action/closeLittleWindows 1
+  fi
+  if has memory; then
+    for page in today graph names search%3Fq%3Dbench settings; do do_ "open?url=$SCHEME%3A%2F%2F$page" 1; done
+    for i in 1 2 3 4 5; do do_ action/closeTab 0.4; done
+    do_ "action/$ASK" 0.8; do_ "action/$ASK"
   fi
   if has spaces; then do_ action/nextSpace; do_ action/previousSpace; fi
   # Every round ends as it began: what a closed window left in Today goes, and one page is open.

@@ -29,22 +29,24 @@ extension BlasReader {
     public func overview(since: Date? = nil, limit: Int = 90) throws -> GraphData {
         let entities = try self.entities(since: since, limit: limit * 2).filter { $0.pages > 1 }.prefix(limit)
         guard !entities.isEmpty else { return GraphData() }
-        let marks = Array(repeating: "?", count: entities.count).joined(separator: ",")
-        let ids = entities.map(\.id) as [SQLBindable?]
-        let pairs = try db.rows("""
-            SELECT a.entity AS a, b.entity AS b, count(*) AS n FROM mentions a JOIN mentions b ON b.page = a.page AND b.entity > a.entity
-            WHERE a.entity IN (\(marks)) AND b.entity IN (\(marks)) GROUP BY a.entity, b.entity HAVING n > 1
-            """, with: ids + ids)
-        let pages = Dictionary(uniqueKeysWithValues: entities.map { ($0.id, Double($0.pages)) })
-        var edges = pairs.map { row -> GraphEdge in
-            let a = row.int("a"), b = row.int("b")
-            return GraphEdge(a: a, b: b, weight: row.double("n") / ((pages[a] ?? 1) * (pages[b] ?? 1)).squareRoot(), relation: nil)
+        // Pages by the names on them, then the names two by two: a join of the table with itself takes ten times as long.
+        let place = Dictionary(uniqueKeysWithValues: entities.enumerated().map { ($1.id, $0) }), count = entities.count
+        var named: [Int64: [Int]] = [:], together = [Int](repeating: 0, count: count * count)
+        for (i, entity) in entities.enumerated() {
+            try db.forEach("SELECT page FROM mentions WHERE entity = ?", with: [entity.id]) { named[$0.int("page"), default: []].append(i) }
         }
+        for on in named.values where on.count > 1 { for a in on { for b in on where b > a { together[a * count + b] += 1 } } }
+        var edges: [GraphEdge] = []
+        let list = Array(entities)
+        for a in 0..<count { for b in a + 1..<max(a + 1, count) where together[a * count + b] > 1 {
+            let (one, two) = list[a].id < list[b].id ? (list[a], list[b]) : (list[b], list[a])
+            edges.append(GraphEdge(a: one.id, b: two.id, weight: Double(together[a * count + b]) / (Double(one.pages) * Double(two.pages)).squareRoot(), relation: nil))
+        } }
         // Each keeps its strongest few, or a busy name ties everything into a ball.
         var kept: Set<GraphEdge> = []
-        for entity in entities {
-            kept.formUnion(edges.filter { $0.a == entity.id || $0.b == entity.id }.sorted { $0.weight > $1.weight }.prefix(4))
-        }
+        var beside: [[GraphEdge]] = Array(repeating: [], count: count)
+        for edge in edges { beside[place[edge.a]!].append(edge); beside[place[edge.b]!].append(edge) }
+        for some in beside { kept.formUnion(some.sorted { ($0.weight, $1.a, $1.b) > ($1.weight, $0.a, $0.b) }.prefix(4)) }
         edges = kept.sorted { ($0.a, $0.b) < ($1.a, $1.b) }
         return GraphData(nodes: entities.map { GraphNode(id: $0.id, kind: .entity($0.kind), name: $0.name, weight: $0.weight) }, edges: edges)
     }

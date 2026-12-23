@@ -13,14 +13,14 @@ final class BlasService {
     private(set) var reader: BlasReader?
     private(set) var store: BlasStore?
     /// Counts up as the graph changes, at most every two seconds: what shows it loads again.
-    private(set) var revision = 0
+    private(set) var revision = 0 { didSet { followers.allObjects.forEach { $0.refresh() } } }
     /// Why nothing is being remembered, for the user to put right.
     private(set) var problem: String?
     private(set) var rules = PrivacyRules()
     /// What is worked on in the background, for the settings page.
     private(set) var activity = ""
     /// The address of the page in front, for the panel beside it.
-    private(set) var front = ""
+    private(set) var front = "" { didSet { followers.allObjects.forEach { $0.refresh() } } }
     var settings = BlasSettings() { didSet { if settings != oldValue { settingsFile.save(settings) } } }
 
     /// What this launch puts in its own `blas://ask` addresses (BlasAddress.pass).
@@ -50,13 +50,15 @@ final class BlasService {
     @ObservationIgnored private let fetcher = PageFetcher()
     @ObservationIgnored private var lastBackup = Date.distantPast
     @ObservationIgnored private var journalTries = 0
+    /// The memory's views, which load again as it changes (BlasSurface).
+    @ObservationIgnored private let followers = NSHashTable<BlasFreshness>.weakObjects()
 
     static let tick: TimeInterval = 5
     /// Without a key or the pointer this long, nobody is reading; a page of text takes longer than a glance.
     static let away: TimeInterval = 90
     fileprivate static let backupsKept = 3
     /// A test copy behind other apps (docs/development.md) is never the active one; its front page counts as looked at.
-    private static let isBackgroundTest = ProcessInfo.processInfo.environment["CRA_TEST_BACKGROUND"] == "1"
+    static let isBackgroundTest = ProcessInfo.processInfo.environment["CRA_TEST_BACKGROUND"] == "1"
 }
 
 extension BlasService {
@@ -178,6 +180,8 @@ extension BlasService {
         let now = Date(), elapsed = now.timeIntervalSince(lastTick)
         lastTick = now
         guard let app else { return }
+        // A tab closed before anybody looked at it.
+        for tab in unseen.keys where app.store.item(tab) == nil { unseen[tab] = nil }
         for tab in tracker.tracked where browser(of: tab) == nil {
             titles[tab] = nil
             send(tracker.closed(tab))
@@ -371,6 +375,8 @@ extension BlasService {
     }
 
     // MARK: Changes the user makes
+
+    func follow(_ shown: BlasFreshness) { followers.add(shown) }
 
     func changed() { hasNews = false; changedAt = Date(); revision += 1 }
 

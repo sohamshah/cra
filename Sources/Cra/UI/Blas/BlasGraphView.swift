@@ -3,6 +3,7 @@ import BlasKit
 import SwiftUI
 
 struct BlasGraphView: View {
+    @Environment(BlasFreshness.self) private var fresh
     let entity: Int64?
     var open: (BlasAddress) -> Void
     @State private var graph = GraphData()
@@ -45,7 +46,7 @@ struct BlasGraphView: View {
             if loaded, graph.nodes.isEmpty { BlasEmpty(title: "The graph is empty", detail: "It grows from the pages you read: each name on them is a point, joined to the names it appears with.").padding(40).padding(.top, 30) }
         }
         .task(id: "\(entity ?? 0) \(span)") { await load(keeping: false) }
-        .onChange(of: service.revision) { Task { await load(keeping: true) } }
+        .onChange(of: fresh.revision) { Task { await load(keeping: true) } }
     }
 
     private var legend: some View {

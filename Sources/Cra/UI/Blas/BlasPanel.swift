@@ -9,6 +9,7 @@ struct BlasPanelView: View {
     @State private var related: [BlasReader.Related] = []
     @State private var known: PageRecord?
     @State private var showsAll = false
+    @Environment(BlasFreshness.self) private var fresh
     private let service = BlasService.shared
 
     var body: some View {
@@ -17,9 +18,9 @@ struct BlasPanelView: View {
             BlasAskView(conversation: conversation, compact: true) { service.open($0) }
         }
         .background(Color(nsColor: .textBackgroundColor))
-        .task(id: "\(service.front) \(service.revision)") {
+        .task(id: "\(fresh.front) \(fresh.revision)") {
             guard let reader = service.reader else { return }
-            let page = (try? await reader.page(address: service.front)) ?? nil
+            let page = (try? await reader.page(address: fresh.front)) ?? nil
             let found = page == nil ? [] : (try? await reader.related(to: page!.id, limit: 8)) ?? []
             guard !Task.isCancelled else { return }
             (known, related) = (page, found)
@@ -55,10 +56,5 @@ struct BlasPanelView: View {
 @MainActor
 final class BlasPanel {
     let conversation = BlasConversation(usesPage: true)
-    private(set) lazy var view: NSView = {
-        let host = NSHostingView(rootView: BlasPanelView(conversation: conversation))
-        host.sizingOptions = []
-        host.safeAreaRegions = []
-        return host
-    }()
+    private(set) lazy var view: NSView = BlasSurface(BlasPanelView(conversation: conversation))
 }

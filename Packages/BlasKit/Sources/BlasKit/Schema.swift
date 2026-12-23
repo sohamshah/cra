@@ -177,6 +177,13 @@ enum Schema {
 
         CREATE TABLE settings(name TEXT PRIMARY KEY, value TEXT NOT NULL) WITHOUT ROWID;
         """,
+        // Asked every few seconds: which pages wait for a digest (BlasStore.waitingForDigest, whose words these are).
+        // And the graph's names, counted without a look at each mention's row.
+        """
+        CREATE INDEX pages_undigested ON pages(last_seen) WHERE digested = 0 AND words > 80;
+        DROP INDEX mentions_entity;
+        CREATE INDEX mentions_entity ON mentions(entity, page, weight);
+        """,
     ]
 
     static func migrate(_ db: SQLite) throws {
@@ -189,6 +196,8 @@ enum Schema {
                 try db.script("PRAGMA user_version = \(number + 1)")
             }
         }
+        // An index without statistics is passed over, or worse, chosen where it doesn't fit.
+        if version > 0, version < migrations.count { try db.script("PRAGMA analysis_limit = 400; ANALYZE;") }
     }
 }
 

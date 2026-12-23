@@ -1,0 +1,62 @@
+# The memory's tabs and panels leave memory when they close, and one that nobody sees reads nothing: a tab left on the
+# graph used to draw it up again every few seconds.
+budget rss=1400 stalls50=60
+pace 0.4
+env CRA_BLAS_FAKE_MODEL=1
+arg --host-resolver-rules=MAP reef.example 127.0.0.1
+
+cra://open?url=http://reef.example:${PORT}/blas-reef.html
+until-log cra://debug?blas=page:blas-reef&label=reef blas reef page: title=How coral reefs sound at night visits=1 seconds=[1-9][0-9]* words=1[0-9]{2} arrival=
+cra://debug?blas=held&label=before
+expect-log blas before held: tabs=0 surfaces=0 navigators=0 conversations=[0-9]+ queries=[0-9]+$
+
+# Every page of it, a window of its own, a question in the panel; then all of it closed.
+cra://open?url=blas%3A%2F%2Fgraph
+wait 1
+cra://open?url=blas%3A%2F%2Ftoday
+wait 1
+cra://open?url=blas%3A%2F%2Fnames
+wait 1
+cra://open?url=blas%3A%2F%2Fsearch%3Fq%3Dcoral
+wait 1
+cra://open?url=blas%3A%2F%2Fsettings
+wait 1
+cra://debug?blas=held&label=open
+expect-log blas open held: tabs=5 surfaces=5 navigators=5 conversations=[0-9]+ 
+cra://action/closeTab
+cra://action/closeTab
+cra://action/closeTab
+cra://action/closeTab
+cra://action/closeTab
+until-log cra://debug?blas=held&label=closed blas closed held: tabs=0 surfaces=0 navigators=0 
+
+# Seen, a change loads it again; behind another tab it waits until it is looked at.
+cra://open?url=blas%3A%2F%2Fgraph
+wait 1
+cra://debug?blas=held&label=settled
+cra://debug?blas=touch&label=touch
+until-log cra://debug?blas=held&label=seen blas seen held: tabs=1 .* queries=[1-9][0-9]*$
+cra://debug?selectTab=blas-reef
+wait 1
+cra://debug?blas=held&label=left
+cra://debug?blas=touch&label=touch
+cra://debug?blas=touch&label=touch
+wait 1
+cra://debug?blas=held&label=unseen
+expect-log blas unseen held: tabs=1 .* queries=0$
+cra://debug?selectTab=blas%3A%2F%2Fgraph
+until-log cra://debug?blas=held&label=back blas back held: tabs=1 .* queries=[1-9][0-9]*$
+cra://action/closeTab
+
+cra://action/newWindow
+wait 1.5
+cra://open?url=http://reef.example:${PORT}/blas-hydrophone.html
+wait 1
+cra://action/askBlas
+wait 1
+cra://debug?blas=ask:what%20about%20reefs&label=asked
+until-log cra://debug?blas=answers&label=answer blas answer answers: turns=2 busy=0 
+cra://debug?blas=held&label=second
+expect-log blas second held: tabs=0 surfaces=1 
+cra://action/closeWindow
+until-log cra://debug?blas=held&label=gone blas gone held: tabs=0 surfaces=0 navigators=0 conversations=1 
