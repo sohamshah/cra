@@ -120,6 +120,10 @@ build() {
   cp "$bin/Cra" "$APP/Contents/MacOS/$NAME" || return 1
   cp "$bin/CraPluginHost" "$APP/Contents/MacOS/CraPluginHost" || return 1
   codesign --force --sign - "$APP/Contents/MacOS/CraPluginHost" || return 1
+  # The knowledge graph's command (Sources/memex). Made-up binaries (scripts/test-dev-app.sh) have none.
+  if [ -f "$bin/memex" ]; then
+    cp "$bin/memex" "$APP/Contents/MacOS/memex" && codesign --force --sign - "$APP/Contents/MacOS/memex" || return 1
+  fi
   # The Dock tile plug-in Info.plist names (NSDockTilePlugIn), as scripts/build.sh puts it together.
   local dock="$APP/Contents/PlugIns/CraDockTile.docktileplugin"
   mkdir -p "$dock/Contents/MacOS"

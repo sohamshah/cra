@@ -22,7 +22,7 @@ let package = Package(
         .library(name: "CraDockTile", type: .dynamic, targets: ["CraDockTile"]),
     ],
     // Models and decisions that need no AppKit or engine, with tests that run without vendor/engine.
-    dependencies: [.package(path: "Packages/CraCore")],
+    dependencies: [.package(path: "Packages/CraCore"), .package(path: "Packages/MemexKit")],
     targets: [
         .executableTarget(name: "CraPluginHost", path: "Sources/CraPluginHost",
                           linkerSettings: [.linkedFramework("JavaScriptCore")]),
@@ -51,10 +51,12 @@ let package = Package(
             path: "Sources/CraDockTile",
             linkerSettings: [.linkedFramework("AppKit")]
         ),
+        // The knowledge graph from a terminal or another assistant (Packages/MemexKit); it needs no running browser.
+        .executableTarget(name: "memex", dependencies: [.product(name: "MemexCommand", package: "MemexKit")], path: "Sources/memex"),
         // The browser itself: AppKit window, SwiftUI sidebar and command bar.
         .executableTarget(
             name: "Cra",
-            dependencies: ["CraEngine", .product(name: "CraCore", package: "CraCore")],
+            dependencies: ["CraEngine", .product(name: "CraCore", package: "CraCore"), .product(name: "MemexKit", package: "MemexKit")],
             path: "Sources/Cra",
             swiftSettings: [.unsafeFlags(["-F", sparkleRoot]), .unsafeFlags(["-Onone"], .when(configuration: .debug))],
             linkerSettings: [.unsafeFlags(["-F", sparkleRoot, "-Xlinker", "-weak_framework", "-Xlinker", "Sparkle",

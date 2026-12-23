@@ -11,10 +11,14 @@ public actor MemexStore {
         self.path = path
         self.rules = CompiledRules(rules)
         let folder = (path as NSString).deletingLastPathComponent
-        if path != ":memory:" { try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true) }
+        if path != ":memory:" {
+            try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
+            // Before SQLite opens it: the -wal and -shm files beside it take its mode.
+            if !FileManager.default.fileExists(atPath: path) { FileManager.default.createFile(atPath: path, contents: nil, attributes: [.posixPermissions: 0o600]) }
+            for file in [path, path + "-wal", path + "-shm"] { try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file) }
+        }
         db = try SQLite(path: path)
         try Schema.migrate(db)
-        if path != ":memory:" { try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: path) }
     }
 
     public func use(rules: PrivacyRules) { self.rules = CompiledRules(rules) }

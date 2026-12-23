@@ -171,7 +171,6 @@ enum Schema {
             talk TEXT NOT NULL REFERENCES talks(id) ON DELETE CASCADE,
             role TEXT NOT NULL,
             text TEXT NOT NULL,
-            sources TEXT NOT NULL DEFAULT '[]',
             at REAL NOT NULL
         );
         CREATE INDEX messages_talk ON messages(talk, id);

@@ -37,7 +37,7 @@ public enum Prompts {
     public static func evidence(_ found: [MemexReader.Evidence]) -> String {
         guard !found.isEmpty else { return "<memory>\nNo visited page matches the question's words.\n</memory>" }
         return "<memory>\n" + found.map { item in
-            "[p\(item.page.id)] \(item.page.displayTitle)\n\(item.page.address)\nlast seen \(MemexReader.dayName(item.page.lastSeen)), read \(Int(item.page.seconds / 60)) min\n\(clean(item.text))"
+            "[p\(item.page.id)] \(clean(item.page.displayTitle))\n\(clean(item.page.address))\nlast seen \(MemexReader.dayName(item.page.lastSeen)), read \(Int(item.page.seconds / 60)) min\n\(clean(item.text))"
         }.joined(separator: "\n---\n") + "\n</memory>"
     }
 

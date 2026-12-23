@@ -232,10 +232,43 @@ final class ExtensionSidePanelController: NSObject, @preconcurrency CraBrowserDe
         shell.sidePanelHandle.onDrag = { [weak self] dx in self?.resize(by: dx) }
     }
 
-    var isShowing: Bool { shownSlot != nil }
+    var isShowing: Bool { shownSlot != nil || own != nil }
+
+    /// A view of the app's own in the card instead of an extension's page (Memex's panel).
+    private(set) var own: NSView?
+
+    func showOwn(_ view: NSView, name: String, icon: NSImage?) {
+        own = view
+        if let shownSlot, let page = pages[shownSlot] { conceal(page) }
+        shownSlot = nil
+        shell.sidePanel.show(name: name, icon: icon)
+        placeOwn()
+        shell.sidePanelWidth = Self.savedWidth
+    }
+
+    func hideOwn() {
+        guard let view = own else { return }
+        let hadFocus = (mainWindow?.firstResponder as? NSView)?.isDescendant(of: view) == true
+        own = nil
+        view.removeFromSuperview()
+        shell.sidePanelWidth = 0
+        sync()
+        if hadFocus { owner?.returnFocusFromSidePanel() }
+    }
+
+    private func placeOwn() {
+        guard let own else { return }
+        let area = shell.sidePanel.pageArea
+        if own.superview !== area { area.addSubview(own) }
+        own.frame = area.bounds
+        own.autoresizingMask = [.width, .height]
+    }
 
     /// Whether the currently shown side panel's page holds keyboard focus in this window (#2350).
-    var hasKeyboardFocus: Bool { browser.map(hasFocus(for:)) ?? false }
+    var hasKeyboardFocus: Bool {
+        if let own { return (mainWindow?.firstResponder as? NSView)?.isDescendant(of: own) == true }
+        return browser.map(hasFocus(for:)) ?? false
+    }
 
     private var focusContext: ExtensionSidePanelFocus.Context {
         owner?.sidePanelFocusContext ?? .init(otherWindowIsKey: true)
@@ -285,6 +318,7 @@ final class ExtensionSidePanelController: NSObject, @preconcurrency CraBrowserDe
             CraLog.note("side panel hides \(request.extensionID)")
             returnFocus = closePage(slot)
         case .show(let slot, let wanted):
+            hideOwn()
             createdNewPage = load(wanted, in: slot, profilePath: profilePath)
             focusSlot = slot
         }
@@ -342,6 +376,7 @@ final class ExtensionSidePanelController: NSObject, @preconcurrency CraBrowserDe
     /// Puts the panel for the tab in front (or another pane of its split) in the card; the others'
     /// pages stay alive out of sight.
     private func sync() {
+        guard own == nil else { return }
         let tab = owner?.selectedTabID
         let slot = panels.shownSlot(for: tab, split: tab.map(app.store.paneTabIDs(for:)) ?? [])
         guard slot != shownSlot else { return }
@@ -361,6 +396,7 @@ final class ExtensionSidePanelController: NSObject, @preconcurrency CraBrowserDe
     /// The panel on screen closes (its close button, cra://debug?sidePanel=close). The tab in
     /// front then shows the window's panel, if it has one.
     func hide() {
+        if own != nil { return hideOwn() }
         guard let slot = shownSlot, let page = pages[slot] else { return }
         CraLog.note("side panel hides \(page.extensionID)")
         panels.remove(slot)
@@ -371,6 +407,7 @@ final class ExtensionSidePanelController: NSObject, @preconcurrency CraBrowserDe
 
     /// Every panel closes: the window is put away or closed, and its pages with it.
     func closeAll() {
+        hideOwn()
         if let page = shownSlot.flatMap({ pages[$0] }) { CraLog.note("side panel hides \(page.extensionID)") }
         for slot in Array(pages.keys) {
             panels.remove(slot)
@@ -522,6 +559,7 @@ final class ExtensionSidePanelController: NSObject, @preconcurrency CraBrowserDe
 
     private func place(_ rect: NSRect?) {
         bodyRect = rect
+        if own != nil { return placeOwn() }
         // The Chromium engine: no Chrome window per page; the page's view goes straight into the panel.
         if let b = browser, b.hostWindow == nil {
             let view = b.containerView
@@ -583,6 +621,7 @@ final class ExtensionSidePanelController: NSObject, @preconcurrency CraBrowserDe
 
     /// The panel page's views (embedded in the card), so the window keeps its focus there.
     var embeddedViews: [NSView] {
+        if let own { return [own] }
         if let b = browser, b.hostWindow == nil { return b.containerView.superview == nil ? [] : [b.containerView] }
         guard let host = browser?.hostWindow else { return [] }
         return EmbeddedPages.pageViews(of: host) ?? []

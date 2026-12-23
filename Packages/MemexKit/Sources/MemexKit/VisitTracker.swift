@@ -55,6 +55,8 @@ public struct VisitTracker: Sendable {
         return lastID
     }
 
+    /// The tabs being followed.
+    public var tracked: [UUID] { Array(tabs.keys) }
     public func visit(in tab: UUID) -> Int64? { tabs[tab]?.visit }
     public func address(in tab: UUID) -> String? { tabs[tab]?.address }
 

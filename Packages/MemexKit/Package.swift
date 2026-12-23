@@ -12,10 +12,8 @@ let package = Package(
         .library(name: "MemexCommand", targets: ["MemexCommand"]),
     ],
     targets: [
-        .target(name: "MemexKit", swiftSettings: [.unsafeFlags(["-O"], .when(configuration: .debug))],
-                linkerSettings: [.linkedLibrary("sqlite3"), .linkedFramework("Accelerate"), .linkedFramework("NaturalLanguage")]),
+        .target(name: "MemexKit", linkerSettings: [.linkedLibrary("sqlite3"), .linkedFramework("Accelerate"), .linkedFramework("NaturalLanguage")]),
         .target(name: "MemexCommand", dependencies: ["MemexKit"]),
-        .executableTarget(name: "memex", dependencies: ["MemexCommand"]),
         .testTarget(name: "MemexKitTests", dependencies: ["MemexKit", "MemexCommand"]),
     ],
     swiftLanguageVersions: [.v5]

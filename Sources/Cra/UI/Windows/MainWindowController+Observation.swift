@@ -214,6 +214,7 @@ extension MainWindowController {
         // Chrome keeps an extension's side panel opened for one tab to that tab: it hides when
         // another tab comes to the front and comes back with its tab.
         sidePanel.followSelectedTab()
+        MemexService.shared.lookInFront()
         // The Safari engine notice is its tab's too: it goes when another tab comes to the front or its tab closes.
         followEngineNotice()
         // One pill per window (#579): the whole pill only over the agent's tab, from the moment it is in front.

@@ -178,6 +178,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
 
     /// The window's extension side panel (chrome.sidePanel; Chrome's, which Arc lacks).
     private(set) lazy var sidePanel = ExtensionSidePanelController(app: app, shell: shell, owner: self)
+    private(set) lazy var memexPanel = MemexPanel()
 
     /// The side panel's page window joined this window's children: the overlay panels stay above it.
     func sidePanelPageAttached() { raiseOverlayPanels() }

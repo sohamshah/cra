@@ -1,0 +1,450 @@
+import AppKit
+import CraCore
+import CraEngine
+import MemexKit
+import Observation
+
+/// Runs the knowledge graph in the browser: follows the tabs, writes what was visited and read, and does the slow work
+/// (names, meanings, summaries, backups) while nobody is waiting for it.
+@MainActor @Observable
+final class MemexService {
+    static let shared = MemexService()
+
+    private(set) var reader: MemexReader?
+    private(set) var store: MemexStore?
+    /// Counts up as the graph changes, at most every two seconds: what shows it loads again.
+    private(set) var revision = 0
+    /// Why nothing is being remembered, for the user to put right.
+    private(set) var problem: String?
+    private(set) var rules = PrivacyRules()
+    /// What is worked on in the background, for the settings page.
+    private(set) var activity = ""
+    /// The address of the page in front, for the panel beside it.
+    private(set) var front = ""
+    var settings = MemexSettings() { didSet { if settings != oldValue { settingsFile.save(settings) } } }
+
+    /// What this launch puts in its own `memex://ask` addresses (MemexAddress.pass).
+    @ObservationIgnored let pass = UUID().uuidString
+    @ObservationIgnored let paths = MemexPaths(folder: AppPaths.supportDir)
+    @ObservationIgnored private(set) weak var app: AppDelegate?
+    @ObservationIgnored private let settingsFile = JSONStore<MemexSettings>("memex-settings.json")
+    @ObservationIgnored private var tracker = VisitTracker()
+    /// Pages that came up in tabs out of sight: visited once the tab is looked at.
+    @ObservationIgnored private var unseen: [UUID: (page: VisitTracker.Page, within: Bool, restored: Bool)] = [:]
+    @ObservationIgnored private var titles: [UUID: String] = [:]
+    @ObservationIgnored private var lastTick = Date()
+    @ObservationIgnored private var timer: Timer?
+    @ObservationIgnored private var queue: AsyncStream<Change>.Continuation?
+    @ObservationIgnored private var barReader: MemexReader?
+    @ObservationIgnored private var found: (query: String, rows: [MemexHooks.Remembered])?
+    @ObservationIgnored private var looking: Task<Void, Never>?
+    @ObservationIgnored private var working: Task<Void, Never>?
+    @ObservationIgnored private var hasNews = false
+    @ObservationIgnored private var changedAt = Date.distantPast
+
+    private enum Change: Sendable {
+        case tracker(VisitTracker.Output)
+        case reading(PageReading, address: String, at: Date)
+    }
+
+    @ObservationIgnored private var lastBackup = Date.distantPast
+
+    static let tick: TimeInterval = 5
+    /// Without a key or the pointer this long, nobody is reading; a page of text takes longer than a glance.
+    static let away: TimeInterval = 90
+    fileprivate static let backupsKept = 3
+    /// A test copy behind other apps (docs/development.md) is never the active one; its front page counts as looked at.
+    private static let isBackgroundTest = ProcessInfo.processInfo.environment["CRA_TEST_BACKGROUND"] == "1"
+}
+
+extension MemexService {
+    func start(app: AppDelegate) {
+        guard self.app == nil else { return }
+        self.app = app
+        settings = settingsFile.load(or: { MemexSettings() })
+        do {
+            rules = try PrivacyRules.load(paths.rules)
+        } catch {
+            problem = "memex-rules.json can't be read, so nothing is being remembered. Fix or remove the file, then restart. (\(error.localizedDescription))"
+            CraLog.note("memex: rules unreadable, not recording: \(error)")
+            return
+        }
+        let (changes, queue) = AsyncStream<Change>.makeStream()
+        self.queue = queue
+        let path = paths.database.path, rules = rules
+        Task { [weak self] in
+            do {
+                let (store, reader, bar) = try await Task.detached {
+                    let store = try MemexStore(path: path, rules: rules)
+                    try await store.checkEmbedder()
+                    let embedder = Embedder()
+                    return (store, try MemexReader(path: path, embedder: embedder), try MemexReader(path: path, embedder: embedder))
+                }.value
+                self?.opened(store, reader, bar)
+                for await change in changes { await self?.write(change, to: store) }
+            } catch {
+                self?.problem = "The memory can't be opened, so nothing is being remembered. (\(error.localizedDescription))"
+                CraLog.note("memex: can't open the database: \(error)")
+            }
+        }
+        MemexHooks.arrived = { [weak self] tab, url, title, within in self?.arrived(tab, url: url, title: title, within: within) }
+        MemexHooks.typed = { [weak self] tab in self?.tracker.willLoadTyped(tab) }
+        MemexHooks.look = { [weak self] query, done in self?.look(query, done: done) }
+        MemexHooks.askURL = { [weak self] query in
+            guard let self, self.problem == nil, query.split(separator: " ").count > 1 else { return nil }
+            return MemexAddress(.ask, query: query, pass: self.pass).url
+        }
+        MemexHooks.remembered = { [weak self] query in
+            guard let found = self?.found, found.query == query.trimmingCharacters(in: .whitespaces).lowercased() else { return [] }
+            return found.rows
+        }
+        let timer = Timer(timeInterval: Self.tick, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.tickNow() } }
+        timer.tolerance = 1
+        RunLoop.main.add(timer, forMode: .common)
+        self.timer = timer
+        NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.quit() }
+        }
+    }
+
+    private func opened(_ store: MemexStore, _ reader: MemexReader, _ bar: MemexReader) {
+        (self.store, self.reader, barReader) = (store, reader, bar)
+        hasNews = true
+        revision += 1
+        CraLog.note("memex: remembering in \(paths.database.path)")
+    }
+
+    // MARK: Following the tabs
+
+    private func remembers(_ url: String) -> Bool { settings.recording && problem == nil && rules.remembering(url) != .never }
+
+    private func arrived(_ tab: UUID, url: String, title: String, within: Bool) {
+        guard let app, !app.store.isIncognito(item: tab) else { return }
+        guard remembers(url) else { unseen[tab] = nil; send(tracker.closed(tab)); return }
+        let item = app.store.item(tab)
+        let space = app.store.spaceID(ofItem: tab).flatMap { app.store.space($0)?.title } ?? ""
+        let page = VisitTracker.Page(address: url, title: title, space: space, folder: folder(of: tab), profile: app.store.profileID(item: tab)?.uuidString ?? "")
+        let isNew = tracker.visit(in: tab) == nil
+        if isNew, let opener = item?.tab?.referrerID { tracker.opened(tab, from: opener) }
+        let restored = isNew && item?.tab?.referrerID == nil && (item.map { Date().timeIntervalSince($0.createdAt) > 600 } ?? false)
+        // A tab restored at launch, or an app that moves by itself, isn't visited until somebody looks.
+        if restored || within, app.browserManager(for: tab)?.visibleTabIDs.contains(tab) != true {
+            unseen[tab] = (page, within, restored)
+            return
+        }
+        unseen[tab] = nil
+        titles[tab] = title
+        send(tracker.arrived(tab, at: page, within: within, restored: restored, now: Date()))
+        lookInFront()
+    }
+
+    private func folder(of tab: UUID) -> String {
+        guard let store = app?.store else { return "" }
+        var names: [String] = [], next = store.item(tab)?.parentID
+        while let id = next, let item = store.item(id), names.count < 6 {
+            if item.isFolder { names.insert(item.displayTitle, at: 0) }
+            next = item.parentID
+        }
+        return names.joined(separator: " / ")
+    }
+
+    /// The page in front of the user, in whichever window has the keys.
+    var pageInFront: (tab: UUID, browser: CraBrowser)? {
+        guard let main = app?.main, main.window?.isVisible == true, main.window?.isMiniaturized == false, let runtime = main.browsers.visibleRuntime, !runtime.discarded else { return nil }
+        return (runtime.tabID, runtime.browser)
+    }
+
+    private func tickNow() {
+        let now = Date(), elapsed = now.timeIntervalSince(lastTick)
+        lastTick = now
+        guard let app else { return }
+        for tab in tracker.tracked where app.runtime(for: tab)?.discarded != false {
+            titles[tab] = nil
+            send(tracker.closed(tab))
+        }
+        let anyInput = CGEventType(rawValue: ~0)!
+        let still = CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: anyInput)
+        let window = app.main?.window
+        let isWatched = Self.isBackgroundTest || (NSApp.isActive && (NSApp.keyWindow === window || NSApp.keyWindow?.parent === window))
+        if isWatched, settings.recording, let (tab, browser) = pageInFront, !browser.isIncognito {
+            if let waiting = unseen.removeValue(forKey: tab) {
+                titles[tab] = waiting.page.title
+                send(tracker.arrived(tab, at: waiting.page, within: waiting.within, restored: waiting.restored, now: now))
+            }
+            let title = browser.currentTitle
+            if tracker.visit(in: tab) != nil, !title.isEmpty, titles[tab] != title, browser.currentURL == tracker.address(in: tab) {
+                titles[tab] = title
+                send(tracker.retitled(tab, title: title))
+            }
+            if still < Self.away || Self.isBackgroundTest || app.main.browsers.isShowingPlayingVideo { look(at: tab, browser, for: elapsed) }
+        }
+        workIfIdle(still: still)
+        if hasNews, now.timeIntervalSince(changedAt) > 2 { changedAt = now; hasNews = false; revision += 1 }
+    }
+
+    private func look(at tab: UUID, _ browser: CraBrowser, for elapsed: TimeInterval) {
+        guard tracker.visit(in: tab) != nil, !(browser is NativePage) else { return }
+        browser.evaluate(inIsolatedWorld: PageScript.world, params: MemexPageScript.parameters(MemexPageScript.depth)) { [weak self] answer, _ in
+            let depth = (MemexPageScript.value(answer) as? NSNumber)?.doubleValue ?? 0
+            DispatchQueue.main.async { self?.send(self?.tracker.looked(at: tab, for: elapsed, depth: depth) ?? []) }
+        }
+    }
+
+    private func send(_ outputs: [VisitTracker.Output]) {
+        for output in outputs {
+            if case .read(let tab, let address) = output { read(tab, address: address) } else { queue?.yield(.tracker(output)) }
+        }
+    }
+
+    private func read(_ tab: UUID, address: String) {
+        guard rules.remembering(address) == .everything, let browser = app?.runtime(for: tab)?.browser, !browser.isIncognito, browser.currentURL == address else { return }
+        browser.evaluate(inIsolatedWorld: PageScript.world, params: MemexPageScript.parameters(MemexPageScript.reading)) { [weak self] answer, _ in
+            // The tab may have moved on while the page answered: what came back says whose words they are.
+            guard case .page(let url, let reading) = MemexPageScript.reading(MemexPageScript.value(answer)), PageAddress(url)?.key == PageAddress(address)?.key else { return }
+            DispatchQueue.main.async { self?.queue?.yield(.reading(reading, address: address, at: Date())) }
+        }
+    }
+
+    private func write(_ change: Change, to store: MemexStore) async {
+        do {
+            switch change {
+            case .tracker(.visit(let visit)): try await store.record(visit)
+            case .tracker(.spent(let visit, let seconds, let depth)): try await store.spent(seconds, depth: depth, on: visit)
+            case .tracker(.retitle(let address, let title)): try await store.retitle(address: address, title: title)
+            case .tracker(.read): return
+            case .reading(let reading, let address, let at): try await store.save(reading, address: address, at: at)
+            }
+            hasNews = true
+        } catch { CraLog.note("memex: can't write: \(error)") }
+    }
+
+    private func quit() {
+        timer?.invalidate()
+        guard let store else { return }
+        let last = tracker.flush()
+        let done = DispatchSemaphore(value: 0)
+        Task.detached {
+            for case .spent(let visit, let seconds, let depth) in last { try? await store.spent(seconds, depth: depth, on: visit) }
+            try? await store.tidy()
+            done.signal()
+        }
+        _ = done.wait(timeout: .now() + 1.5)
+    }
+
+    // MARK: Command bar
+
+    private func look(_ raw: String, done: @escaping @MainActor () -> Void) {
+        looking?.cancel()
+        let query = raw.trimmingCharacters(in: .whitespaces).lowercased()
+        guard settings.suggestsInCommandBar, query.count > 2, !query.contains("://"), let barReader else { return }
+        looking = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 40_000_000)
+            guard !Task.isCancelled, let hits = try? await barReader.search(query, limit: 6, quick: true), !Task.isCancelled else { return }
+            self?.found = (query, hits.filter { !$0.page.kind.isPassing && !$0.page.title.isEmpty }.map { .init(title: $0.page.title, url: $0.page.address) })
+            done()
+        }
+    }
+
+    // MARK: Work in the background
+
+    private func workIfIdle(still: TimeInterval) {
+        guard working == nil, let store, let reader, problem == nil else { return }
+        let power = ProcessInfo.processInfo
+        let calm = power.thermalState == .nominal || power.thermalState == .fair
+        let rested = (still > 45 || Self.isBackgroundTest) && calm && !power.isLowPowerModeEnabled
+        let settings = settings, paths = paths
+        working = Task(priority: .utility) { [weak self] in
+            defer { self?.working = nil }
+            do {
+                var linked = 0
+                while case let some = try await store.linkSome(embedder: reader.embedder), some > 0 {
+                    linked += some
+                    if linked >= 48 { self?.activity = "Linking pages" }
+                    if linked % 480 == 0 { self?.hasNews = true }
+                    try await Task.sleep(nanoseconds: 20_000_000)
+                }
+                if linked > 0 { self?.hasNews = true }
+                if rested {
+                    if settings.digests { try await self?.digestSome(store) }
+                    if settings.journal { try await self?.writeJournal(store, reader) }
+                    if settings.backups { try await self?.backUp(store, paths) }
+                }
+            } catch is CancellationError {} catch { CraLog.note("memex: background work stopped: \(error)") }
+            self?.activity = ""
+        }
+    }
+
+    private func digestSome(_ store: MemexStore) async throws {
+        #if canImport(FoundationModels)
+        guard #available(macOS 26.0, *), OnDeviceProvider.isAvailable else { return }
+        for (page, body) in try await store.waitingForDigest(limit: 3) {
+            activity = "Reading \(page.displayTitle)"
+            do {
+                try await store.save(PageDigester().digest(title: page.title, body: body), page: page.id)
+            } catch {
+                // A page it won't read (its language, its subject) isn't tried again.
+                try await store.skipDigest(page: page.id)
+                CraLog.note("memex: page \(page.id) not digested: \(type(of: error))")
+            }
+            hasNews = true
+        }
+        #endif
+    }
+
+    private func writeJournal(_ store: MemexStore, _ reader: MemexReader) async throws {
+        guard let yesterday = Calendar.current.date(byAdding: .day, value: -1, to: Calendar.current.startOfDay(for: Date())),
+              try await store.setting("journal") != MemexReader.dayName(yesterday) else { return }
+        try await store.set("journal", MemexReader.dayName(yesterday))
+        let day = try await reader.day(yesterday)
+        guard day.pages >= 5, day.seconds > 300 else { return }
+        #if canImport(FoundationModels)
+        guard #available(macOS 26.0, *), OnDeviceProvider.isAvailable else { return }
+        activity = "Writing yesterday's journal"
+        try await writeJournal(day, with: OnDeviceProvider(), named: "On this Mac")
+        #endif
+    }
+
+    func writeJournal(_ day: DaySummary, with provider: AssistantProvider, named name: String) async throws {
+        let prompt = String(Prompts.journal(day).prefix(provider.room))
+        let text = try await provider.answer(.init(system: Prompts.memory(now: Date(), lookups: false), messages: [.init(.user, prompt)], memory: false))
+        guard !text.isEmpty else { return }
+        try await store?.write(journal: text, day: day.day, by: name)
+        hasNews = true
+    }
+
+    private func backUp(_ store: MemexStore, _ paths: MemexPaths) async throws {
+        guard Date().timeIntervalSince(lastBackup) > 3600 else { return }
+        lastBackup = Date()
+        let files = FileManager.default
+        try files.createDirectory(at: paths.backups, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+        let today = paths.backups.appendingPathComponent("memex-\(MemexReader.dayName(Date())).sqlite")
+        guard !files.fileExists(atPath: today.path) else { return }
+        activity = "Backing up"
+        try await store.copy(to: today)
+        let old = try files.contentsOfDirectory(at: paths.backups, includingPropertiesForKeys: nil)
+            .filter { $0.lastPathComponent.range(of: #"^memex-\d{4}-\d{2}-\d{2}\.sqlite$"#, options: .regularExpression) != nil }
+            .sorted { $0.lastPathComponent > $1.lastPathComponent }.dropFirst(Self.backupsKept)
+        for file in old { try? files.removeItem(at: file) }
+    }
+
+    // MARK: Changes the user makes
+
+    func changed() { hasNews = false; changedAt = Date(); revision += 1 }
+
+    func remember(_ level: Remembering, host: String) {
+        rules.set(level, host: host)
+        saveRules()
+    }
+
+    func setRules(_ new: PrivacyRules) { rules = new; saveRules() }
+
+    /// Saves the rules and applies them to what is already kept.
+    private func saveRules() {
+        let rules = rules
+        do { try rules.save(paths.rules) } catch { problem = "The rules can't be saved. (\(error.localizedDescription))"; return }
+        for tab in tracker.tracked where tracker.address(in: tab).map({ rules.remembering($0) == .never }) == true { _ = tracker.closed(tab) }
+        Task {
+            await store?.use(rules: rules)
+            _ = try? await store?.applyRules()
+            changed()
+        }
+    }
+
+    func perform(_ work: @escaping @Sendable (MemexStore) async throws -> Void) {
+        guard let store else { return }
+        Task {
+            do { try await work(store) } catch { CraLog.note("memex: \(error)") }
+            changed()
+        }
+    }
+
+    // MARK: The assistant
+
+    /// The model that answers, by the settings: Claude Code when it is installed, else the Mac's own.
+    var providerKind: MemexSettings.Provider { settings.provider ?? (ClaudeCodeProvider.find() != nil ? .claudeCode : .onDevice) }
+
+    func provider() throws -> AssistantProvider {
+        if MemexFakeProvider.isOn { return MemexFakeProvider() }
+        switch providerKind {
+        case .claudeCode:
+            guard let executable = ClaudeCodeProvider.find() else { throw AssistantError.notInstalled }
+            let command = Bundle.main.executableURL?.deletingLastPathComponent().appendingPathComponent("memex")
+            return ClaudeCodeProvider(executable: executable, model: settings.claudeCodeModel, effort: settings.effort,
+                                      memexCommand: command.flatMap { FileManager.default.isExecutableFile(atPath: $0.path) ? $0 : nil }, dataFolder: paths.folder)
+        case .claudeAPI:
+            guard let key = MemexKey.saved else { throw AssistantError.noKey }
+            return ClaudeAPIProvider(key: key, model: settings.claudeAPIModel, effort: settings.effort, tools: reader.map(MemoryTools.init))
+        case .onDevice:
+            #if canImport(FoundationModels)
+            if #available(macOS 26.0, *) { return OnDeviceProvider() }
+            #endif
+            throw AssistantError.failed("The on-device model needs macOS 26 with Apple Intelligence.")
+        case .chatServer:
+            guard let base = URL(string: settings.serverAddress), base.host != nil, !settings.serverModel.isEmpty else { throw AssistantError.failed("Choose a server and a model in Memex settings.") }
+            return ChatServerProvider(base: base, model: settings.serverModel)
+        }
+    }
+
+    /// What the page in front says, for a question about it. nil when there is none, or it must not be read.
+    func readPageInFront() async -> (address: String, title: String, text: String, selection: String)? {
+        guard let (_, browser) = pageInFront, !browser.isIncognito, !(browser is NativePage), browser.currentURL.hasPrefix("http") || browser.currentURL.hasPrefix("file:") else { return nil }
+        func evaluate(_ script: String) async -> Any? {
+            await withCheckedContinuation { waiting in
+                browser.evaluate(inIsolatedWorld: PageScript.world, params: MemexPageScript.parameters(script)) { answer, _ in
+                    nonisolated(unsafe) let value = MemexPageScript.value(answer)
+                    waiting.resume(returning: value)
+                }
+            }
+        }
+        let selection = await evaluate(MemexPageScript.selection) as? String ?? ""
+        guard case .page(let url, let reading) = MemexPageScript.reading(await evaluate(MemexPageScript.reading)) else { return nil }
+        return (url, reading.title.isEmpty ? browser.currentTitle : reading.title, reading.text, selection)
+    }
+
+    // MARK: Opening
+
+    /// The tab in front, or its address, may have changed.
+    func lookInFront() {
+        let address = pageInFront.flatMap { $0.browser.isIncognito || $0.browser is NativePage ? nil : $0.browser.currentURL } ?? ""
+        if front != address { front = address }
+    }
+
+    /// Memex's tab: the one there is in this window's space, or a new one.
+    func showHome() {
+        guard let app, let main = app.main, !main.isIncognito else { return }
+        let space = main.focusedSpaceID
+        if let tab = app.store.reusableTab(for: MemexAddress(.today).url, in: space, fresh: true, window: main.windowID) { app.store.selectTab(tab, in: space, window: main.windowID) }
+        else { open(MemexAddress(.today)) }
+        main.window?.makeKeyAndOrderFront(nil)
+    }
+
+    func togglePanel() {
+        guard let main = app?.main, !main.isIncognito else { NSSound.beep(); return }
+        if main.sidePanel.own != nil { return main.sidePanel.hideOwn() }
+        lookInFront()
+        let icon = NSImage(systemSymbolName: "brain", accessibilityDescription: nil)
+        main.sidePanel.showOwn(main.memexPanel.view, name: ForkIdentity.name, icon: icon)
+        let view = main.memexPanel.view
+        DispatchQueue.main.async { main.window?.makeFirstResponder(view) }
+    }
+
+    func togglePause() {
+        settings.recording.toggle()
+        if !settings.recording { send(tracker.flush()); for tab in tracker.tracked { send(tracker.closed(tab)) }; unseen = [:] }
+        app?.main?.showToast(settings.recording ? "Memex is remembering again" : "Memex is paused")
+    }
+
+    func open(_ address: MemexAddress) { app?.main?.openTab(address.url) }
+    func open(page address: String) { app?.main?.openTab(address) }
+    func ask(_ question: String) { open(MemexAddress(.ask, query: question, pass: question.isEmpty ? "" : pass)) }
+
+    /// Keeps the selection as a highlight on its page.
+    func saveSelection() {
+        Task {
+            guard let page = await readPageInFront(), !page.selection.isEmpty else { NSSound.beep(); return }
+            guard rules.remembering(page.address) != .never else { app?.main?.showToast("This site is kept out of your memory"); return }
+            perform { try await $0.addNote(page.selection, kind: .highlight, address: page.address, title: page.title, at: Date()) }
+            app?.main?.showToast("Saved to Memex")
+        }
+    }
+}

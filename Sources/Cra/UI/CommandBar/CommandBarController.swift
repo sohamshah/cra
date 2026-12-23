@@ -256,6 +256,10 @@ extension CommandBarController {
             guard let self, self.isOpen, self.query == typed else { return }
             self.relist()
         }
+        MemexHooks.look?(typed) { [weak self] in
+            guard let self, self.isOpen, self.query == typed else { return }
+            self.relist()
+        }
         result = listed(engine.suggestions(for: newQuery, mode: mode, currentTabID: store.selectedTabID, spaceShown: spaceShown, folderSpace: window == .browser ? focusedSpaceID : nil))
         if !allowCompletion { result.inlineCompletion = nil }
         selectedIndex = 0

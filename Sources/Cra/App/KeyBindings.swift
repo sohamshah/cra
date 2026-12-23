@@ -459,6 +459,14 @@ extension KeyBindingRegistry {
             // Window
             KeyAction(id: "openLibrary", name: L10n.key("Open Library…"), section: .window, shortcuts: [Shortcut("l", cmdShift)], triggers: ["library"]),
             KeyAction(id: "viewDownloads", name: L10n.key("View Downloads…"), section: .window, shortcuts: [Shortcut("j", cmdShift)], triggers: ["downloads"]),
+            // This fork's own: the knowledge graph (Services/Memex).
+            KeyAction(id: "openMemex", name: L10n.key("Open Memex"), section: .window, shortcuts: [Shortcut("m", cmdShift)],
+                      triggers: ["memex", "memory", "knowledge graph", "trails", "journal"], symbol: "brain"),
+            KeyAction(id: "askMemex", name: L10n.key("Ask Memex About This Page"), section: .window, shortcuts: [Shortcut("a", [.command, .option])],
+                      triggers: ["ask", "assistant", "summarize", "chat", "ai"], symbol: "bubble.left"),
+            KeyAction(id: "saveToMemex", name: L10n.key("Save Selection to Memex"), section: .window, shortcuts: [Shortcut("s", [.command, .option])],
+                      triggers: ["highlight", "save selection", "note"], symbol: "highlighter"),
+            KeyAction(id: "pauseMemex", name: L10n.key("Pause or Resume Memex"), section: .window, shortcuts: [], triggers: ["pause memory", "stop remembering"], symbol: "pause.circle"),
             // Arc: Window ▸ View Boosts….
             KeyAction(id: "viewBoosts", name: L10n.key("View Boosts…"), section: .window, shortcuts: [], triggers: ["boosts"]),
             // Arc: Window ▸ View Easels….

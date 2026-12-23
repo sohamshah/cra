@@ -17,7 +17,7 @@ public struct SearchHit: Identifiable, Sendable, Equatable {
 public actor MemexReader {
     public nonisolated let path: String
     let db: SQLite
-    let embedder: Embedder
+    public let embedder: Embedder
     private var index = VectorIndex()
     private var indexedAt: (count: Int, last: Int64) = (-1, 0)
 
@@ -58,6 +58,10 @@ public actor MemexReader {
         return String(decoding: plain, as: UTF8.self)
     }
 
+    /// The page a visit was to.
+    public func page(visit: Int64) throws -> PageRecord? {
+        try db.first("SELECT \(PageRecord.columns) FROM pages p JOIN visits v ON v.page = p.id WHERE v.id = ?", visit).map(PageRecord.init)
+    }
     public func visits(page: Int64, limit: Int = 100) throws -> [VisitRecord] {
         try db.rows("SELECT * FROM visits WHERE page = ? ORDER BY at DESC LIMIT ?", page, limit).map(VisitRecord.init)
     }

@@ -336,6 +336,10 @@ extension MainWindowController {
                 DesignGalleryWindow.shared.show()
                 return
             }
+            if MemexAddress.matches(url) {
+                store.createTab(url: url, select: true, window: windowID)
+                return
+            }
             var url = url, entered = address
             // Another app's address opens that app, with no tab (#604).
             switch AppLinkPrompt.openTyped(url) {

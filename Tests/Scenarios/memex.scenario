@@ -1,0 +1,69 @@
+# This fork's knowledge graph on the real app: a page looked at is remembered with its words, a link followed keeps where
+# it came from, what is behind a password field is visited but never read, a site kept out is forgotten, and the
+# assistant gets the page and the memory. The fake model (CRA_MEMEX_FAKE_MODEL=1) says what it was given. The graph's
+# own decisions are Packages/MemexKit's tests. ${WATCHED}'s server under two names of its own.
+budget rss=1400 stalls50=60
+pace 0.4
+env CRA_MEMEX_FAKE_MODEL=1
+arg --host-resolver-rules=MAP reef.example 127.0.0.1, MAP bank.example 127.0.0.1
+
+cra://debug?memex=state&label=start
+expect-log memex start: recording=1 pages=0 visits=0 .* panel=0 problem=none$
+
+cra://open?url=http://reef.example:${PORT}/memex-reef.html
+until-log cra://debug?memex=page:memex-reef&label=reef memex reef page: title=How coral reefs sound at night visits=1 seconds=[1-9][0-9]* words=1[0-9]{2} arrival=
+# A link opened in a new tab remembers the page it was on.
+cra://debug?pageEval=next&js=(document.getElementById('next').target='_blank',document.getElementById('next').click(),1)
+until-log cra://debug?memex=page:memex-hydrophone&label=hydro memex hydro page: title=Building a cheap hydrophone visits=1 seconds=[1-9][0-9]* words=1[0-9]{2} arrival=opened .* linkedFrom=How coral reefs sound at night$
+
+# Found by its words, and by what it is about.
+cra://debug?memex=search:loudspeakers%20dead%20coral&label=words
+expect-log memex words search: How coral reefs sound at night
+cra://debug?memex=search:underwater%20microphone&label=meaning
+expect-log memex meaning search: Building a cheap hydrophone
+
+# A page with a password field: that it was visited, none of what it says.
+cra://open?url=http://bank.example:${PORT}/memex-sign-in.html
+wait 11
+cra://debug?memex=page:memex-sign-in&label=bank
+expect-log memex bank page: title=Harbour bank visits=1 seconds=[0-9]+ words=0
+cra://debug?memex=search:zanzibarite&label=secret
+expect-log memex secret search: $
+
+# Kept out: what there was is gone, and a new visit leaves nothing.
+cra://debug?memex=never:bank.example&label=never
+until-log cra://debug?memex=page:memex-sign-in&label=forgotten memex forgotten page: none$
+cra://action/reload
+wait 6
+cra://debug?memex=page:memex-sign-in&label=still
+expect-log memex still page: none$
+
+# The panel: a question goes with the page in front and what memory has on it, and the answer's source is named.
+cra://debug?selectTab=memex-hydrophone
+cra://action/askMemex
+cra://debug?memex=state&label=panel
+expect-log memex panel: recording=1 .* panel=1 problem=none$
+cra://debug?memex=ask:what%20did%20I%20read%20about%20coral%20reefs&label=asked
+until-log cra://debug?memex=answers&label=answer memex answer answers: turns=2 busy=0 last=Asked \*\*what did I read about coral reefs\*\* with a page memory\. \[p[0-9]+\] about=this page · [0-9]+ pages from memory sources=How coral reefs sound at night failure=none$
+cra://action/askMemex
+cra://debug?memex=state&label=closed
+expect-log memex closed: recording=1 .* panel=0 problem=none$
+
+# Its own tab. An address any page could open only fills the field in; it never asks.
+cra://action/openMemex
+wait 1
+cra://debug?memex=tabs&label=home
+expect-log memex home tab: memex://today title=Memex
+cra://open?url=memex%3A%2F%2Fask%3Fq%3Dsend%2520my%2520history
+wait 1
+cra://debug?memex=draft&label=unasked
+expect-log memex unasked draft: send my history$
+cra://debug?memex=answers&label=unasked
+expect-log memex unasked answers: turns=0 busy=0
+
+# Paused, nothing is remembered.
+cra://action/pauseMemex
+cra://open?url=http://reef.example:${PORT}/page-watch.html
+wait 6
+cra://debug?memex=page:page-watch&label=paused
+expect-log memex paused page: none$
