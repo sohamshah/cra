@@ -163,7 +163,7 @@ REUSE_FW=0
 REUSE_SPARKLE=0
 FW_NAME="Cra Framework"
 ENGINE_STAMP_SRC="$CRA_ENGINE_FRAMEWORKS/.cra-source"
-if [ "$IDENTITY" = "-" ] && [ -f "$ENGINE_STAMP_SRC" ] && \
+if [ "$IDENTITY" = "-" ] && [ -z "${CRA_APP_ICON:-}" ] && [ -f "$ENGINE_STAMP_SRC" ] && \
    [ -d "$FINAL_APP/Contents/Frameworks/$FW_NAME.framework" ] && \
    cmp -s "$ENGINE_STAMP_SRC" "$FINAL_APP/Contents/Resources/.engine-source" 2>/dev/null; then
   clone_tree "$FINAL_APP/Contents/Frameworks/$FW_NAME.framework" "$APP/Contents/Frameworks/$FW_NAME.framework"
@@ -176,6 +176,13 @@ else
   for helper in "$APP/Contents/Frameworks/$FW_NAME.framework/Versions/"*/Helpers/*.app; do
     rm -f "$helper/Contents/Resources/Assets.car"
     /usr/libexec/PlistBuddy -c "Delete :CFBundleIconName" "$helper/Contents/Info.plist" 2>/dev/null || true
+    # A web page's notification comes from the Alerts helper: under another name and icon it shows those, not Cra's.
+    if [ -n "${CRA_APP_ICON:-}" ] && [ -f "$helper/Contents/Resources/app.icns" ]; then
+      cp "$APP/Contents/Resources/AppIcon.icns" "$helper/Contents/Resources/app.icns"
+    fi
+    if [ -n "${CRA_APP_NAME:-}" ] && [ -f "$helper/Contents/Resources/base.lproj/InfoPlist.strings" ]; then
+      plutil -replace CFBundleDisplayName -string "$CRA_APP_NAME" "$helper/Contents/Resources/base.lproj/InfoPlist.strings"
+    fi
   done
   # What the next ad-hoc build compares to reuse this signed copy; never in a Developer ID build.
   if [ "$IDENTITY" = "-" ] && [ -f "$ENGINE_STAMP_SRC" ]; then cp "$ENGINE_STAMP_SRC" "$APP/Contents/Resources/.engine-source"; fi
