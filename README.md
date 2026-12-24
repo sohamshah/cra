@@ -1,3 +1,5 @@
+> <picture><source media="(prefers-color-scheme: dark)" srcset="brand/blas/blas-lockup-bone.svg"><img src="brand/blas/blas-lockup-ink.svg" alt="Blas" width="150"></picture>
+>
 > **This is a personal fork of [Cra](https://github.com/crabrowser/cra).** It adds Blas: a memory of the pages you visit, a graph of what is in them, and an assistant that answers from it. See [docs/blas.md](docs/blas.md). The rest of this page is Cra's own. For the browser itself, use Cra.
 
 <p align="center">

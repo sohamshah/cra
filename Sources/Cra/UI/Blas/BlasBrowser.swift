@@ -127,7 +127,7 @@ final class BlasBrowser: CraBrowser, NativePage {
     override func probeBackgroundColor() {
         MainActor.assumeIsolated {
             let dark = NSApp.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-            delegate?.browser(self, didReportThemeColor: dark ? "#1e1e1e" : "#ffffff")
+            delegate?.browser(self, didReportThemeColor: BlasLook.Tone.canvas.hex(dark: dark))
         }
     }
     override func executeJavaScript(_ script: String) {}

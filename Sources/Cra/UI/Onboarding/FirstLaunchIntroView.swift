@@ -44,14 +44,15 @@ final class FirstLaunchIntroPlayer {
     func elapsed(at date: Date) -> Double { started.map { max(0, date.timeIntervalSince($0)) } ?? 0 }
 
     func frame(at date: Date) -> FirstLaunchIntro.Frame {
-        FirstLaunchIntro.frame(at: elapsed(at: date), skippedAt: skippedAt)
+        ForkIdentity.wearsItsLook ? BlasOpening.intro(at: elapsed(at: date), skippedAt: skippedAt)
+            : FirstLaunchIntro.frame(at: elapsed(at: date), skippedAt: skippedAt)
     }
 
     /// Escape: the show fades and the cover comes in whole.
     func skip() {
         let t = elapsed(at: Date())
         // Once the show is over there is nothing to skip.
-        guard skippedAt == nil, t < FirstLaunchIntro.length else { return }
+        guard skippedAt == nil, t < (ForkIdentity.wearsItsLook ? BlasOpening.introLength : FirstLaunchIntro.length) else { return }
         skippedAt = t
         CraLog.note("first launch intro: skipped at \(String(format: "%.1f", t)) s")
     }
@@ -86,6 +87,7 @@ struct FirstLaunchIntroView: View {
             Canvas { ctx, _ in
                 for dot in frame.dots { draw(dot, in: &ctx) }
                 if let mark = frame.mark { draw(mark, in: &ctx) }
+                if ForkIdentity.wearsItsLook { BlasOpeningDrawing.draw(BlasOpening.frame(at: player.elapsed(at: Date())), in: CGRect(origin: .zero, size: Self.size), ctx, dark: c.dark) }
             }
             .frame(width: Self.size.width, height: Self.size.height)
             .opacity(frame.show)

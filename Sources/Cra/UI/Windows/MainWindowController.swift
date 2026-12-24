@@ -1541,7 +1541,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
         syncReaders()
         let bars = toolbarColors(panes: shell.paneIDs)
         if bars != shell.toolbarColors { shell.toolbarColors = bars }
-        if tabID == browsers.visibleTabID { window?.title = store.item(tabID)?.displayTitle ?? "Cra" }
+        if tabID == browsers.visibleTabID { window?.title = store.item(tabID)?.displayTitle ?? L10n.tr("Cra") }
         if overlay.findVisible, tabID == browsers.visibleTabID { syncAskOnPage() }
     }
 

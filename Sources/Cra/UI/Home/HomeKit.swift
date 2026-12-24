@@ -756,7 +756,8 @@ final class HomeRowView: NSView, HomeRow {
                 if case .search = s.kind { return "magnifyingglass" }
                 return s.symbol ?? "globe"
             }()
-            icon.image = NSImage(systemSymbolName: name, accessibilityDescription: nil)?.withSymbolConfiguration(.init(pointSize: 13, weight: .regular))
+            icon.image = name == ForkIdentity.symbol ? SidebarSymbols.image(name, size: 13)
+                : NSImage(systemSymbolName: name, accessibilityDescription: nil)?.withSymbolConfiguration(.init(pointSize: 13, weight: .regular))
             icon.imageScaling = .scaleNone
             icon.contentTintColor = secondary
             letter.isHidden = true

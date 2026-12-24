@@ -60,7 +60,11 @@ final class ExtensionSidePanelCard: NSView {
 
     required init?(coder: NSCoder) { fatalError() }
 
-    func show(name: String, icon image: NSImage?) {
+    /// One of the app's own views is in the card: it has a colour of its own, and its mark takes the title's ink.
+    private var showsOwn = false
+
+    func show(name: String, icon image: NSImage?, own: Bool = false) {
+        showsOwn = own
         title.stringValue = name
         icon.image = image ?? SidebarSymbols.image("puzzlepiece.extension", size: 14)
         refreshColors()
@@ -90,16 +94,17 @@ final class ExtensionSidePanelCard: NSView {
     /// above the card is on the window's colour, so it takes the space theme's ink as the sidebar does.
     private func refreshColors() {
         let above = look == .headerAbove
-        let canvas = CraBrowser.pageCanvasColor.cgColor
         let pageDark = NSApp.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+        let canvas = (showsOwn ? NSColor.blas(.canvas, dark: pageDark) : CraBrowser.pageCanvasColor).cgColor
         let dark = above ? effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua : pageDark
         layer?.backgroundColor = above ? nil : canvas
         pageArea.layer?.backgroundColor = above ? canvas : nil
         header.wantsLayer = true
         header.layer?.backgroundColor = above ? nil : canvas
-        let ink = dark ? NSColor(white: 1, alpha: 0.85) : NSColor(white: 0, alpha: 0.8)
+        let ink = showsOwn && !above ? NSColor.blas(.ink, dark: dark) : dark ? NSColor(white: 1, alpha: 0.85) : NSColor(white: 0, alpha: 0.8)
         title.textColor = ink
-        hairline.layer?.backgroundColor = NSColor(white: pageDark ? 1 : 0, alpha: 0.08).cgColor
+        icon.contentTintColor = showsOwn ? ink : nil
+        hairline.layer?.backgroundColor = (showsOwn ? NSColor.blas(.rule, dark: pageDark) : NSColor(white: pageDark ? 1 : 0, alpha: 0.08)).cgColor
         closeButton.configure(symbol: "xmark", image: nil, help: L10n.tr("Close Side Panel"), enabled: true, width: ExtensionSidePanelLook.closeSide,
                               iconSize: look.closeGlyphSize, tint: ink.withAlphaComponent(look.closeAlpha),
                               hover: NSColor(white: dark ? 1 : 0, alpha: 0.08))
@@ -241,7 +246,7 @@ final class ExtensionSidePanelController: NSObject, @preconcurrency CraBrowserDe
         own = view
         if let shownSlot, let page = pages[shownSlot] { conceal(page) }
         shownSlot = nil
-        shell.sidePanel.show(name: name, icon: icon)
+        shell.sidePanel.show(name: name, icon: icon, own: true)
         placeOwn()
         shell.sidePanelWidth = Self.savedWidth
     }

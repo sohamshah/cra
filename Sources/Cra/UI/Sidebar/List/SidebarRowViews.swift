@@ -147,6 +147,8 @@ enum SidebarSymbols {
         let built: NSImage?
         if name == portraitCapture { built = portraitCaptureImage(size: size) }
         else if name == ignoreCacheReload { built = ignoreCacheReloadImage(size: size, weight: weight) }
+        // Drawn a little larger than the points asked for, as macOS draws its own symbols.
+        else if name == ForkIdentity.symbol { built = BlasMark.image(side: (size * 1.2).rounded()) }
         else if name == siteControls { built = siteControlsImage(size: size) }
         else if name == siteControlsBoosted { built = siteControlsImage(size: size, boosted: true) }
         else {
@@ -957,7 +959,8 @@ final class SidebarFaviconView: NSImageView {
         let size = frame.width
         if let icon {
             imageScaling = .scaleProportionallyUpOrDown
-            if flip {
+            // A template has no colour of its own to keep: it takes the row's, as one flipped does.
+            if flip || icon.isTemplate {
                 let t = icon.copy() as! NSImage
                 t.isTemplate = true
                 image = t

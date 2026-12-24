@@ -6,6 +6,10 @@ public enum ForkIdentity {
     public static let name = "Blas"
     /// What its record of visited pages is called, in its tab and its menus.
     public static let memory = "Memory"
+    /// Its own icon's name in Settings ▸ Icon.
+    public static let iconName = "Fossil"
+    /// The symbol name its mark goes by where a row takes a symbol: a suggestion from memory, a command.
+    public static let symbol = "blas.fossil"
     public static let bundleID = "com.blaslabs.blas"
     public static let credit = "Built on Cra, github.com/crabrowser/cra (MIT)."
     /// Under Application Support: its own, so an installed Cra and this never share a profile.
@@ -13,4 +17,7 @@ public enum ForkIdentity {
     public static let keychainService = "com.blaslabs.blas.assistant"
     /// Whether this is the copy that goes by the name. The dev and test copies keep Cra's, which upstream's checks look for.
     public static let isRunning = Bundle.main.bundleIdentifier == bundleID
+    /// Whether the app wears this fork's mark, type and colours outside the memory's own pages. A test copy does when it is
+    /// asked to (blas-look.scenario), so the look can be checked without building the whole app under its name.
+    public static let wearsItsLook = isRunning || ProcessInfo.processInfo.environment["CRA_BLAS_LOOK"] == "1"
 }

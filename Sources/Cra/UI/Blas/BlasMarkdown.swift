@@ -24,22 +24,22 @@ struct BlasMarkdown: View {
                 case .paragraph(let line): Text(inline(line))
                 case .item(let line, let marker, let level):
                     HStack(alignment: .firstTextBaseline, spacing: 7) {
-                        Text(marker).foregroundStyle(.secondary).monospacedDigit()
+                        Text(marker).foregroundStyle(.blas(.muted)).monospacedDigit()
                         Text(inline(line))
                     }.padding(.leading, CGFloat(level) * 16 + 2)
                 case .quote(let line):
-                    Text(inline(line)).foregroundStyle(.secondary).padding(.leading, 11)
-                        .overlay(alignment: .leading) { RoundedRectangle(cornerRadius: BlasLook.Radius.bar).fill(.tertiary).frame(width: 3) }
+                    Text(inline(line)).foregroundStyle(.blas(.muted)).padding(.leading, 12)
+                        .overlay(alignment: .leading) { Rectangle().fill(.blas(.controlLine)).frame(width: 2) }
                 case .code(let source):
-                    ScrollView(.horizontal, showsIndicators: false) { Text(source).font(.system(size: BlasLook.Size.note, design: .monospaced)).padding(10) }
-                        .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: BlasLook.Radius.row))
+                    ScrollView(.horizontal, showsIndicators: false) { Text(source).font(BlasType.mono(BlasLook.Size.code)).padding(11) }
+                        .background(.blas(.surface)).overlay { Rectangle().strokeBorder(.blas(.rule), lineWidth: 1) }
                 case .table(let rows) where narrow && (rows.first?.count ?? 0) > 1:
                     VStack(alignment: .leading, spacing: 10) {
                         ForEach(Array(rows.dropFirst().enumerated()), id: \.offset) { _, row in
                             VStack(alignment: .leading, spacing: 3) {
                                 ForEach(Array(row.enumerated()), id: \.offset) { column, cell in
                                     if column == 0 { Text(inline(cell)).fontWeight(.medium) }
-                                    else if !cell.isEmpty { Text(inline((row.count > 2 ? "\(rows[0].indices.contains(column) ? rows[0][column] : ""): " : "") + cell)).foregroundStyle(.secondary) }
+                                    else if !cell.isEmpty { Text(inline((row.count > 2 ? "\(rows[0].indices.contains(column) ? rows[0][column] : ""): " : "") + cell)).foregroundStyle(.blas(.muted)) }
                                 }
                             }
                         }
@@ -51,11 +51,11 @@ struct BlasMarkdown: View {
                                 GridRow { ForEach(Array(row.enumerated()), id: \.offset) { _, cell in
                                     Text(inline(cell)).fontWeight(index == 0 ? .semibold : .regular).fixedSize(horizontal: false, vertical: true).frame(minWidth: 60, maxWidth: 280, alignment: .leading)
                                 } }
-                                if index == 0 { Divider() }
+                                if index == 0 { BlasRule() }
                             }
                         }
                     }
-                case .rule: Divider()
+                case .rule: BlasRule()
                 }
             }
         }

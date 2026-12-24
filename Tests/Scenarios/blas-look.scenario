@@ -1,0 +1,18 @@
+# This fork's look on the parts that are Cra's (ForkIdentity.wearsItsLook), which a test copy wears only when asked: its
+# type and drawings are read from the app's own files, its opening plays once on a new Mac and is short, and its pages open.
+# The colours, shapes and drawings themselves are CraCore's BlasLookTests.
+fresh
+env CRA_BLAS_LOOK=1
+pace 0.4
+
+wait 2
+expect-log first launch intro: plays$
+expect-log first launch intro: on screen$
+wait 2
+expect-log first launch intro: ended$
+cra://debug?blas=look&label=type
+expect-log blas type look: worn=1 title=Fraunces.* label=Geist Mono.* art=5$
+cra://action/openBlas
+wait 1
+cra://debug?blas=tabs&label=home
+expect-log blas home tab: blas://today title=Memory

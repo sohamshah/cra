@@ -16,8 +16,12 @@ struct BrandMark: View {
         return NSImage(contentsOf: url)
     }
 
+    /// This fork's own mark in place of Cra's (BlasDress), at any size.
+    static var own: ((CGFloat) -> AnyView)?
+
     var body: some View {
-        if let img = mono ? BrandMark.monoImage : BrandMark.colour {
+        if let own = BrandMark.own { own(size) }
+        else if let img = mono ? BrandMark.monoImage : BrandMark.colour {
             Image(nsImage: img)
                 .resizable()
                 .interpolation(.high)

@@ -341,6 +341,18 @@ struct Fixture {
 }
 
 @Suite struct GraphTests {
+    @Test func aLinkFollowedIsATrailBetweenItsPages() async throws {
+        let f = try Fixture()
+        let body = "Sparse routing of tokens to experts by Noam Shazeer at scale. Noam Shazeer again."
+        let a = try await f.visit("https://a.com/moe", "Mixture of experts", id: 1, arrival: .typed, text: body, author: "Noam Shazeer")
+        let b = try await f.visit("https://b.com/switch", "Switch transformers", id: 2, from: 1, after: 60, text: body, author: "Noam Shazeer")
+        try await f.link()
+        let person = try #require(try await f.reader.entities(matching: "Noam Shazeer", kind: .person, limit: 5).first)
+        let graph = try await f.reader.around(entity: person.id)
+        #expect(graph.edges.filter(\.isTrail).map { [$0.a, $0.b] } == [[-a, -b]])
+        #expect(graph.edges.contains { !$0.isTrail && $0.a == person.id && $0.b == -b })
+    }
+
     @Test func theSameGraphSettlesTheSameWay() {
         let nodes = (1...30).map { GraphNode(id: Int64($0), kind: .entity(.topic), name: "n\($0)", weight: Double($0)) }
         let graph = GraphData(nodes: nodes, edges: (2...30).map { GraphEdge(a: 1, b: Int64($0), weight: 0.5, relation: nil) })

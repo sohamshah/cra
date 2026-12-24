@@ -17,6 +17,8 @@ import BlasKit
 ///   held               "blas <label> held: tabs= surfaces= navigators= conversations= queries=": what is in memory of its
 ///                      views, and the statements read for them since the last time
 ///   tabs               the front Blas tab's address and title
+///   look               "blas <label> look: worn=<0|1> title=<font> label=<font> art=<drawings read>": whether the app wears the
+///                      fork's look, and what its type and drawings came from (blas-look.scenario)
 extension BlasService {
     private static var debugStatements = 0
 
@@ -44,6 +46,9 @@ extension BlasService {
                 let turn = conversation?.turns.last, question = conversation?.turns.dropLast().last
                 note(" answers: turns=\(conversation?.turns.count ?? 0) busy=\(conversation?.isAnswering == true ? 1 : 0) last=\(turn?.text.replacingOccurrences(of: "\n", with: "⏎") ?? "none") about=\(question?.about ?? "none") sources=\(turn?.sources.map(\.displayTitle).joined(separator: ",") ?? "") failure=\(turn?.failure ?? "none")")
             case "touch": changed()
+            case "look":
+                let art = [BlasPicture.lockup, BlasPicture.atlas, BlasPicture.journal, BlasPicture.slip].compactMap { $0 }.count
+                note(" look: worn=\(ForkIdentity.wearsItsLook ? 1 : 0) \(BlasType.readout) art=\(art + (BlasPicture.clay == nil ? 0 : 1))")
             case "ask": app?.main?.blasPanel.conversation.ask(text)
             case "draft": note(" draft: \(conversation?.draft ?? "")")
             case "never": remember(.never, host: text)

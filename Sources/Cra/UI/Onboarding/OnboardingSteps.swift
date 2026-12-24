@@ -14,14 +14,13 @@ struct TwoLineHeader: View {
     let c: ImportColors
     var body: some View {
         Text(title)
-            .font(.system(size: 29, weight: .regular, design: .serif))
-            .tracking(-0.6)
+            .importTitle(29)
             .foregroundStyle(c.title)
             .lineLimit(2)
             .lineSpacing(1)
             .fixedSize(horizontal: false, vertical: true)
             .frame(width: ImportMetrics.columnWidth, alignment: .topLeading)
-            .offset(y: ImportMetrics.titleTop - 14)
+            .offset(y: ImportMetrics.titleTop - (ForkIdentity.wearsItsLook ? 21 : 14))
         Text(subtitle)
             .font(.system(size: 15))
             .lineSpacing(2.5)
@@ -42,13 +41,12 @@ struct CoverStep: View {
     @Environment(\.coverReveal) private var reveal
     var body: some View {
         ZStack(alignment: .topLeading) {
-            VStack(alignment: .leading, spacing: 18) {
+            if ForkIdentity.wearsItsLook { BlasCoverWords(c: c).offset(y: 124) } else { VStack(alignment: .leading, spacing: 18) {
                 // FirstLaunchIntro.coverMark is this mark's frame: keep them together.
                 BrandMark(size: 56)
                     .opacity(reveal.mark)
                 Text(L10n.tr("A calmer way\nto browse"))
-                    .font(.system(size: 40, weight: .regular, design: .serif))
-                    .tracking(-0.8)
+                    .importTitle(40, tracking: -0.8)
                     .foregroundStyle(c.title)
                     .lineSpacing(2)
                     .coverReveal(reveal.title)
@@ -59,7 +57,7 @@ struct CoverStep: View {
                     .frame(width: 400, alignment: .leading)
                     .coverReveal(reveal.body)
             }
-            .offset(y: 150)
+            .offset(y: 150) }
             // Dia pairs this with a Sign In button; Cra has no accounts for now.
             PrimaryButton(title: L10n.tr("Get Started"), c: c, enabled: true) { model.continueFromCover() }
                 .offset(x: -1, y: ImportMetrics.buttonTop)
@@ -166,8 +164,8 @@ struct UnlockStep: View {
                     Spacer()
                 }
                 .padding(.horizontal, 16).frame(width: ImportMetrics.columnWidth, height: 52)
-                .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(c.rowFill))
-                .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(c.rowBorder, lineWidth: 0.5))
+                .background(RoundedRectangle(cornerRadius: ImportMetrics.corner(14), style: .continuous).fill(c.rowFill))
+                .overlay(RoundedRectangle(cornerRadius: ImportMetrics.corner(14), style: .continuous).strokeBorder(c.rowBorder, lineWidth: 0.5))
                 .offset(y: ImportMetrics.listTop)
             }
             if let err = model.unlockError {
@@ -274,7 +272,7 @@ private struct DropWell: View {
     let choose: () -> Void
     let clear: () -> Void
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: ImportMetrics.corner(16), style: .continuous)
         Button(action: { if fileName == nil { choose() } }) {
             HStack(spacing: 12) {
                 if reading {
@@ -317,7 +315,7 @@ struct CredentialsResultStep: View {
                 Image(systemName: ok ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
                     .font(.system(size: 44)).foregroundStyle(ok ? c.ink.opacity(0.9) : .orange)
                 Text(ok ? L10n.tr("You're all set") : L10n.tr("Something went wrong"))
-                    .font(.system(size: 29, weight: .regular, design: .serif)).tracking(-0.6).foregroundStyle(c.title)
+                    .importTitle(29).foregroundStyle(c.title)
                 Text(ok ? L10n.tr("Your passwords and cookies are now available in Cra. Start browsing and you'll be signed in to your sites.")
                         : L10n.tr("Cra was unable to import your passwords and cookies. You can try again now or skip this step."))
                     .font(.system(size: 15)).lineSpacing(2.5).foregroundStyle(c.body)
@@ -375,7 +373,7 @@ private struct PinCard: View {
     let toggle: () -> Void
     @State private var hover = false
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: ImportMetrics.corner(14), style: .continuous)
         VStack(spacing: 7) {
             ZStack {
                 if let icon {
@@ -547,8 +545,7 @@ struct OutroStep: View {
                 .scaleEffect(shown ? 1 : 0.8)
                 .opacity(shown ? 1 : 0)
             Text(L10n.tr("Welcome to your new\nhome on the internet"))
-                .font(.system(size: 34, weight: .regular, design: .serif))
-                .tracking(-0.6)
+                .importTitle(34)
                 .multilineTextAlignment(.center)
                 .lineSpacing(3)
                 .foregroundStyle(c.title)

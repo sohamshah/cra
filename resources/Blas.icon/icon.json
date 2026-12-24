@@ -2,62 +2,25 @@
   "fill-specializations": [
     {
       "value": {
-        "linear-gradient": [
-          "srgb:0.77647,0.89020,1.00000,1.00000",
-          "srgb:0.57647,0.76471,0.95686,1.00000"
-        ],
-        "orientation": {
-          "start": {
-            "x": 0.5,
-            "y": 0
-          },
-          "stop": {
-            "x": 0.5,
-            "y": 1
-          }
-        }
+        "solid": "srgb:0.94902,0.91765,0.87451,1.00000"
       }
     },
     {
       "appearance": "dark",
       "value": {
-        "linear-gradient": [
-          "srgb:0.09804,0.11373,0.14510,1.00000",
-          "srgb:0.03922,0.04706,0.06275,1.00000"
-        ],
-        "orientation": {
-          "start": {
-            "x": 0.5,
-            "y": 0
-          },
-          "stop": {
-            "x": 0.5,
-            "y": 1
-          }
-        }
+        "solid": "srgb:0.09020,0.07843,0.07059,1.00000"
       }
     }
   ],
   "groups": [
     {
-      "name": "body",
+      "name": "Fossil relief",
       "layers": [
         {
-          "name": "body",
-          "image-name": "body.svg",
-          "glass": true,
+          "name": "Terracotta",
+          "image-name": "fossil-relief.png",
+          "glass": false,
           "fill-specializations": [
-            {
-              "value": {
-                "solid": "srgb:0.94902,0.41569,0.10588,1.00000"
-              }
-            },
-            {
-              "appearance": "dark",
-              "value": {
-                "solid": "srgb:1.00000,0.43137,0.10196,1.00000"
-              }
-            },
             {
               "appearance": "tinted",
               "value": {
@@ -69,85 +32,9 @@
       ],
       "shadow": {
         "kind": "neutral",
-        "opacity": 0.5
+        "opacity": 0.27
       },
-      "specular": true,
-      "translucency": {
-        "enabled": false,
-        "value": 0.5
-      }
-    },
-    {
-      "name": "inner",
-      "layers": [
-        {
-          "name": "inner",
-          "image-name": "inner.svg",
-          "glass": true,
-          "fill-specializations": [
-            {
-              "value": {
-                "solid": "srgb:0.05098,0.07059,0.09804,1.00000"
-              }
-            },
-            {
-              "appearance": "dark",
-              "value": {
-                "solid": "srgb:0.86667,0.92549,0.98431,1.00000"
-              }
-            },
-            {
-              "appearance": "tinted",
-              "value": {
-                "solid": "extended-gray:0.82000,1.00000"
-              }
-            }
-          ]
-        }
-      ],
-      "shadow": {
-        "kind": "neutral",
-        "opacity": 0.5
-      },
-      "specular": true,
-      "translucency": {
-        "enabled": false,
-        "value": 0.5
-      }
-    },
-    {
-      "name": "outer",
-      "layers": [
-        {
-          "name": "outer",
-          "image-name": "outer.svg",
-          "glass": true,
-          "fill-specializations": [
-            {
-              "value": {
-                "solid": "srgb:0.05098,0.07059,0.09804,1.00000"
-              }
-            },
-            {
-              "appearance": "dark",
-              "value": {
-                "solid": "srgb:0.45098,0.60000,0.75294,1.00000"
-              }
-            },
-            {
-              "appearance": "tinted",
-              "value": {
-                "solid": "extended-gray:0.55000,1.00000"
-              }
-            }
-          ]
-        }
-      ],
-      "shadow": {
-        "kind": "neutral",
-        "opacity": 0.5
-      },
-      "specular": true,
+      "specular": false,
       "translucency": {
         "enabled": false,
         "value": 0.5

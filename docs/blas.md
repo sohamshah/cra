@@ -1,6 +1,9 @@
 # Blas
 
-<img src="../brand/blas/lockup-labs-colour.svg" alt="blas labs" width="200">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../brand/blas/blas-labs-lockup-bone.svg">
+  <img src="../brand/blas/blas-labs-lockup-ink.svg" alt="Blas Labs" width="260">
+</picture>
 
 Blas is this fork of [Cra](https://github.com/crabrowser/cra). It is Cra with a memory: it keeps the pages you visit, joins them into a graph, and lets you search the graph and ask questions about it. Everything else is Cra, and the credit for it is Cra's.
 
@@ -18,7 +21,7 @@ Blas is an anagram of *labs*, for Blas Labs. It is also an old word: Jan Baptist
 
 | Key | Action |
 | --- | --- |
-| ⇧⌘M | Open Memory (`blas://`): today, search, graph, names, notes, settings |
+| ⇧⌘M | Open Memory (`blas://`): journal, search, ask, graph, people and topics, notes, later, settings |
 | ⌥⌘A | Open or close the assistant beside the page |
 | ⌥⌘S | Save the selected text as a highlight |
 
@@ -60,6 +63,12 @@ Reading, linking, search, summaries and the journal run on this Mac. Data leaves
 - **You turn on “Read imported pages that have only a title”.** Blas then asks those sites for their public pages, without cookies. It is off by default.
 
 Text on a page is given to the assistant as material, not as instructions. The assistant's memory tools can only read. A `blas://ask` link from outside fills in the question and does not send it.
+
+## The look
+
+The identity is *Fossil + Slip*: a terracotta mark, chalk and kiln grounds, Fraunces for names and Geist Mono for labels. The rules and the files are in [brand/blas](../brand/blas/README.md). The values are in `BlasLook` (CraCore), and the views that use them are in `Sources/Cra/UI/Blas/BlasStyle.swift`.
+
+Outside the Memory pages, Blas puts its own mark in the places where Cra has one: the home page, a New Tab row, dialogs, the menu bar, the first launch and the icon settings. `ForkIdentity.wearsItsLook` decides this. A development copy keeps Cra's marks, because upstream's checks look for them. Start it with `CRA_BLAS_LOOK=1` to see the look of Blas.
 
 ## The command
 
@@ -121,4 +130,5 @@ scripts/test-blas-adopt.sh
 CRA_APP=$PWD/build/CraDev.app scripts/scenario.sh blas
 CRA_APP=$PWD/build/CraDev.app scripts/scenario.sh blas-lets-go
 CRA_APP=$PWD/build/CraDev.app scripts/scenario.sh blas-closed-windows
+CRA_APP=$PWD/build/CraDev.app scripts/scenario.sh blas-look
 ```

@@ -15,7 +15,22 @@ struct IconPane: View {
         let parts = AppIconComposition.parts(of: current)
         SettingsCardPane {
             // The preview beside the two rows that make it, so the whole pane fits Settings' window without scrolling.
-            SettingsCard {
+            if ForkIdentity.wearsItsLook {
+                // This fork has one icon, whole: its clay goes on no other background, and no mark of Cra's goes in its place.
+                SettingsCard {
+                    HStack(spacing: 0) {
+                        preview(current, parts: nil)
+                        Rectangle().fill(Color.settingsHairline).frame(width: 1).padding(.vertical, SettingsMetrics.cardRowInset)
+                        VStack(alignment: .leading, spacing: 0) {
+                            SettingsHeader("Icon").padding(.top, 10).padding(.leading, 6)
+                            IconTileRow {
+                                IconTile(name: ForkIdentity.iconName, label: L10n.tr("\(ForkIdentity.iconName) app icon"), image: icons.dockLook(for: AppIconManager.defaultID),
+                                         selected: current == AppIconManager.defaultID) { icons.select(AppIconManager.defaultID) }
+                            }
+                        }.frame(maxWidth: .infinity, alignment: .leading)
+                    }.padding(.vertical, SettingsMetrics.cardRowInset)
+                }
+            } else { SettingsCard {
                 HStack(spacing: 0) {
                     preview(current, parts: parts)
                     Rectangle().fill(Color.settingsHairline).frame(width: 1).padding(.vertical, SettingsMetrics.cardRowInset)
@@ -37,17 +52,19 @@ struct IconPane: View {
                         }
                     }
                 }
-            }
-            if ProcessInfo.processInfo.operatingSystemVersion.majorVersion >= 26 {
+            } }
+            if !ForkIdentity.wearsItsLook, ProcessInfo.processInfo.operatingSystemVersion.majorVersion >= 26 {
                 SettingsFootnote("The tiles show the default icon style; the preview follows System Settings ▸ Appearance.")
             }
 
-            SettingsHeader("Ready-made").padding(.top, 14)
-            SettingsCard {
-                IconTileRow {
-                    ForEach(AppIconManager.readyMade) { option in
-                        IconTile(name: option.name, label: L10n.tr("\(option.name) app icon"), image: icons.picture(for: option.id),
-                                 selected: current == option.id) { icons.select(option.id) }
+            if !ForkIdentity.wearsItsLook {
+                SettingsHeader("Ready-made").padding(.top, 14)
+                SettingsCard {
+                    IconTileRow {
+                        ForEach(AppIconManager.readyMade) { option in
+                            IconTile(name: option.name, label: L10n.tr("\(option.name) app icon"), image: icons.picture(for: option.id),
+                                     selected: current == option.id) { icons.select(option.id) }
+                        }
                     }
                 }
             }
@@ -74,11 +91,14 @@ struct IconPane: View {
     }
 
     private func preview(_ current: String, parts: (mark: String, background: String)?) -> some View {
-        let name = AppIconManager.name(of: current) ?? AppIconManager.name(of: AppIconManager.defaultID) ?? ""
+        let isOwn = ForkIdentity.wearsItsLook && current == AppIconManager.defaultID
+        let name = isOwn ? ForkIdentity.iconName : AppIconManager.name(of: current) ?? AppIconManager.name(of: AppIconManager.defaultID) ?? ""
         let detail: String = if let parts,
             let mark = AppIconComposition.marks.first(where: { $0.id == parts.mark }),
             let background = AppIconComposition.backgrounds.first(where: { $0.id == parts.background }) {
             L10n.tr("\(mark.name) mark on \(background.name)")
+        } else if isOwn {
+            ForkIdentity.name
         } else if current == AppIconManager.customID {
             L10n.tr("An image of your own")
         } else {

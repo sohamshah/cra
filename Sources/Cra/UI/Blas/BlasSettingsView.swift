@@ -17,8 +17,9 @@ struct BlasSettingsView: View {
     @Bindable private var service = BlasService.shared
 
     var body: some View {
-        BlasColumn(title: "Settings") {
-            BlasSection(title: "Remembering") {
+        BlasColumn(crumbs: ["Settings"]) {
+            BlasHeader(number: "08", kind: "Memory", title: "Settings", intro: "What is recorded, who answers, and what is kept.").padding(.bottom, -8)
+            BlasSection(title: "Recording") {
                 Toggle("Remember the pages I visit", isOn: $service.settings.recording)
                 note("Everything is kept on this Mac, in \(service.paths.database.path). Incognito windows, sign-in pages and pages with a password field are never read.")
                 HStack {
@@ -50,7 +51,7 @@ struct BlasSettingsView: View {
                 case .claudeAPI:
                     note("Billed to your Claude Console account. Your question, the page and the pages found are sent to Anthropic. The key is kept in your Keychain.")
                     HStack {
-                        SecureField(hasKey ? "A key is saved" : "API key", text: $key).textFieldStyle(.roundedBorder).frame(maxWidth: 320)
+                        SecureField(hasKey ? "A key is saved" : "API key", text: $key).textFieldStyle(BlasField()).frame(maxWidth: 320)
                         Button("Save") { hasKey = BlasKey.save(key) && !key.isEmpty; key = "" }.disabled(key.isEmpty)
                         if hasKey { Button("Remove") { BlasKey.save(""); hasKey = false } }
                     }
@@ -58,16 +59,16 @@ struct BlasSettingsView: View {
                     effort
                 case .onDevice: note("Apple's model. Nothing leaves this Mac. It is small: good for summaries, weaker at joining many pages.")
                 case .chatServer:
-                    TextField("Address", text: $service.settings.serverAddress).textFieldStyle(.roundedBorder).frame(maxWidth: 320)
+                    TextField("Address", text: $service.settings.serverAddress).textFieldStyle(BlasField()).frame(maxWidth: 320)
                     HStack {
-                        if serverModels.isEmpty { TextField("Model", text: $service.settings.serverModel).textFieldStyle(.roundedBorder).frame(maxWidth: 220) }
+                        if serverModels.isEmpty { TextField("Model", text: $service.settings.serverModel).textFieldStyle(BlasField()).frame(maxWidth: 220) }
                         else { Picker("Model", selection: $service.settings.serverModel) { Text("Choose").tag(""); ForEach(serverModels, id: \.self) { Text($0).tag($0) } }.fixedSize() }
                         Button("Find Models") { findModels() }
                     }
                     note("Any server that speaks the OpenAI chat format. The default address is Ollama on this Mac.")
                 }
             }
-            BlasSection(title: "While you're away") {
+            BlasSection(title: "In the background") {
                 Toggle("Summarize pages I read, and note who and what they are about", isOn: $service.settings.digests)
                 Toggle("Write a journal entry for the day before", isOn: $service.settings.journal)
                 Toggle("Read imported pages that have only a title", isOn: $service.settings.fillsIn)
@@ -76,7 +77,7 @@ struct BlasSettingsView: View {
                 note("Summaries and the journal are written by the model on this Mac, after the keyboard has been still for a while. Nothing read is sent anywhere.")
             }
             BlasSection(title: "Command bar") { Toggle("Suggest remembered pages", isOn: $service.settings.suggestsInCommandBar) }
-            BlasSection(title: "Bring in and take out") {
+            BlasSection(title: "Import and export") {
                 HStack {
                     Button("Import Pages…") { importPages() }
                     Button("Export as Markdown…") { export() }
@@ -87,12 +88,12 @@ struct BlasSettingsView: View {
             BlasSection(title: "Other assistants") {
                 note("Any assistant that speaks MCP can look things up in your memory, whether or not the browser is open. For Claude Code, run this in Terminal:")
                 HStack(alignment: .top) {
-                    Text(mcpCommand).font(.system(size: BlasLook.Size.caption, design: .monospaced)).textSelection(.enabled).padding(9).background(Color.primary.opacity(BlasLook.Ink.fill), in: RoundedRectangle(cornerRadius: BlasLook.Radius.row))
+                    Text(mcpCommand).font(BlasType.mono(BlasLook.Size.code)).textSelection(.enabled).padding(10).background(.blas(.surface)).overlay { Rectangle().strokeBorder(.blas(.rule), lineWidth: 1) }
                     Button { NSPasteboard.general.clearContents(); NSPasteboard.general.setString(mcpCommand, forType: .string) } label: { Image(systemName: "doc.on.doc") }.help("Copy").accessibilityLabel("Copy Command")
                 }
             }
             if let stats {
-                BlasSection(title: "Kept so far") {
+                BlasSection(title: "Recorded so far") {
                     Grid(alignment: .leading, horizontalSpacing: 18, verticalSpacing: 5) {
                         line("Pages", "\(stats.pages.formatted()), \(stats.read.formatted()) with their text")
                         line("Visits", "\(stats.visits.formatted()), \(BlasText.time(stats.seconds)) of reading")
@@ -104,20 +105,23 @@ struct BlasSettingsView: View {
                 }
             }
         }
+        .buttonStyle(BlasButton())
         .onAppear(perform: loadSites)
         .task(id: fresh.revision) { stats = try? await service.reader?.stats() }
     }
 
     private var effort: some View {
-        Picker("Effort", selection: $service.settings.effort) { ForEach(["low", "medium", "high"], id: \.self) { Text($0.capitalized).tag($0) } }.pickerStyle(.segmented).fixedSize()
+        HStack(spacing: 10) {
+            Text("Effort")
+            BlasChoice(name: "Effort", options: ["low", "medium", "high"].map { ($0, $0.capitalized) }, picked: $service.settings.effort)
+        }
     }
-    private func note(_ text: String) -> some View { Text(text).font(.system(size: BlasLook.Size.note)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true).textSelection(.enabled) }
-    private func line(_ name: String, _ value: String) -> some View { GridRow { Text(name).foregroundStyle(.secondary); Text(value).monospacedDigit() } }
+    private func note(_ text: String) -> some View { Text(text).font(.system(size: BlasLook.Size.note)).foregroundStyle(.blas(.muted)).fixedSize(horizontal: false, vertical: true).textSelection(.enabled) }
+    private func line(_ name: String, _ value: String) -> some View { GridRow { Text(name).foregroundStyle(.blas(.muted)); Text(value).monospacedDigit() } }
     private func sites(_ title: String, _ text: Binding<String>) -> some View {
         VStack(alignment: .leading, spacing: 5) {
             Text(title).font(.system(size: BlasLook.Size.note, weight: .medium))
-            TextEditor(text: text).font(.system(size: BlasLook.Size.note, design: .monospaced)).frame(height: 130).scrollContentBackground(.hidden).padding(6)
-                .background(Color.primary.opacity(BlasLook.Ink.faint), in: RoundedRectangle(cornerRadius: BlasLook.Radius.row)).accessibilityLabel(title)
+            TextEditor(text: text).font(BlasType.mono(BlasLook.Size.code)).frame(height: 130).scrollContentBackground(.hidden).padding(6).blasField().accessibilityLabel(title)
         }
     }
 

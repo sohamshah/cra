@@ -16,6 +16,11 @@ public struct GraphEdge: Hashable, Sendable {
     public let weight: Double
     /// What a model read the two to be to each other, if it did.
     public let relation: String?
+    /// Two pages, `b` opened from `a`: a step of a trail, where the rest say only that the two belong together.
+    public let isTrail: Bool
+    public init(a: Int64, b: Int64, weight: Double, relation: String?, isTrail: Bool = false) {
+        (self.a, self.b, self.weight, self.relation, self.isTrail) = (a, b, weight, relation, isTrail)
+    }
 }
 
 public struct GraphData: Sendable, Equatable {
@@ -73,6 +78,12 @@ extension BlasReader {
         for companion in companions where !edges.contains(where: { $0.a == companion.id || $0.b == companion.id }) {
             edges.insert(GraphEdge(a: centre.id, b: companion.id, weight: 0.5, relation: nil))
         }
+        for page in pages {
+            for row in try db.rows("SELECT DISTINCT later.page AS next FROM visits later JOIN visits earlier ON later.from_visit = earlier.id WHERE earlier.page = ?1 AND later.page != ?1", page.id)
+            where shown.contains(-row.int("next")) {
+                edges.insert(GraphEdge(a: -page.id, b: -row.int("next"), weight: 0.3, relation: nil, isTrail: true))
+            }
+        }
         return GraphData(nodes: nodes, edges: edges.sorted { ($0.a, $0.b) < ($1.a, $1.b) })
     }
 }
@@ -99,7 +110,8 @@ public struct GraphLayout: Sendable {
         speed = Array(repeating: Point(x: 0, y: 0), count: graph.nodes.count)
         springs = graph.edges.compactMap { edge in index[edge.a].flatMap { a in index[edge.b].map { (a, $0, min(1, max(0.1, edge.weight))) } } }
         let heaviest = graph.nodes.map(\.weight).max() ?? 1
-        radii = graph.nodes.map { 4 + 14 * (max(0, $0.weight) / max(heaviest, 0.001)).squareRoot() }
+        // The least still holds a sign that says what kind of thing it is.
+        radii = graph.nodes.map { 10 + 9 * (max(0, $0.weight) / max(heaviest, 0.001)).squareRoot() }
     }
 
     public var bounds: CGRect? {

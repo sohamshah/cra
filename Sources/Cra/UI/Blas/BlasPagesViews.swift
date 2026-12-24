@@ -12,34 +12,32 @@ struct BlasSearchView: View {
     private let service = BlasService.shared
 
     var body: some View {
-        BlasColumn(title: "") {
-            HStack(spacing: 9) {
-                Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-                TextField("Search what you have read", text: $query).textFieldStyle(.plain).font(.system(size: BlasLook.Size.field)).focused($typing)
-                if !query.isEmpty { Button { query = "" } label: { Image(systemName: "xmark.circle.fill") }.buttonStyle(.plain).foregroundStyle(.tertiary).accessibilityLabel("Clear") }
+        BlasColumn(crumbs: ["Search"], spacing: 0) {
+            BlasHeader(number: "02", kind: "Pages by word and meaning", title: "Search", intro: "Every page you visited and what it said.", count: hits.map { "\($0.count) page\($0.count == 1 ? "" : "s")" } ?? "")
+            HStack(spacing: 10) {
+                Image(systemName: "magnifyingglass").foregroundStyle(.blas(.muted))
+                TextField("Search the pages you read", text: $query).textFieldStyle(.plain).font(.system(size: BlasLook.Size.field)).focused($typing)
+                if !query.isEmpty { Button { query = "" } label: { Image(systemName: "xmark") }.buttonStyle(.plain).foregroundStyle(.blas(.muted)).accessibilityLabel("Clear") }
             }
-            .padding(12).background(Color.primary.opacity(BlasLook.Ink.fill), in: RoundedRectangle(cornerRadius: BlasLook.Radius.field, style: .continuous))
+            .padding(.horizontal, 13).padding(.vertical, 11).blasField(focused: typing)
             BlasFlow {
                 ForEach(["kind:paper", "kind:code", "kind:video", "since:1w", "since:1m", "is:starred", "is:noted", "is:unread"], id: \.self) { filter in
                     let on = query.contains(filter)
                     Button { query = on ? query.replacingOccurrences(of: filter, with: "").trimmingCharacters(in: .whitespaces) : (query + " " + filter).trimmingCharacters(in: .whitespaces) } label: {
-                        Text(filter).font(.system(size: BlasLook.Size.caption, design: .monospaced)).padding(.vertical, 3).padding(.horizontal, 7)
-                            .background(on ? Color.accentColor.opacity(BlasLook.Ink.chosen) : Color.primary.opacity(BlasLook.Ink.fill), in: Capsule()).foregroundStyle(on ? Color.accentColor : .secondary)
-                    }.buttonStyle(.plain)
+                        Text(filter).font(BlasType.mono(BlasLook.Size.mark))
+                    }.buttonStyle(BlasChipStyle(on: on)).accessibilityAddTraits(on ? .isSelected : [])
                 }
-            }.padding(.top, -14)
+            }.padding(.top, 10).padding(.bottom, 26)
             if let hits {
-                if hits.isEmpty { BlasEmpty(title: "Nothing you visited matches", detail: "Try fewer words, or describe it another way. Filters such as site:arxiv.org or before:2026-01 narrow a search.") }
-                VStack(spacing: 0) {
-                    ForEach(hits) { hit in
-                        BlasPageRow(page: hit.page, snippet: hit.snippet.isEmpty ? nil : BlasText.snippet(hit.snippet), show: { navigator.go(BlasAddress(.page, id: hit.id)) })
-                    }
-                }.padding(.horizontal, -8)
-                if !hits.isEmpty { Button("Ask About “\(query)”") { navigator.go(BlasAddress(.ask, query: query, pass: service.pass)) } }
+                if hits.isEmpty { BlasEmpty(title: "No pages match", detail: "Try fewer words, or other words for the same thing. Filters such as site:arxiv.org or before:2026-01 narrow a search.") }
+                BlasRows(hits) { hit in
+                    BlasPageRow(page: hit.page, snippet: hit.snippet.isEmpty ? nil : BlasText.snippet(hit.snippet), show: { navigator.go(BlasAddress(.page, id: hit.id)) })
+                }
+                if !hits.isEmpty { Button("Ask About “\(query)”") { navigator.go(BlasAddress(.ask, query: query, pass: service.pass)) }.buttonStyle(BlasButton()).padding(.top, 18) }
             } else if !searches.isEmpty {
-                BlasSection(title: "You searched the web for") {
+                BlasSection(title: "Your web searches") {
                     BlasFlow { ForEach(searches, id: \.query) { search in
-                        Button { query = search.query } label: { Text(search.query).font(.system(size: BlasLook.Size.note)).lineLimit(1).padding(.vertical, 4).padding(.horizontal, 9).background(Color.primary.opacity(BlasLook.Ink.fill), in: Capsule()) }.buttonStyle(.plain)
+                        Button { query = search.query } label: { Text(search.query).font(.system(size: BlasLook.Size.note)).lineLimit(1) }.buttonStyle(BlasChipStyle())
                     } }
                 }
             }
@@ -63,31 +61,48 @@ struct BlasNamesView: View {
     @State private var kind: EntityKind?
     @State private var filter = ""
     @State private var names: [Entity] = []
+    @State private var loaded = false
     private let service = BlasService.shared
     var body: some View {
-        BlasColumn(title: "People & Topics") {
-            HStack {
-                Picker("Kind", selection: $kind) {
-                    Text("All").tag(EntityKind?.none)
-                    ForEach(EntityKind.allCases, id: \.self) { Text(BlasText.name($0)).tag(EntityKind?.some($0)) }
-                }.labelsHidden().fixedSize()
-                TextField("Filter", text: $filter).textFieldStyle(.roundedBorder).frame(maxWidth: 260)
+        BlasColumn(crumbs: ["People & Topics"], spacing: 0) {
+            BlasHeader(number: "05", kind: "Index of names", title: "People & Topics", intro: "Names found on the pages you read, by how much you read about them.",
+                       count: names.isEmpty ? "" : names.count < Self.limit ? "\(names.count) name\(names.count == 1 ? "" : "s")" : "The first \(Self.limit) names")
+            BlasFlow {
+                chip("All", nil)
+                ForEach(EntityKind.allCases, id: \.self) { chip(BlasText.name($0), $0) }
+            }.padding(.bottom, 10)
+            TextField("Filter by name", text: $filter).textFieldStyle(BlasField()).frame(maxWidth: 320).padding(.bottom, 22)
+            if loaded, names.isEmpty {
+                if filter.isEmpty, kind == nil { BlasEmptyPlate(label: "The first name", title: "No names recorded yet", detail: "People, projects, papers and topics are listed here once you have read pages that name them.") }
+                else { BlasEmpty(title: "No names match", detail: "Choose another kind, or clear the filter.") }
             }
-            if names.isEmpty { BlasEmpty(title: "No names yet", detail: "People, projects, papers and topics gather here from the pages you read.") }
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 230), spacing: 6)], spacing: 2) {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 240), spacing: 24)], spacing: 0) {
                 ForEach(names) { name in
                     Button { open(BlasAddress(.name, id: name.id)) } label: {
-                        HStack(spacing: 8) {
-                            Image(systemName: BlasText.symbol(name.kind)).foregroundStyle(BlasText.color(name.kind)).frame(width: 18)
+                        HStack(spacing: 9) {
+                            BlasGlyph(shape: BlasShape(name.kind))
                             Text(name.name).lineLimit(1)
                             Spacer(minLength: 0)
-                            Text("\(name.pages)").foregroundStyle(.tertiary).monospacedDigit()
-                        }.font(.system(size: BlasLook.Size.body)).padding(.vertical, 6).padding(.horizontal, 8).contentShape(Rectangle())
-                    }.buttonStyle(BlasRowButton())
+                            Text("\(name.pages)").font(BlasType.mono(BlasLook.Size.mark)).foregroundStyle(.blas(.muted))
+                        }.font(.system(size: BlasLook.Size.body)).frame(height: 38).contentShape(Rectangle()).overlay(alignment: .top) { BlasRule() }
+                    }.buttonStyle(BlasRowButton()).help(BlasText.one(.entity(name.kind)))
                 }
-            }.padding(.horizontal, -8)
+            }
         }
-        .task(id: "\(kind?.rawValue ?? "") \(filter) \(fresh.revision)") { names = (try? await service.reader?.entities(matching: filter, kind: kind, limit: 240)) ?? [] }
+        .task(id: "\(kind?.rawValue ?? "") \(filter) \(fresh.revision)") {
+            names = (try? await service.reader?.entities(matching: filter, kind: kind, limit: Self.limit)) ?? []
+            loaded = true
+        }
+    }
+
+    private static let limit = 240
+    private func chip(_ name: String, _ value: EntityKind?) -> some View {
+        Button { kind = value } label: {
+            HStack(spacing: 5) {
+                if let value { BlasGlyph(shape: BlasShape(value), size: BlasLook.Size.smallGlyph) }
+                Text(name).font(.system(size: BlasLook.Size.note))
+            }
+        }.buttonStyle(BlasChipStyle(on: kind == value)).accessibilityAddTraits(kind == value ? .isSelected : [])
     }
 }
 
@@ -101,26 +116,33 @@ struct BlasNameView: View {
     @State private var facts: [Fact] = []
     private let service = BlasService.shared
     var body: some View {
-        BlasColumn(title: "") {
+        BlasColumn(crumbs: ["People & Topics"] + (entity.map { [$0.name] } ?? [])) {
             if let entity {
-                HStack(alignment: .firstTextBaseline) {
-                    Image(systemName: BlasText.symbol(entity.kind)).foregroundStyle(BlasText.color(entity.kind))
-                    Text(entity.name).font(.system(size: BlasLook.Size.title, weight: .semibold)).textSelection(.enabled)
-                    Text("\(entity.pages) page\(entity.pages == 1 ? "" : "s")").foregroundStyle(.secondary)
-                    Spacer()
-                    Button("Show in Graph") { navigator.go(BlasAddress(.graph, id: id)) }
-                    Button("Ask") { navigator.go(BlasAddress(.ask, query: "What have I read about \(entity.name)?", pass: service.pass)) }
-                    Menu { Button("Hide This Name") { let id = id; service.perform { try await $0.hide(entity: id) }; navigator.go(BlasAddress(.names)) } } label: { Image(systemName: "ellipsis") }.menuIndicator(.hidden).fixedSize()
-                }
+                VStack(alignment: .leading, spacing: 9) {
+                    HStack(spacing: 7) { BlasGlyph(shape: BlasShape(entity.kind)); BlasLabel(BlasText.one(.entity(entity.kind))) }
+                    Text(entity.name).blasDisplay(BlasLook.Size.name(entity.name)).fixedSize(horizontal: false, vertical: true).textSelection(.enabled).accessibilityAddTraits(.isHeader)
+                    if !entity.about.isEmpty { Text(entity.about).font(.system(size: BlasLook.Size.intro)).foregroundStyle(.blas(.muted)).fixedSize(horizontal: false, vertical: true) }
+                    HStack(spacing: 8) {
+                        Button("Show in Graph") { navigator.go(BlasAddress(.graph, id: id)) }
+                        Button("Ask") { navigator.go(BlasAddress(.ask, query: "What have I read about \(entity.name)?", pass: service.pass)) }
+                        Button("Hide This Name") { let id = id; service.perform { try await $0.hide(entity: id) }; navigator.go(BlasAddress(.names)) }.help("Leaves it out of the graph and the lists")
+                    }.buttonStyle(BlasButton()).padding(.top, 8)
+                }.padding(.top, 26)
                 if !facts.isEmpty {
                     BlasSection(title: "What the pages say") {
-                        ForEach(facts, id: \.self) { fact in
-                            Button { navigator.go(BlasAddress(.page, id: fact.page)) } label: { (Text(fact.subject).fontWeight(.medium) + Text(" \(fact.relation) ").foregroundColor(.secondary) + Text(fact.object).fontWeight(.medium)).font(.system(size: BlasLook.Size.body)) }.buttonStyle(.plain)
+                        VStack(alignment: .leading, spacing: 0) {
+                            ForEach(facts, id: \.self) { fact in
+                                BlasRule()
+                                Button { navigator.go(BlasAddress(.page, id: fact.page)) } label: {
+                                    (Text(fact.subject).fontWeight(.semibold) + Text(" \(fact.relation) ").foregroundColor(.blas(.muted)) + Text(fact.object).fontWeight(.semibold)).font(.system(size: BlasLook.Size.body))
+                                        .multilineTextAlignment(.leading).padding(.vertical, 9).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+                                }.buttonStyle(BlasRowButton())
+                            }
                         }
                     }
                 }
-                if !beside.isEmpty { BlasSection(title: "Often read about with") { BlasFlow { ForEach(beside) { other in BlasChip(entity: other) { navigator.go(BlasAddress(.name, id: other.id)) } } } } }
-                BlasSection(title: "Pages") { VStack(spacing: 0) { ForEach(pages) { page in BlasPageRow(page: page, show: { navigator.go(BlasAddress(.page, id: page.id)) }) } }.padding(.horizontal, -8) }
+                if !beside.isEmpty { BlasSection(title: "On the same pages") { BlasFlow { ForEach(beside) { other in BlasChip(entity: other) { navigator.go(BlasAddress(.name, id: other.id)) } } } } }
+                BlasSection(title: "Pages", note: "\(entity.pages)") { BlasRows(pages) { page in BlasPageRow(page: page, note: page.summary, show: { navigator.go(BlasAddress(.page, id: page.id)) }) } }
             }
         }
         .task(id: "\(id) \(fresh.revision)") {
@@ -152,49 +174,57 @@ struct BlasPageView: View {
     private let service = BlasService.shared
 
     var body: some View {
-        BlasColumn(title: "") {
+        BlasColumn(crumbs: ["Page"] + (page.map { [$0.host] } ?? [])) {
             if let page {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text(page.displayTitle).font(.system(size: BlasLook.Size.title, weight: .semibold)).textSelection(.enabled)
-                    HStack(spacing: 6) { BlasIcon(page: page, size: 14); Text(page.address).lineLimit(1).truncationMode(.middle).textSelection(.enabled) }.font(.system(size: BlasLook.Size.note)).foregroundStyle(.secondary)
-                    Text(facts(page)).font(.system(size: BlasLook.Size.note)).foregroundStyle(.tertiary)
-                    HStack {
-                        Button("Open") { service.open(page: page.address) }.keyboardShortcut(.defaultAction)
-                        Button(page.starred ? "Remove Star" : "Star") { let id = id, on = !page.starred; service.perform { try await $0.star(on, page: id) } }
-                    }.padding(.top, 4)
-                }
-                if !page.summary.isEmpty || !page.about.isEmpty { Text(page.summary.isEmpty ? page.about : page.summary).font(.system(size: BlasLook.Size.lead)).lineSpacing(3).textSelection(.enabled) }
-                if !names.isEmpty { BlasFlow { ForEach(names) { name in BlasChip(entity: name) { navigator.go(BlasAddress(.name, id: name.id)) } } } }
+                VStack(alignment: .leading, spacing: 9) {
+                    HStack(spacing: 7) { BlasGlyph(shape: BlasShape(.page(page.kind))); BlasLabel(BlasText.one(.page(page.kind))) }
+                    Text(page.displayTitle).blasDisplay(BlasLook.Size.name(page.displayTitle)).fixedSize(horizontal: false, vertical: true).textSelection(.enabled).accessibilityAddTraits(.isHeader)
+                    HStack(spacing: 7) { BlasIcon(page: page, size: 14); Text(page.address).lineLimit(1).truncationMode(.middle).textSelection(.enabled) }.font(.system(size: BlasLook.Size.note)).foregroundStyle(.blas(.muted))
+                    BlasLabel(facts(page))
+                    HStack(spacing: 8) {
+                        Button("Open Page") { service.open(page: page.address) }.buttonStyle(BlasButton(isMain: true)).keyboardShortcut(.defaultAction)
+                        Button(page.starred ? "Remove Star" : "Star") { let id = id, on = !page.starred; service.perform { try await $0.star(on, page: id) } }.buttonStyle(BlasButton())
+                    }.padding(.top, 8)
+                }.padding(.top, 26)
+                if !page.summary.isEmpty || !page.about.isEmpty { Text(page.summary.isEmpty ? page.about : page.summary).font(.system(size: BlasLook.Size.intro)).lineSpacing(4).textSelection(.enabled) }
+                if !names.isEmpty { BlasSection(title: "Names on this page") { BlasFlow { ForEach(names) { name in BlasChip(entity: name) { navigator.go(BlasAddress(.name, id: name.id)) } } } } }
                 BlasSection(title: "Notes") {
                     ForEach(notes) { BlasNoteText(note: $0) }
-                    HStack {
-                        TextField("Add a note", text: $note, axis: .vertical).textFieldStyle(.roundedBorder).onSubmit { add(page) }
-                        Button("Add") { add(page) }.disabled(note.isEmpty)
+                    HStack(alignment: .bottom, spacing: 8) {
+                        TextField("Add a note", text: $note, axis: .vertical).textFieldStyle(BlasField()).onSubmit { add(page) }
+                        Button("Add") { add(page) }.buttonStyle(BlasButton()).disabled(note.isEmpty)
                     }
                 }
                 if !related.isEmpty {
-                    BlasSection(title: "Belongs with") {
-                        VStack(spacing: 0) { ForEach(related) { other in BlasPageRow(page: other.page, detail: "\(other.reason) · \(other.page.host)", show: { navigator.go(BlasAddress(.page, id: other.id)) }) } }.padding(.horizontal, -8)
-                    }
+                    BlasSection(title: "Related pages") { BlasRows(related) { other in BlasPageRow(page: other.page, detail: other.page.host, note: other.reason, show: { navigator.go(BlasAddress(.page, id: other.id)) }) } }
                 }
-                if !before.isEmpty { BlasSection(title: "You came here from") { rows(before) } }
-                if !after.isEmpty { BlasSection(title: "It led you to") { rows(after) } }
+                if !before.isEmpty { BlasSection(title: "Came from") { rows(before) } }
+                if !after.isEmpty { BlasSection(title: "Led to") { rows(after) } }
                 if !visits.isEmpty {
                     BlasSection(title: "Visits") {
-                        ForEach(visits.prefix(12)) { visit in
-                            HStack { Text(visit.at.formatted(date: .abbreviated, time: .shortened)); Text(arrival(visit.arrival)).foregroundStyle(.tertiary); Spacer(); Text(BlasText.time(visit.seconds)).foregroundStyle(.secondary).monospacedDigit() }.font(.system(size: BlasLook.Size.note))
+                        VStack(spacing: 0) {
+                            ForEach(visits.prefix(12)) { visit in
+                                BlasRule()
+                                HStack(spacing: 14) {
+                                    Text(visit.at.formatted(date: .abbreviated, time: .shortened)).font(BlasType.mono(BlasLook.Size.time)).frame(width: 178, alignment: .leading)
+                                    Text(arrival(visit.arrival)).foregroundStyle(.blas(.muted))
+                                    Spacer()
+                                    Text(BlasText.time(visit.seconds)).font(BlasType.mono(BlasLook.Size.time)).foregroundStyle(.blas(.muted))
+                                }.font(.system(size: BlasLook.Size.note)).frame(height: 32)
+                            }
                         }
                     }
                 }
                 if !text.isEmpty {
-                    BlasSection(title: "What it said", note: "\(page.words) words") {
+                    BlasSection(title: "Page text", note: "\(page.words) words") {
                         if !versions.isEmpty {
                             Picker("Version", selection: $shown) {
                                 Text("Now").tag(Int64?.none)
                                 ForEach(versions) { Text("Until \($0.at.formatted(date: .abbreviated, time: .shortened))").tag(Int64?.some($0.id)) }
                             }.fixedSize()
                         }
-                        Text(text.prefix(20_000)).font(.system(size: BlasLook.Size.body)).lineSpacing(4).foregroundStyle(.secondary).textSelection(.enabled)
+                        Text(text.prefix(20_000)).font(.system(size: BlasLook.Size.body)).lineSpacing(4).foregroundStyle(.blas(.muted)).textSelection(.enabled)
+                            .padding(18).frame(maxWidth: .infinity, alignment: .leading).background(.blas(.paper)).overlay { Rectangle().strokeBorder(.blas(.rule), lineWidth: 1) }
                     }
                 }
             }
@@ -217,7 +247,7 @@ struct BlasPageView: View {
     }
 
     private func rows(_ pages: [PageRecord]) -> some View {
-        VStack(spacing: 0) { ForEach(pages) { other in BlasPageRow(page: other, dense: true, show: { navigator.go(BlasAddress(.page, id: other.id)) }) } }.padding(.horizontal, -8)
+        BlasRows(pages) { other in BlasPageRow(page: other, show: { navigator.go(BlasAddress(.page, id: other.id)) }) }
     }
 
     private func facts(_ page: PageRecord) -> String {
@@ -242,8 +272,9 @@ struct BlasNoteText: View {
     let note: NoteRecord
     var body: some View {
         HStack(alignment: .top, spacing: 9) {
-            if note.kind == .highlight { RoundedRectangle(cornerRadius: BlasLook.Radius.bar).fill(Color.yellow).frame(width: 3) }
-            Text(note.text).font(.system(size: BlasLook.Size.body)).lineSpacing(3).textSelection(.enabled)
+            // Words of the page have a line beside them; one's own have none.
+            if note.kind == .highlight { Rectangle().fill(.blas(.controlLine)).frame(width: 2) }
+            Text(note.text).font(.system(size: BlasLook.Size.intro)).lineSpacing(3).textSelection(.enabled)
             Spacer(minLength: 0)
         }
         .fixedSize(horizontal: false, vertical: true)
@@ -258,17 +289,19 @@ struct BlasNotesView: View {
     @Environment(BlasFreshness.self) private var fresh
     var open: (BlasAddress) -> Void
     @State private var notes: [(note: NoteRecord, page: PageRecord?)] = []
+    @State private var loaded = false
     private let service = BlasService.shared
     var body: some View {
-        BlasColumn(title: "Notes") {
-            if notes.isEmpty { BlasEmpty(title: "No notes yet", detail: "Select text on a page and press ⌥⌘S to keep it here with its page. Notes are searched with everything else.") }
+        BlasColumn(crumbs: ["Notes"], spacing: 0) {
+            BlasHeader(number: "06", kind: "Highlights and notes", title: "Notes", intro: "Text you saved from pages, and what you wrote about them.", count: notes.isEmpty ? "" : "\(notes.count) note\(notes.count == 1 ? "" : "s")")
+            if loaded, notes.isEmpty { BlasEmptyPlate(label: "The first note", title: "No notes recorded yet", detail: "Select text on a page and press ⌥⌘S. The text is kept here with its page.") }
             ForEach(notes, id: \.note.id) { item in
-                VStack(alignment: .leading, spacing: 6) {
+                VStack(alignment: .leading, spacing: 8) {
                     BlasNoteText(note: item.note)
-                    if let page = item.page { BlasPageRow(page: page, detail: "\(page.host) · \(item.note.at.formatted(date: .abbreviated, time: .shortened))", dense: true, show: { open(BlasAddress(.page, id: page.id)) }).padding(.horizontal, -8) }
-                }
+                    if let page = item.page { BlasPageRow(page: page, detail: "\(page.host) · \(item.note.at.formatted(date: .abbreviated, time: .shortened))", dense: true, show: { open(BlasAddress(.page, id: page.id)) }) }
+                }.padding(.vertical, 14).frame(maxWidth: .infinity, alignment: .leading).overlay(alignment: .top) { BlasRule() }
             }
-        }.task(id: fresh.revision) { notes = (try? await service.reader?.recentNotes(limit: 200)) ?? [] }
+        }.task(id: fresh.revision) { notes = (try? await service.reader?.recentNotes(limit: 200)) ?? []; loaded = true }
     }
 }
 
@@ -279,14 +312,15 @@ struct BlasLaterView: View {
     @State private var again: [PageRecord] = []
     private let service = BlasService.shared
     var body: some View {
-        BlasColumn(title: "Later") {
-            BlasSection(title: "Opened, never read", note: "last 30 days") {
-                if waiting.isEmpty { BlasEmpty(title: "You're caught up", detail: "Links you open in a tab and don't get to show up here.") }
-                VStack(spacing: 0) { ForEach(waiting) { page in BlasPageRow(page: page, show: { open(BlasAddress(.page, id: page.id)) }) } }.padding(.horizontal, -8)
-            }
-            if !again.isEmpty {
-                BlasSection(title: "Worth another look", note: "new ones each day") {
-                    VStack(spacing: 0) { ForEach(again) { page in BlasPageRow(page: page, show: { open(BlasAddress(.page, id: page.id)) }) } }.padding(.horizontal, -8)
+        BlasColumn(crumbs: ["Later"], spacing: 0) {
+            BlasHeader(number: "07", kind: "Unread and read before", title: "Later", intro: "Links you opened and did not read, and pages to read again.", count: waiting.isEmpty ? "" : "\(waiting.count) unread")
+            VStack(alignment: .leading, spacing: 32) {
+                BlasSection(title: "Opened, not read", note: "last 30 days") {
+                    if waiting.isEmpty { BlasEmpty(title: "No unread pages", detail: "A link you open in a tab and do not read is listed here.") }
+                    BlasRows(waiting) { page in BlasPageRow(page: page, show: { open(BlasAddress(.page, id: page.id)) }) }
+                }
+                if !again.isEmpty {
+                    BlasSection(title: "Read again", note: "other pages each day") { BlasRows(again) { page in BlasPageRow(page: page, note: page.summary, show: { open(BlasAddress(.page, id: page.id)) }) } }
                 }
             }
         }.task(id: fresh.revision) {

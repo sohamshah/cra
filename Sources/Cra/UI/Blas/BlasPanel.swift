@@ -14,10 +14,12 @@ struct BlasPanelView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            if known != nil || !related.isEmpty { memory; Divider() }
+            if known != nil || !related.isEmpty { memory; BlasRule() }
             BlasAskView(conversation: conversation, compact: true) { service.open($0) }
         }
-        .background(Color(nsColor: .textBackgroundColor))
+        .foregroundStyle(.blas(.ink))
+        .tint(.blas(.accent))
+        .background(.blas(.canvas))
         .task(id: "\(fresh.front) \(fresh.revision)") {
             guard let reader = service.reader else { return }
             let page = (try? await reader.page(address: fresh.front)) ?? nil
@@ -30,25 +32,25 @@ struct BlasPanelView: View {
     private var memory: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack {
-                Text(summary).font(.system(size: BlasLook.Size.caption)).foregroundStyle(.secondary).lineLimit(1)
+                BlasLabel(summary).lineLimit(1)
                 Spacer()
                 if let known {
-                    Button { let id = known.id, on = !known.starred; service.perform { try await $0.star(on, page: id) } } label: { Image(systemName: known.starred ? "star.fill" : "star").foregroundStyle(known.starred ? .yellow : .secondary) }
+                    Button { let id = known.id, on = !known.starred; service.perform { try await $0.star(on, page: id) } } label: { Image(systemName: known.starred ? "star.fill" : "star").foregroundStyle(known.starred ? .blas(.ink) : .blas(.muted)) }
                         .help(known.starred ? "Remove Star" : "Star This Page").accessibilityLabel(known.starred ? "Remove Star" : "Star This Page")
-                    Button { service.open(BlasAddress(.page, id: known.id)) } label: { Image(systemName: "info.circle").foregroundStyle(.secondary) }.help("What Blas knows of this page").accessibilityLabel("Page Details")
+                    Button { service.open(BlasAddress(.page, id: known.id)) } label: { Image(systemName: "info.circle").foregroundStyle(.blas(.muted)) }.help("Page details").accessibilityLabel("Page Details")
                 }
             }.buttonStyle(.plain)
             if !related.isEmpty {
-                VStack(spacing: 0) { ForEach(showsAll ? related : Array(related.prefix(3))) { other in BlasPageRow(page: other.page, detail: other.reason, dense: true, show: { service.open(BlasAddress(.page, id: other.id)) }) } }.padding(.horizontal, -8)
-                if related.count > 3 { Button(showsAll ? "Fewer" : "\(related.count - 3) more from memory") { showsAll.toggle() }.buttonStyle(.plain).font(.system(size: BlasLook.Size.caption)).foregroundStyle(.tertiary) }
+                BlasRows(showsAll ? related : Array(related.prefix(3))) { other in BlasPageRow(page: other.page, detail: other.reason, dense: true, show: { service.open(BlasAddress(.page, id: other.id)) }) }.padding(.top, 5)
+                if related.count > 3 { Button(showsAll ? "Show Fewer" : "Show \(related.count - 3) More") { showsAll.toggle() }.buttonStyle(.plain).font(.system(size: BlasLook.Size.caption)).foregroundStyle(.blas(.muted)).padding(.bottom, 2) }
             }
         }.padding(.horizontal, 14).padding(.vertical, 10)
     }
 
     private var summary: String {
         guard let known else { return "" }
-        if known.visits <= 1 { return related.isEmpty ? "First time here" : "First time here. You have read:" }
-        return "Visited \(known.visits) times, \(BlasText.time(known.seconds)) in all"
+        if known.visits <= 1 { return related.isEmpty ? "First visit" : "First visit · Related pages" }
+        return "\(known.visits) visits · \(BlasText.time(known.seconds))"
     }
 }
 

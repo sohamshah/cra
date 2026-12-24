@@ -461,7 +461,7 @@ extension KeyBindingRegistry {
             KeyAction(id: "viewDownloads", name: L10n.key("View Downloads…"), section: .window, shortcuts: [Shortcut("j", cmdShift)], triggers: ["downloads"]),
             // This fork's own: the knowledge graph (Services/Blas).
             KeyAction(id: "openBlas", name: L10n.key("Open Memory"), section: .window, shortcuts: [Shortcut("m", cmdShift)],
-                      triggers: ["blas", "memory", "knowledge graph", "trails", "journal"], symbol: "brain"),
+                      triggers: ["blas", "memory", "knowledge graph", "trails", "journal"], symbol: ForkIdentity.symbol),
             KeyAction(id: "askBlas", name: L10n.key("Ask Blas About This Page"), section: .window, shortcuts: [Shortcut("a", [.command, .option])],
                       triggers: ["ask", "assistant", "summarize", "chat", "ai"], symbol: "bubble.left"),
             KeyAction(id: "saveToBlas", name: L10n.key("Save Selection to Memory"), section: .window, shortcuts: [Shortcut("s", [.command, .option])],

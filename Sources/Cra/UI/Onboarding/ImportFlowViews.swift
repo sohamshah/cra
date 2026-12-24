@@ -85,8 +85,7 @@ struct StepHeader: View {
     var body: some View {
         // Dia sets these in Exposure; New York is the closest face macOS ships.
         Text(title)
-            .font(.system(size: 29, weight: .regular, design: .serif))
-            .tracking(-0.6)
+            .importTitle(29)
             .foregroundStyle(c.title)
             .lineLimit(1)
             .frame(width: ImportMetrics.columnWidth, height: 36, alignment: .leading)
@@ -109,8 +108,7 @@ private struct DefaultBrowserStep: View {
         let system = model.system
         ZStack(alignment: .topLeading) {
             Text(L10n.tr("Fast, secure, and packed with all your browser essentials"))
-                .font(.system(size: 29, weight: .regular, design: .serif))
-                .tracking(-0.6)
+                .importTitle(29)
                 .foregroundStyle(c.title)
                 .lineLimit(2)
                 .lineSpacing(1)
@@ -294,8 +292,7 @@ private struct ProgressStep: View {
     var body: some View {
         ZStack(alignment: .topLeading) {
             Text(model.finished ? L10n.tr("Imported from \(model.source?.rawValue ?? "Arc")") : L10n.tr("Importing from \(model.source?.rawValue ?? "Arc")"))
-                .font(.system(size: 29, weight: .regular, design: .serif))
-                .tracking(-0.6)
+                .importTitle(29)
                 .foregroundStyle(c.title)
                 .frame(width: ImportMetrics.columnWidth, height: 36, alignment: .leading)
                 .offset(y: ImportMetrics.titleTop)
@@ -358,7 +355,7 @@ private struct BrowserCard: View {
         let selected = model.source == source
         // Listed but not on this Mac (or nothing to bring over): shown dimmed, not pickable.
         let available = model.sources.contains(source)
-        let shape = RoundedRectangle(cornerRadius: 22, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: ImportMetrics.corner(22), style: .continuous)
         ZStack(alignment: .topLeading) {
             shape.fill(hover && available ? c.cardHover : .clear)
             shape.strokeBorder(selected ? c.cardBorderSelected : c.cardBorder, lineWidth: 0.5)
@@ -428,7 +425,7 @@ struct CheckBox: View {
     let on: Bool
     let c: ImportColors
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 5, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: ImportMetrics.corner(5), style: .continuous)
         ZStack {
             if on {
                 shape.fill(c.ink.opacity(0.9))
@@ -453,7 +450,7 @@ struct SelectableRow<Content: View>: View {
     @State private var hover = false
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: ImportMetrics.corner(14), style: .continuous)
         HStack(spacing: 12) {
             content()
             Spacer(minLength: 8)
@@ -517,7 +514,7 @@ struct CategoryTile: View {
     @State private var showsSkipped = false
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: ImportMetrics.corner(16), style: .continuous)
         let report = category.report.flatMap { $0.skipped.isEmpty ? nil : $0 }
         HStack(spacing: 12) {
             Image(systemName: category.symbol).font(.system(size: 15)).foregroundStyle(c.body).frame(width: 22)
@@ -591,7 +588,7 @@ struct PrimaryButton: View {
             .foregroundStyle(enabled ? c.primaryText : c.primaryTextDisabled)
             .frame(maxWidth: .infinity)
             .frame(height: ImportMetrics.buttonHeight)
-            .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(hover && enabled ? c.primaryFillHover : c.primaryFill))
+            .background(RoundedRectangle(cornerRadius: ImportMetrics.corner(16), style: .continuous).fill(hover && enabled ? c.primaryFillHover : c.primaryFill))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -613,7 +610,7 @@ struct SecondaryButton: View {
             Text(title).font(.system(size: 13, weight: .semibold)).foregroundStyle(c.body)
                 .frame(maxWidth: .infinity)
                 .frame(height: ImportMetrics.buttonHeight)
-                .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(hover ? c.secondaryFillHover : c.secondaryFill))
+                .background(RoundedRectangle(cornerRadius: ImportMetrics.corner(16), style: .continuous).fill(hover ? c.secondaryFillHover : c.secondaryFill))
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

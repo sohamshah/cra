@@ -16,6 +16,8 @@ enum ImportMetrics {
     static let artX: CGFloat = 451
     static let card = CGSize(width: 215, height: 80)
     static let gap: CGFloat = 10
+    /// Dia's corner, or none in this fork's look, whose controls are square.
+    static func corner(_ radius: CGFloat) -> CGFloat { ForkIdentity.wearsItsLook ? 0 : radius }
     /// The browser step's list starts this much higher than the others (#1917).
     static let sourceListRise: CGFloat = 18
 }

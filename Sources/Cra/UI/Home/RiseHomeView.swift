@@ -267,6 +267,7 @@ final class RiseHomeView: HomeDesignView {
         mic.light = light
         go.light = light
         listView?.selection = rowSelection
+        mark.isLight = light
         mark.tint = power
         for t in tiles { t.light = light }
         restyleExtras()
@@ -1053,6 +1054,9 @@ final class HomeMarkClip: NSView {
 final class HomeSegmentsMark: NSView {
     /// The space's colour, which the segments are drawn in tones of (HomeMark.tones).
     var tint: NSColor = .systemBlue { didSet { paint() } }
+    /// This fork's mark is one flat shape, in ink on a light page and in bone on a dark one.
+    var isLight = true { didSet { if isLight != oldValue { paint() } } }
+    private let isFossil = ForkIdentity.wearsItsLook
     /// How wide the mark is drawn.
     var width: CGFloat = HomeMark.width { didSet { if width != oldValue { needsLayout = true } } }
     var onMenu: (() -> NSMenu?)?
@@ -1068,7 +1072,7 @@ final class HomeSegmentsMark: NSView {
         super.init(frame: frame)
         wantsLayer = true
         layer?.addSublayer(body)
-        for _ in HomeMark.segments {
+        for _ in isFossil ? 0..<1 : HomeMark.segments.indices {
             let s = CAShapeLayer()
             s.fillColor = nil
             s.lineWidth = 12
@@ -1085,6 +1089,10 @@ final class HomeSegmentsMark: NSView {
     override var isFlipped: Bool { true }
 
     private func paint() {
+        if isFossil {
+            layersBySegment[0].fillColor = NSColor.blas(.ink, dark: !isLight).cgColor
+            return
+        }
         let c = tint.usingColorSpace(.sRGB) ?? .systemBlue
         var h: CGFloat = 0, sat: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
         c.getHue(&h, saturation: &sat, brightness: &b, alpha: &a)
@@ -1114,7 +1122,12 @@ final class HomeSegmentsMark: NSView {
             return CGPoint(x: ox + p.x * scale, y: down ? y : bounds.height - y)
         }
         let centre = CGPoint(x: ox + 32 * scale, y: oy + 32 * scale)
-        for (i, (s, seg)) in zip(layersBySegment, HomeMark.segments).enumerated() {
+        if isFossil {
+            // In the square the segments' ink spans, its foot where theirs is.
+            let square = CGRect(origin: pt(CGPoint(x: 6, y: 8)), size: .zero).union(CGRect(origin: pt(CGPoint(x: 54, y: 56)), size: .zero))
+            layersBySegment[0].frame = bounds
+            layersBySegment[0].path = BlasFossil.path(in: square.offsetBy(dx: -4 * scale, dy: 0), up: !down)
+        } else { for (i, (s, seg)) in zip(layersBySegment, HomeMark.segments).enumerated() {
             // Each turns about the circle's centre as it spins in.
             s.anchorPoint = unit(centre)
             s.frame = bounds
@@ -1126,7 +1139,7 @@ final class HomeSegmentsMark: NSView {
             p.addArc(center: c, radius: HomeMark.radius * scale, startAngle: a0, endAngle: a1, clockwise: down)
             s.path = p
             s.lineWidth = HomeMark.stroke * scale
-        }
+        } }
         restRect = CGRect(x: ox + 8 * scale, y: oy + 8 * scale, width: 48 * scale, height: 48 * scale)
         CATransaction.commit()
     }
@@ -1164,6 +1177,8 @@ final class HomeSegmentsMark: NSView {
     /// The spin as steps, +y down the screen. Everything at rest has no transform and full opacity. The top segment
     /// starts furthest round, so they fan in and close the C one after another, anticlockwise on screen.
     private func plan() -> [Step] {
+        // The fossil never turns or bounces: it only comes into sight.
+        if isFossil { return [Step(layer: layersBySegment[0], key: "opacity", from: Float(0), to: Float(1), curve: .ease(0.35, .easeOut), delay: 0.05)] }
         let swing = HomeMotion.Spring(response: 0.6, dampingFraction: 0.78)
         let turn: Double = isFlipped ? 1 : -1
         return layersBySegment.enumerated().flatMap { i, l in

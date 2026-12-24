@@ -142,6 +142,8 @@ cp resources/Cra.sdef "$APP/Contents/Resources/Cra.sdef"
 [ -d resources/app-icons ] && cp -R resources/app-icons "$APP/Contents/Resources/app-icons"
 # Settings ▸ Icon's Segments tile on macOS 26 is the icon this build carries (#865), rendered with it above.
 cp "$ICON_OUT/segments-glass.png" "$APP/Contents/Resources/app-icons/segments-glass.png"
+# With an icon of its own (CRA_APP_ICON) macOS 14 and 15 show that one's picture too, not Cra's.
+[ -z "${CRA_APP_ICON:-}" ] || cp "$ICON_OUT/segments-glass.png" "$APP/Contents/Resources/app-icons/segments.png"
 # The icons Settings ▸ Icon composes from a mark and a background, every pair but Segments on sand: a bundle each that
 # macOS 26 draws in the icon style, glass included, as it draws Segments, and for the pairs without a committed
 # picture, the picture macOS 14 and 15 show (GitHub #1399). Compiled when what they are made from changed.

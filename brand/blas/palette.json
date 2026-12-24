@@ -1,0 +1,17 @@
+{
+  "light": {
+    "canvas": "#F2EADF",
+    "surface": "#E8DDCD",
+    "text": "#181512",
+    "mutedText": "#615348",
+    "accent": "#8A432C",
+    "focalFill": "#AC593A"
+  },
+  "dark": {
+    "canvas": "#171412",
+    "surface": "#211B17",
+    "text": "#F2EADF",
+    "mutedText": "#BBAA98",
+    "accent": "#E49A76"
+  }
+}

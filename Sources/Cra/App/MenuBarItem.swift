@@ -30,6 +30,7 @@ final class MenuBarItem: NSObject, NSMenuDelegate {
     /// resources/brand/cra-mark-mono: one arc of radius 18 and width 19 on a 64-point square,
     /// open to the right between ±52°, with round ends. 16 pt, like the system's own items.
     static let icon: NSImage = {
+        if ForkIdentity.wearsItsLook { return BlasMark.image(side: 16) }
         let side: CGFloat = 16
         let image = NSImage(size: NSSize(width: side, height: side), flipped: false) { rect in
             let scale = rect.height / 55  // the ink is 55 tall and 48 wide, its middle 3.5 left of the arc's centre

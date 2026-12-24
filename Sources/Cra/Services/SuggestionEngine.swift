@@ -269,14 +269,14 @@ final class SuggestionEngine {
             let known = Set(items.compactMap { $0.url.map(Self.humanURL) })
             let rows = remembered.filter { !known.contains(Self.humanURL($0.url)) }.prefix(2).map {
                 Suggestion(id: "blas:\($0.url)", kind: .history, title: $0.title, subtitle: Self.humanURL($0.url), url: $0.url,
-                           faviconKey: FaviconKey.sectionKey(for: $0.url), symbol: "brain", trailing: L10n.tr("From memory"), score: 0)
+                           faviconKey: FaviconKey.sectionKey(for: $0.url), symbol: ForkIdentity.symbol, trailing: L10n.tr("From memory"), score: 0)
             }
             items.insert(contentsOf: rows, at: min(3, items.count))
         }
         if let ask = BlasHooks.askURL?(query), !isAddress(query) {
             // A question goes near the top; a word or two is more likely a place to go.
             let asking = query.hasSuffix("?") || query.split(separator: " ").count > 3
-            items.insert(Suggestion(id: "askBlas", kind: .search, title: query, subtitle: "", url: ask, faviconKey: nil, symbol: "brain",
+            items.insert(Suggestion(id: "askBlas", kind: .search, title: query, subtitle: "", url: ask, faviconKey: nil, symbol: ForkIdentity.symbol,
                                     trailing: L10n.tr("Ask Blas"), score: 0), at: min(asking ? 1 : 4, items.count))
         }
         // Rows are scored without their subtitles; only the ones listed get them (#617). The bar holds

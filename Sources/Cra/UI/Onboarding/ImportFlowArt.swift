@@ -14,7 +14,7 @@ struct ImportArtPanel: View {
         // Dia paints the default browser step warm (RebrandDefaultBrowserScreenshot).
         let theme = model.step == .defaultBrowser
             ? SpaceTheme(colors: colors.dark ? ["#8A5038", "#5C2A1C"] : ["#E2A585", "#F1D9C8"], intensity: 1, noise: 0.2, appearance: colors.dark ? "dark" : "light")
-            : model.previewTheme ?? SpaceTheme(colors: colors.dark ? ["#2A3440", "#151A20"] : ["#DCE6F0", "#C4D3E2"],
+            : model.previewTheme ?? SpaceTheme(colors: ForkIdentity.wearsItsLook ? BlasCoverArt.ground(dark: colors.dark) : colors.dark ? ["#2A3440", "#151A20"] : ["#DCE6F0", "#C4D3E2"],
                                                intensity: 1, noise: 0.2, appearance: colors.dark ? "dark" : "light")
         ZStack(alignment: .topLeading) {
             ArtBackdrop(theme: theme, dark: colors.dark)
@@ -39,8 +39,8 @@ struct ImportArtPanel: View {
             case .progress:
                 BadgeRing(model: model, colors: colors, accent: accent(model.previewTheme))
             case .cover, .privacy:
-                // Cover and privacy show only the painted backdrop.
-                EmptyView()
+                // Cover and privacy show only the painted backdrop, and this fork's its clay.
+                if ForkIdentity.wearsItsLook { BlasCoverArt(isWhole: model.step == .cover) }
             case .personalization:
                 // A live preview of a Cra window in the picked theme colour and layout.
                 WindowMock(theme: theme, colors: colors, origin: CGPoint(x: 90, y: 80), sidebarWidth: 210,
@@ -81,6 +81,8 @@ struct ImportArtPanel: View {
 
     /// Dia's badge glyphs are a pale blue (#A7D3E8); a space's accent replaces it.
     private func accent(_ t: SpaceTheme?) -> Color {
+        // This fork's clay marks what is chosen, and a badge isn't.
+        if t == nil, ForkIdentity.wearsItsLook { return Color(hex: BlasLook.Tone.controlLine.hex(dark: colors.dark)) }
         let base = Color(hex: t.map { $0.accent ?? $0.colors.first ?? "#8EC5E3" } ?? "#8EC5E3")
         return colors.dark ? base.blendedToward(.white, 0.25) : base.blendedToward(.white, 0.35)
     }
@@ -93,7 +95,7 @@ private struct ArtBackdrop: View {
     var body: some View {
         let c0 = Color(hex: theme.colors.first ?? "#C4D3E2")
         let c1 = Color(hex: theme.colors.count > 1 ? theme.colors[1] : (theme.colors.first ?? "#DCE6F0"))
-        let base: Color = dark ? Color(white: 0.06) : Color(white: 0.93)
+        let base: Color = ForkIdentity.wearsItsLook ? Color(hex: BlasLook.Tone.canvas.hex(dark: dark)) : dark ? Color(white: 0.06) : Color(white: 0.93)
         ZStack {
             base
             Ellipse().fill(c0.opacity(dark ? 0.55 : 0.75)).frame(width: 340, height: 460).blur(radius: 70).offset(x: 130, y: -120)

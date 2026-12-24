@@ -5,6 +5,11 @@ import AppKit
 /// it with its icon colour; each segment replaces what's under it, so the shades don't add up where they overlap.
 enum HomeRowMark {
     static let image: NSImage = {
+        if ForkIdentity.wearsItsLook {
+            let own = BlasMark.image(side: 16)
+            own.accessibilityDescription = L10n.tr("New Tab")
+            return own
+        }
         // The ink spans about 8...49 across and 9...54 down on the 64 pt canvas: a 48 pt square around it.
         let crop = CGRect(x: 4.5, y: 7.5, width: 48, height: 48)
         let image = NSImage(size: NSSize(width: 32, height: 32), flipped: true) { rect in

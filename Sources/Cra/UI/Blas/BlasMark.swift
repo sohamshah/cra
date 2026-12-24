@@ -1,34 +1,55 @@
 import AppKit
+import CraCore
+import SwiftUI
 
-/// Blas's mark, for a tab and a panel's head: a path that falls, meets a body and is bent round it. `brand/blas/mark-small.svg`,
-/// drawn here so it is sharp at any size, in colours that read on a light and a dark sidebar.
+/// Blas's mark, the fossil (CraCore BlasFossil). Every image is a template: what draws it gives it the ink or the bone that
+/// reads on its own ground, a sidebar in a space's colour as well as a page.
 enum BlasMark {
-    static let icon = NSImage(size: NSSize(width: 32, height: 32), flipped: true) { box in
-        draw(in: box, path: NSColor(srgbRed: 0.35, green: 0.53, blue: 0.76, alpha: 1), body: NSColor(srgbRed: 0.95, green: 0.42, blue: 0.11, alpha: 1))
-        return true
-    }
+    /// For a tab, a row and a panel's head.
+    static let icon = image(side: 16)
 
-    /// In a square 100 wide, y down: the stem's top, the circles its two edges follow round, and the body in them.
-    private static let top: CGFloat = 6.25
-    private static let outer = (center: NSPoint(x: 50, y: 56.25), radius: CGFloat(37.5), tip: CGFloat(-70))
-    private static let inner = (center: NSPoint(x: 51.59, y: 45.11), radius: CGFloat(26.59), tip: CGFloat(-65))
-    private static let bodyRadius: CGFloat = 17.39
-
-    static func draw(in box: NSRect, path ink: NSColor, body: NSColor) {
-        let shape = NSBezierPath()
-        shape.move(to: NSPoint(x: outer.center.x - outer.radius, y: top))
-        shape.appendArc(withCenter: outer.center, radius: outer.radius, startAngle: 180, endAngle: outer.tip, clockwise: true)
-        shape.appendArc(withCenter: inner.center, radius: inner.radius, startAngle: inner.tip, endAngle: 180, clockwise: false)
-        shape.line(to: NSPoint(x: inner.center.x - inner.radius, y: top))
-        shape.close()
-        let dot = NSBezierPath(ovalIn: NSRect(x: inner.center.x - bodyRadius, y: inner.center.y - bodyRadius, width: bodyRadius * 2, height: bodyRadius * 2))
-        var place = AffineTransform(translationByX: box.midX, byY: box.midY)
-        place.scale(min(box.width, box.height) / 100)
-        place.translate(x: -50, y: -50)
-        for (part, color) in [(shape, ink), (dot, body)] {
-            part.transform(using: place)
-            color.set()
-            part.fill()
+    static func image(side: CGFloat) -> NSImage {
+        let image = NSImage(size: NSSize(width: side, height: side), flipped: true) { box in
+            guard let context = NSGraphicsContext.current?.cgContext else { return false }
+            // By the image's own size, not by the pixels it is asked for: a tab's mark stays the one cut for tabs.
+            let (path, from) = BlasFossil.drawing(side: side), scale = min(box.width, box.height) / from.width
+            context.translateBy(x: box.midX, y: box.midY)
+            context.scaleBy(x: scale, y: scale)
+            context.translateBy(x: -from.midX, y: -from.midY)
+            context.addPath(path)
+            context.setFillColor(.black)
+            context.fillPath()
+            return true
         }
+        image.isTemplate = true
+        image.accessibilityDescription = ForkIdentity.name
+        return image
+    }
+}
+
+/// The mark as a shape, for the views drawn in SwiftUI.
+struct BlasFossilShape: Shape {
+    func path(in rect: CGRect) -> Path { Path(BlasFossil.path(in: rect)) }
+}
+
+/// Cra's own places for its mark, where this fork's goes instead (ForkIdentity.wearsItsLook).
+@MainActor
+enum BlasDress {
+    static func putOn() {
+        guard ForkIdentity.wearsItsLook else { return }
+        BrandMark.own = { size in AnyView(BlasBrandMark(size: size)) }
+    }
+}
+
+/// In a dialog or on a card the mark is flat. From a poster's size up it shows what it is made of.
+private struct BlasBrandMark: View {
+    let size: CGFloat
+    var body: some View {
+        Group {
+            if size >= BlasLook.Size.clayFrom, let clay = BlasPicture.clay { Image(nsImage: clay).resizable().interpolation(.high).aspectRatio(contentMode: .fit) }
+            else { BlasFossilShape().fill(Color.blas(.accent)) }
+        }
+        .frame(width: size, height: size)
+        .accessibilityLabel(ForkIdentity.name)
     }
 }

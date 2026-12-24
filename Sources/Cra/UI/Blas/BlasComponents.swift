@@ -2,16 +2,6 @@ import CraCore
 import BlasKit
 import SwiftUI
 
-struct BlasRowButton: ButtonStyle {
-    var selected = false
-    @State private var hovered = false
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .background(Color.primary.opacity(configuration.isPressed ? BlasLook.Ink.pressed : selected ? BlasLook.Ink.selected : hovered ? BlasLook.Ink.fill : 0), in: RoundedRectangle(cornerRadius: BlasLook.Radius.row, style: .continuous))
-            .onHover { hovered = $0 }
-    }
-}
-
 enum BlasText {
     static func time(_ seconds: Double) -> String {
         let minutes = Int((seconds / 60).rounded())
@@ -34,7 +24,7 @@ enum BlasText {
             if index == 0 || halves.count < 2 { out += AttributedString(part.replacingOccurrences(of: SearchHit.close, with: "")); continue }
             var strong = AttributedString(halves[0])
             strong.font = .system(size: BlasLook.Size.note, weight: .semibold)
-            strong.foregroundColor = .primary
+            strong.foregroundColor = .blas(.ink)
             out += strong + AttributedString(halves.dropFirst().joined())
         }
         return out
@@ -48,22 +38,21 @@ enum BlasText {
         }
     }
 
-    static func symbol(_ kind: EntityKind) -> String {
-        switch kind {
-        case .topic: "number"; case .person: "person"; case .organization: "building.2"; case .place: "mappin"; case .project: "shippingbox"
-        case .paper: "text.book.closed"; case .product: "cube"
-        }
-    }
-
-    static func color(_ kind: EntityKind) -> Color {
-        switch kind {
-        case .topic: .blue; case .person: .orange; case .organization: .purple; case .place: .green; case .project: .teal; case .paper: .pink; case .product: .indigo
-        }
-    }
-
     static func name(_ kind: EntityKind) -> String {
         switch kind {
         case .topic: "Topics"; case .person: "People"; case .organization: "Organizations"; case .place: "Places"; case .project: "Projects"; case .paper: "Papers"; case .product: "Products"
+        }
+    }
+
+    /// What one of them is.
+    static func one(_ kind: GraphNode.Kind) -> String {
+        switch kind {
+        case .page(let page): return page == .paper ? "Paper" : page == .pdf ? "PDF" : page == .video ? "Video" : page == .code ? "Code" : "Page"
+        case .entity(let kind):
+            switch kind {
+            case .topic: return "Topic"; case .person: return "Person"; case .organization: return "Organization"; case .place: return "Place"; case .project: return "Project"
+            case .paper: return "Paper"; case .product: return "Product"
+            }
         }
     }
 }
@@ -75,41 +64,57 @@ struct BlasIcon: View {
         if let image = BlasService.shared.app?.favicons.image(for: page.address) {
             Image(nsImage: image).resizable().interpolation(.high).frame(width: size, height: size).clipShape(RoundedRectangle(cornerRadius: BlasLook.Radius.icon))
         } else {
-            Image(systemName: BlasText.symbol(page.kind)).font(.system(size: size * 0.75)).foregroundStyle(.secondary).frame(width: size, height: size)
+            Image(systemName: BlasText.symbol(page.kind)).font(.system(size: size * 0.75)).foregroundStyle(.blas(.muted)).frame(width: size, height: size)
         }
     }
+}
+
+/// Rows with a line over each.
+struct BlasRows<Item: Identifiable, Row: View>: View {
+    let items: [Item]
+    let row: (Item) -> Row
+    init(_ items: [Item], @ViewBuilder row: @escaping (Item) -> Row) { (self.items, self.row) = (items, row) }
+    var body: some View { VStack(spacing: 0) { ForEach(items) { item in BlasRule(); row(item) } } }
 }
 
 /// A page in a list: a click opens it, its arrow shows what is known of it.
 struct BlasPageRow: View {
     let page: PageRecord
+    /// Before it: the time it was read at, or its number among an answer's sources.
     var lead: String?
     var detail: String?
+    /// What it is about, or why it is listed.
+    var note = ""
     var snippet: AttributedString?
+    /// In the side panel, and under a note.
     var dense = false
+    /// How deep in its trail.
+    var inset: CGFloat = 0
     var show: (() -> Void)?
     @State private var hovered = false
     @State private var asksToForget = false
     private var service: BlasService { .shared }
 
     var body: some View {
-        HStack(alignment: .top, spacing: 9) {
-            if let lead { Text(lead).font(.system(size: BlasLook.Size.caption)).monospacedDigit().foregroundStyle(.tertiary).frame(minWidth: 14).padding(.top, 2) }
-            BlasIcon(page: page).padding(.top, 1)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(page.displayTitle).font(.system(size: dense ? BlasLook.Size.note : BlasLook.Size.body, weight: .medium)).lineLimit(1).truncationMode(.tail)
-                if let snippet, !snippet.characters.isEmpty { Text(snippet).font(.system(size: BlasLook.Size.note)).foregroundStyle(.secondary).lineLimit(2) }
-                Text(detail ?? BlasText.meta(page)).font(.system(size: BlasLook.Size.caption)).foregroundStyle(.tertiary).lineLimit(1)
+        HStack(alignment: .top, spacing: 10) {
+            if let lead { Text(lead).font(BlasType.mono(BlasLook.Size.time, .medium)).foregroundStyle(.blas(.muted)).frame(minWidth: lead.count > 3 ? 62 : 14, alignment: .leading).padding(.top, 1) }
+            BlasIcon(page: page).padding(.leading, inset)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(page.displayTitle).font(.system(size: dense ? BlasLook.Size.note : BlasLook.Size.lead, weight: .semibold)).lineLimit(dense ? 1 : 2).truncationMode(.tail)
+                    .underline(hovered, color: .blas(.controlLine))
+                if let snippet, !snippet.characters.isEmpty { Text(snippet).font(.system(size: BlasLook.Size.note)).foregroundStyle(.blas(.muted)).lineLimit(2) }
+                else if !note.isEmpty { Text(note).font(.system(size: BlasLook.Size.note)).foregroundStyle(.blas(.muted)).lineLimit(2) }
+                BlasLabel(detail ?? BlasText.meta(page)).lineLimit(1).padding(.top, 1)
             }
             Spacer(minLength: 0)
-            if page.starred { Image(systemName: "star.fill").font(.system(size: BlasLook.Size.badge)).foregroundStyle(.yellow).padding(.top, 3) }
+            if page.starred { Image(systemName: "star.fill").font(.system(size: BlasLook.Size.label)).foregroundStyle(.blas(.muted)).padding(.top, 3).accessibilityLabel("Starred") }
             if let show {
-                Button(action: show) { Image(systemName: "info.circle").foregroundStyle(.secondary) }
-                    .buttonStyle(.plain).opacity(hovered ? 1 : 0).help("What Blas knows of this page").accessibilityLabel("Details of \(page.displayTitle)")
+                Button(action: show) { Image(systemName: "arrow.up.right").font(.system(size: BlasLook.Size.note)).foregroundStyle(.blas(.muted)).frame(width: 20, height: 18).contentShape(Rectangle()) }
+                    .buttonStyle(.plain).opacity(hovered ? 1 : 0).help("Page details").accessibilityLabel("Details of \(page.displayTitle)")
             }
         }
-        .padding(.vertical, dense ? 5 : 7).padding(.horizontal, 8)
-        .background(Color.primary.opacity(hovered ? BlasLook.Ink.fill : 0), in: RoundedRectangle(cornerRadius: BlasLook.Radius.row, style: .continuous))
+        .padding(.vertical, dense ? 7 : 11)
+        .background { if hovered { Color.blas(.hover).padding(.horizontal, -8) } }
         .contentShape(Rectangle())
         .onHover { hovered = $0 }
         .onTapGesture { service.open(page: page.address) }
@@ -117,7 +122,7 @@ struct BlasPageRow: View {
         .accessibilityAddTraits(.isButton)
         .accessibilityAction { service.open(page: page.address) }
         .contextMenu {
-            Button("Open") { service.open(page: page.address) }
+            Button("Open Page") { service.open(page: page.address) }
             if let show { Button("Show Details", action: show) }
             Button("Copy Link") { NSPasteboard.general.clearContents(); NSPasteboard.general.setString(page.address, forType: .string) }
             let id = page.id, starred = page.starred
@@ -160,17 +165,14 @@ enum BlasForget {
 struct BlasChip: View {
     let entity: Entity
     var action: () -> Void
-    @State private var hovered = false
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 5) {
-                Circle().fill(BlasText.color(entity.kind)).frame(width: 6, height: 6)
+            HStack(spacing: 6) {
+                BlasGlyph(shape: BlasShape(entity.kind), size: BlasLook.Size.smallGlyph)
                 Text(entity.name).lineLimit(1)
-                if entity.pages > 1 { Text("\(entity.pages)").foregroundStyle(.tertiary).monospacedDigit() }
-            }
-            .font(.system(size: BlasLook.Size.note)).padding(.vertical, 4).padding(.horizontal, 9)
-            .background(Color.primary.opacity(hovered ? BlasLook.Ink.pressed : BlasLook.Ink.fill), in: Capsule())
-        }.buttonStyle(.plain).onHover { hovered = $0 }.help(BlasText.name(entity.kind))
+                if entity.pages > 1 { Text("\(entity.pages)").font(BlasType.mono(BlasLook.Size.label, .medium)).foregroundStyle(.blas(.muted)) }
+            }.font(.system(size: BlasLook.Size.note))
+        }.buttonStyle(BlasChipStyle()).help(BlasText.one(.entity(entity.kind)))
     }
 }
 
@@ -201,23 +203,53 @@ struct BlasSection<Content: View>: View {
     var note = ""
     @ViewBuilder let content: Content
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(title).font(.system(size: BlasLook.Size.body, weight: .semibold))
-                if !note.isEmpty { Text(note).font(.system(size: BlasLook.Size.note)).foregroundStyle(.tertiary) }
-            }
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                BlasLabel(title, tone: .ink)
+                if !note.isEmpty { BlasLabel(note) }
+            }.accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
             content
         }.frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
+/// Nothing here yet: what will be, and what to do for it.
 struct BlasEmpty: View {
     let title: String
     let detail: String
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
-            Text(title).font(.system(size: BlasLook.Size.lead, weight: .medium))
-            Text(detail).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-        }.font(.system(size: BlasLook.Size.body)).padding(.vertical, 18).frame(maxWidth: 460, alignment: .leading)
+            Text(title).font(.system(size: BlasLook.Size.lead, weight: .semibold))
+            Text(detail).foregroundStyle(.blas(.muted)).fixedSize(horizontal: false, vertical: true)
+        }.font(.system(size: BlasLook.Size.body)).padding(.vertical, 16).frame(maxWidth: 460, alignment: .leading)
+    }
+}
+
+/// A whole page with nothing in it: its plate stays, with an unfilled slip in it.
+struct BlasEmptyPlate: View {
+    var figure = "Fig. 01"
+    let label: String
+    let title: String
+    let detail: String
+    var action: (name: String, run: () -> Void)?
+    @State private var width: CGFloat = 900
+
+    var body: some View {
+        BlasPlate {
+            BlasLabel(figure, tone: .ink)
+            BlasLabel("/")
+            BlasLabel(label)
+        } content: {
+            HStack(spacing: 28) {
+                if width >= 560 { BlasDrawing(art: BlasPicture.slip, tone: .controlLine).frame(maxWidth: 420) }
+                VStack(alignment: .leading, spacing: 11) {
+                    Text(title).blasDisplay(BlasLook.Size.empty).fixedSize(horizontal: false, vertical: true)
+                    Text(detail).font(.system(size: BlasLook.Size.intro)).foregroundStyle(.blas(.muted)).fixedSize(horizontal: false, vertical: true)
+                    if let action { Button(action.name, action: action.run).buttonStyle(BlasButton()).padding(.top, 8) }
+                }.frame(maxWidth: 340, alignment: .leading)
+            }
+            .padding(.horizontal, 34).padding(.vertical, 26).frame(maxWidth: .infinity, minHeight: 300)
+        }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
     }
 }
