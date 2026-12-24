@@ -8,6 +8,8 @@ import BlasKit
 ///                      words= arrival= names= linkedFrom=", or "none"
 ///   search:<query>     "blas <label> search: <title> | <title>…"
 ///   answers            the front tab's conversation, or the panel's: "blas <label> answers: turns= busy= last= about= sources= failure="
+///   watchWindows       remembers the browser windows open now
+///   windowsLeft        "blas <label> windows left: <n>": those of them that are closed and still in memory
 ///   touch              the graph changed: what is seen of it loads again
 ///   ask:<question>     asks in the panel, with the page in front
 ///   draft              what stands unsent in the front Blas tab's field
@@ -49,6 +51,8 @@ extension BlasService {
                 let held = BlasHeld.count, run = await reader.statementsRun, queries = run - Self.debugStatements
                 Self.debugStatements = run
                 note(" held: tabs=\(held["BlasBrowser"] ?? 0) surfaces=\(held["BlasSurface"] ?? 0) navigators=\(held["BlasNavigator"] ?? 0) conversations=\(held["BlasConversation"] ?? 0) queries=\(queries)")
+            case "watchWindows": BlasHeld.watchWindows()
+            case "windowsLeft": BlasHeld.closedWindows { note(" windows left: \($0)") }
             case "tabs": note(" tab: \(shown?.address.url ?? "none") title=\(shown?.title ?? "none") heading=\(shown?.heading ?? "")")
             default: note(": unknown step \(raw)")
             }

@@ -1,0 +1,21 @@
+# A closed browser window leaves memory. Three closures on the sidebar's edge held it, and with it all its views: about
+# 2 MB for every window closed, until Blas quit.
+budget rss=1400 stalls50=60
+pace 0.4
+
+cra://action/newWindow
+wait 1
+cra://debug?blas=watchWindows&label=first
+cra://action/closeWindow
+wait 1
+cra://action/newWindow
+wait 1
+cra://debug?blas=watchWindows&label=second
+cra://action/closeWindow
+wait 1
+cra://action/newWindow
+wait 1
+cra://debug?blas=watchWindows&label=third
+cra://action/closeWindow
+wait 1
+until-log cra://debug?blas=windowsLeft&label=closed blas closed windows left: 0$

@@ -70,5 +70,19 @@ final class BlasSurface: NSView {
 enum BlasHeld {
     private static let objects = NSHashTable<AnyObject>.weakObjects()
     static func note(_ object: AnyObject) { objects.add(object) }
+
+    private static let windows = NSHashTable<NSWindow>.weakObjects()
+    /// Remembers the browser windows there are now, to be counted once they are closed.
+    static func watchWindows() {
+        for window in NSApp.windows where window is CraWindow { windows.add(window) }
+    }
+    /// How many of them are closed and still in memory. AppKit lets go of a closed window at its next event, which a copy
+    /// in the background may never get: one is sent first.
+    static func closedWindows(_ answer: @escaping @MainActor (Int) -> Void) {
+        if let event = NSEvent.otherEvent(with: .applicationDefined, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0,
+                                          context: nil, subtype: 0, data1: 0, data2: 0) { NSApp.postEvent(event, atStart: false) }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { answer(windows.allObjects.count { $0.windowController == nil }) }
+    }
+
     static var count: [String: Int] { Dictionary(grouping: objects.allObjects) { String(describing: type(of: $0)) }.mapValues(\.count) }
 }

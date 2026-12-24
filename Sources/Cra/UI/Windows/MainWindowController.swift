@@ -459,7 +459,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
         // Arc's drag of the sidebar's edge (#287, SidebarResize): the edge stays under the pointer,
         // a slow drag snaps to 228 pt with a haptic tick, and the sidebar hides under 82 pt and
         // comes back at 164 if the drag returns before letting go.
-        shell.resizeHandle.onBegin = { [weak self] in
+        // `window` is init's own constant here, not the property: the shell is its content, so it is held weakly.
+        shell.resizeHandle.onBegin = { [weak self, weak window] in
             guard let self else { return }
             sidebarResize = SidebarResize(startWidth: Double(shell.sidebarWidth))
             hiddenByResize = false
@@ -495,7 +496,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
                 NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
             }
         }
-        shell.resizeHandle.onEnd = { [weak self] in
+        shell.resizeHandle.onEnd = { [weak self, weak window] in
             guard let self else { return }
             sidebarResize = nil
             // The first time a drag hides the sidebar, Arc's tip says how to get it back
@@ -511,7 +512,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
             ResponsiveTitles.sharedIfInitialized?.resizeEnded(window)
         }
         // Arc: a double click on the edge gives the sidebar its default width, 228 pt (#819).
-        shell.resizeHandle.onDoubleClick = { [weak self] in
+        shell.resizeHandle.onDoubleClick = { [weak self, weak window] in
             guard let self, sidebarResize == nil else { return }
             let width = CGFloat(SidebarResize.doubleClickWidth)
             ResponsiveTitles.sharedIfInitialized?.resizeBegan(window)

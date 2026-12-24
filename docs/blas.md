@@ -120,4 +120,5 @@ swift test --package-path Packages/BlasKit --scratch-path .build/blaskit
 scripts/test-blas-adopt.sh
 CRA_APP=$PWD/build/CraDev.app scripts/scenario.sh blas
 CRA_APP=$PWD/build/CraDev.app scripts/scenario.sh blas-lets-go
+CRA_APP=$PWD/build/CraDev.app scripts/scenario.sh blas-closed-windows
 ```
