@@ -47,6 +47,10 @@ enum SafeStorage {
     private static let metaKey = "cra_safe_storage"
     private static let databases = ["Cookies", "Extension Cookies", "Safe Browsing Cookies", "Login Data",
                                     "Login Data For Account", "Web Data", "Account Web Data"]
+    /// Chromium guards the settings in these against tampering, the profile's extensions among them, with hashes encrypted
+    /// with the same key. One it can't decrypt reads as tampered with, and Chromium resets what it guards: every extension
+    /// would be gone.
+    private static let settingsFiles = ["Secure Preferences", "Preferences"]
 
     /// Called from main.swift before Chromium starts. Only migrates when `profileIsFree`
     /// (no other Cra has the databases open).
@@ -183,6 +187,26 @@ enum SafeStorage {
                 count += n
             }
         }
+        // Written beside the files they replace before anything is committed, so a full disk stops it here.
+        var settings: [(new: URL, file: URL)] = []
+        defer { settings.forEach { try? fm.removeItem(at: $0.new) } }
+        for profile in profiles {
+            for name in settingsFiles {
+                let file = root.appendingPathComponent(profile).appendingPathComponent(name)
+                guard let text = try? String(contentsOf: file, encoding: .utf8), let made = reencrypted(settings: text, from: mockKey, to: newKey) else { continue }
+                let new = file.appendingPathExtension("reencrypted")
+                settings.append((new, file))
+                do {
+                    try Data(made.text.utf8).write(to: new)
+                    try fm.setAttributes([.posixPermissions: 0o600], ofItemAtPath: new.path)
+                } catch {
+                    NSLog("Cra: could not re-encrypt \(profile)/\(name)")
+                    open.forEach { sqlite3_exec($0, "ROLLBACK", nil, nil, nil) }
+                    return false
+                }
+                count += made.count
+            }
+        }
         guard CredentialImport.reencryptPending(from: mockKey, to: newKey) else {
             open.forEach { sqlite3_exec($0, "ROLLBACK", nil, nil, nil) }
             return false
@@ -191,8 +215,28 @@ enum SafeStorage {
             NSLog("Cra: committing re-encrypted values failed: \(String(cString: sqlite3_errmsg(db)))")
             return false
         }
+        for (new, file) in settings where rename(new.path, file.path) != 0 { NSLog("Cra: could not replace \(file.lastPathComponent) (\(errno))") }
         NSLog("Cra: moved \(count) encrypted values to the \(service) Keychain item")
         return true
+    }
+
+    /// A settings file with its encrypted hashes under the new key, and how many there were. nil when there are none, or they
+    /// are under another key already: then hardly any decrypts, where one alone does by chance (once in 256).
+    static func reencrypted(settings text: String, from old: Data, to new: Data) -> (text: String, count: Int)? {
+        // "v10" in Base64, then the rest of it.
+        guard let pattern = try? NSRegularExpression(pattern: #""(djEw[A-Za-z0-9+/]+={0,2})""#) else { return nil }
+        let found = pattern.matches(in: text, range: NSRange(text.startIndex..., in: text)).compactMap { Range($0.range(at: 1), in: text) }
+        let moved = found.compactMap { range -> (range: Range<String.Index>, value: String)? in
+            guard let blob = Data(base64Encoded: String(text[range])), let plain = ChromiumCrypto.decrypt(blob, key: old) else { return nil }
+            return (range, ChromiumCrypto.encrypt(plain, key: new).base64EncodedString())
+        }
+        guard !moved.isEmpty, moved.count * 2 >= found.count else { return nil }
+        var made = "", from = text.startIndex
+        for (range, value) in moved {
+            made += text[from..<range.lowerBound] + value
+            from = range.upperBound
+        }
+        return (made + text[from...], moved.count)
     }
 
     /// Every BLOB that decrypts with `old`, in every table. Returns the number changed.

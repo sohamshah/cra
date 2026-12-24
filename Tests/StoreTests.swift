@@ -13217,6 +13217,16 @@ enum StoreTests {
         SafeStorage.prepare(profileIsFree: false)
         expect(!SafeStorage.usesKeychain, "without marker, SafeStorage uses mock keychain")
         expect(SafeStorage.key == ChromiumCrypto.key(fromSecret: "mock_password"), "mock keychain returns mock key")
+        // The hashes Chromium guards its extensions with go to the new key with everything else, once.
+        do {
+            let old = ChromiumCrypto.key(fromSecret: "mock_password"), new = ChromiumCrypto.key(fromSecret: "another")
+            let plain = (0..<12).map { Data(repeating: UInt8($0), count: 32) }
+            func file(_ key: Data) -> String { "{\"macs\":{" + plain.enumerated().map { "\"e\($0)\":\"\(ChromiumCrypto.encrypt($1, key: key).base64EncodedString())\"" }.joined(separator: ",") + "},\"title\":\"djEw is no hash é\"}" }
+            let moved = SafeStorage.reencrypted(settings: file(old), from: old, to: new)
+            expect(moved?.count == 12 && moved?.text == file(new), "a settings file's hashes are under the new key, the rest as it was")
+            expect(SafeStorage.reencrypted(settings: file(new), from: old, to: new) == nil, "a file moved before is left alone")
+            expect(SafeStorage.reencrypted(settings: "{\"a\":1}", from: old, to: new) == nil, "a file without hashes is left alone")
+        }
         // This test is signed ad hoc and Finder by Apple: only a certificate lets the Keychain know a copy again.
         var own: SecCode?, ownStatic: SecStaticCode?, finder: SecStaticCode?
         SecCodeCopySelf([], &own)

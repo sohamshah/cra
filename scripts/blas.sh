@@ -68,6 +68,11 @@ adopt() {
     cp -cRp "$item" "$DATA/$name" 2>/dev/null || ditto "$item" "$DATA/$name"
   done
   rm -f "$DATA"/Chromium/Singleton*
+  for item in "$DATA/$NAME Backups"/memex-*; do
+    [ ! -e "$item" ] || mv -n "$item" "$(dirname "$item")/blas-${item##*/memex-}"
+  done
+  # Where Chromium keeps the parts it fetched (live captions).
+  [ ! -e "$DATA/Chromium/Local State" ] || sed -i '' "s#/Application Support/$old/Chromium/#/Application Support/$NAME/Chromium/#g" "$DATA/Chromium/Local State"
   # Tabs left on the memory's own pages: their addresses have the new name too.
   sed -E 's#memex:(\\?/\\?/)#blas:\1#g' "$from/sidebar.json" > "$DATA/.sidebar.json.new"
   mv "$DATA/.sidebar.json.new" "$DATA/sidebar.json"

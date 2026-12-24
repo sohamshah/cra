@@ -29,10 +29,12 @@ rm -rf "$BLAS"
 MEMEX="$BLAS_SUPPORT_DIR/Memex"
 mkdir -p "$MEMEX/Memex Backups" "$MEMEX/Chromium"
 printf '%s' '{"url":"memex:\/\/today","b":"memex://graph","c":"https:\/\/a.com\/memex:"}' > "$MEMEX/sidebar.json"
+echo day > "$MEMEX/Memex Backups/memex-2026-12-23.sqlite"; echo '{"p":"/u/Application Support/Memex/Chromium/SODA"}' > "$MEMEX/Chromium/Local State"
 echo graph > "$MEMEX/memex.sqlite"; echo rules > "$MEMEX/memex-rules.json"; echo new > "$MEMEX/settings.json"
 adopt || { cat "$DIR/out"; fail "Memex's profile wasn't copied"; }
 [ "$(cat "$BLAS/sidebar.json")" = '{"url":"blas:\/\/today","b":"blas://graph","c":"https:\/\/a.com\/memex:"}' ] || fail "the sidebar's addresses"
-[ "$(cat "$BLAS/blas.sqlite")$(cat "$BLAS/blas-rules.json")$(cat "$BLAS/settings.json")" = "$(printf 'graph%srules%snew' '' '')" ] && [ -d "$BLAS/Blas Backups" ] || fail "the memory"
+[ "$(cat "$BLAS/blas.sqlite")$(cat "$BLAS/blas-rules.json")$(cat "$BLAS/settings.json")" = "$(printf 'graph%srules%snew' '' '')" ] && [ "$(cat "$BLAS/Blas Backups/blas-2026-12-23.sqlite")" = day ] || fail "the memory"
+[ "$(cat "$BLAS/Chromium/Local State")" = '{"p":"/u/Application Support/Blas/Chromium/SODA"}' ] || fail "Chromium's own paths"
 [ "$(cat "$MEMEX/memex.sqlite")" = graph ] || fail "Memex's own profile changed"
 
 # An account that may not write to the shared folder gets an app folder of its own.
