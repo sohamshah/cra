@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(FoundationModels)
+import FoundationModels
+#endif
 import Testing
 @testable import BlasCommand
 @testable import BlasKit
@@ -263,6 +266,28 @@ struct Fixture {
         #expect(try await anew.search("classical music").prefix(3).map(\.id).sorted() == left.map(\.id).sorted())
     }
 
+    @Test func theVectorsRestAndComeBack() async throws {
+        let f = try Fixture()
+        let page = try await f.visit("https://a.com/x", "Entry", id: 1, text: Self.reef)
+        try await f.link()
+        _ = try await f.reader.search("underwater animals")
+        await f.reader.rest(after: 600)
+        #expect(await !f.reader.isResting)
+        await f.reader.rest(after: 600, now: Date() + 601)
+        #expect(await f.reader.isResting)
+        #expect(try await f.reader.search("underwater animals").first?.id == page)
+    }
+
+    @Test func aBackupOpensToBeRead() async throws {
+        let f = try Fixture()
+        try await f.visit("https://a.com/x", "Entry", id: 1, text: Self.reef)
+        let copy = f.folder.appendingPathComponent("copy.sqlite")
+        try await f.store.copy(to: copy)
+        let reader = try BlasReader(path: copy.path, embedder: Fixture.embedder)
+        #expect(try await reader.search("shrimp").count == 1)
+        #expect(throws: SQLiteError.self) { try SQLite(path: copy.path, readOnly: true).run("DELETE FROM pages") }
+    }
+
     @Test func aReplacedPassageIsNoHit() {
         func vector(_ hot: Int) -> Data { var v = [Float](repeating: 0.01, count: Embedder.dimension); v[hot] = 1; return Embedder.packed(v) }
         func query(_ hot: Int) -> [Float] { Embedder.unpacked(vector(hot))! }
@@ -380,6 +405,19 @@ struct Fixture {
         #expect(pieces.allSatisfy { $0.count <= Passages.length } && pieces.joined(separator: " ") == text)
     }
 }
+
+#if canImport(FoundationModels)
+@Suite struct DigestErrorTests {
+    @Test func onlyThePagesOwnTroubleLasts() {
+        guard #available(macOS 26.0, *) else { return }
+        let context = LanguageModelSession.GenerationError.Context(debugDescription: "")
+        #expect(PageDigester.isLasting(LanguageModelSession.GenerationError.unsupportedLanguageOrLocale(context)))
+        #expect(!PageDigester.isLasting(LanguageModelSession.GenerationError.rateLimited(context)))
+        #expect(!PageDigester.isLasting(LanguageModelSession.GenerationError.assetsUnavailable(context)))
+        #expect(!PageDigester.isLasting(CancellationError()))
+    }
+}
+#endif
 
 @Suite struct AssistantTests {
     func take(_ stream: inout MessageStream, _ json: String) throws -> [AssistantEvent] {

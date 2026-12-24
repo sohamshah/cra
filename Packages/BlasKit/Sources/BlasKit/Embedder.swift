@@ -48,6 +48,12 @@ public final class Embedder: @unchecked Sendable {
         return found
     }
 
+    func rest() {
+        lock.lock()
+        defer { lock.unlock() }
+        kept = [:]
+    }
+
     /// Unit length, or nil when it knows none of the words.
     public func vector(_ text: String) -> [Float]? {
         guard isAvailable else { return nil }

@@ -77,6 +77,20 @@ public final class SQLite {
         }
         sqlite3_busy_timeout(handle, 5000)
         sqlite3_extended_result_codes(handle, 1)
+        // A backup has no write-ahead log beside it, and a connection that may only read can't make one: it opens the
+        // file as one that may write, and never does.
+        if readOnly, sqlite3_exec(handle, "SELECT 1 FROM sqlite_master LIMIT 1", nil, nil, nil) & 0xff == SQLITE_CANTOPEN {
+            sqlite3_close_v2(handle)
+            handle = nil
+            guard sqlite3_open_v2(path, &handle, SQLITE_OPEN_READWRITE | SQLITE_OPEN_NOMUTEX, nil) == SQLITE_OK else {
+                let error = failure("open \(path)")
+                sqlite3_close_v2(handle)
+                throw error
+            }
+            sqlite3_busy_timeout(handle, 5000)
+            sqlite3_extended_result_codes(handle, 1)
+            try script("PRAGMA query_only = 1")
+        }
     }
 
     deinit { close() }
@@ -87,6 +101,9 @@ public final class SQLite {
         if let handle { sqlite3_close_v2(handle) }
         handle = nil
     }
+
+    /// Gives back the pages kept of the file.
+    public func releaseMemory() { sqlite3_db_release_memory(handle) }
 
     private func failure(_ sql: String) -> SQLiteError {
         SQLiteError(code: handle.map(sqlite3_extended_errcode) ?? SQLITE_MISUSE,

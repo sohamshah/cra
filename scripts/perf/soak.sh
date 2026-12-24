@@ -30,7 +30,7 @@ SRV=$!; PORT=""
 for _ in $(seq 100); do PORT=$(head -1 "$OUT/port"); [ -n "$PORT" ] && break; sleep 0.1; done
 PAGE="http://$HOST:$PORT/bench.html"
 env CRA_DATA_DIR="$DATA" CRA_COMMAND_FILE="$OUT/commands" CRA_TEST_BACKGROUND=1 ${BENCH_ENV:-} \
-  "$APP/Contents/MacOS/Cra" -ApplePersistenceIgnoreState YES --disable-backgrounding-occluded-windows --mute-audio "--host-resolver-rules=MAP $HOST 127.0.0.1" ${BENCH_ARGS:-} \
+  "$APP/Contents/MacOS/$(/usr/libexec/PlistBuddy -c "Print :CFBundleExecutable" "$APP/Contents/Info.plist")" -ApplePersistenceIgnoreState YES --disable-backgrounding-occluded-windows --mute-audio "--host-resolver-rules=MAP $HOST 127.0.0.1" ${BENCH_ARGS:-} \
   > "$OUT/stdout.log" 2>&1 &
 PID=$!
 finish() {

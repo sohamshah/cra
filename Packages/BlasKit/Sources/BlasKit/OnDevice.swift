@@ -79,6 +79,15 @@ public struct PageDigester: Sendable {
 #if canImport(FoundationModels)
 @available(macOS 26.0, *)
 extension PageDigester {
+    /// The page itself is the trouble (its language, its subject, its length), so it isn't tried again. Otherwise the model
+    /// was busy, or not there yet.
+    public static func isLasting(_ error: Error) -> Bool {
+        switch error as? LanguageModelSession.GenerationError {
+        case .exceededContextWindowSize, .guardrailViolation, .unsupportedGuide, .unsupportedLanguageOrLocale, .decodingFailure, .refusal: true
+        default: false
+        }
+    }
+
     /// Keeps the names the page really has: a small model fills a list it was given room for.
     static func checked(summary: String, topics: [String], people: [String], organizations: [String], facts: [(String, String, String)], against text: String) -> BlasStore.Digest {
         DigestCheck.checked(summary: summary, topics: topics, people: people, organizations: organizations, facts: facts, against: text)

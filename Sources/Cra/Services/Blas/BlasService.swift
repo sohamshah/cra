@@ -50,6 +50,8 @@ final class BlasService {
     @ObservationIgnored private let fetcher = PageFetcher()
     @ObservationIgnored private var lastBackup = Date.distantPast
     @ObservationIgnored private var journalTries = 0
+    /// The on-device model was busy or missing: not before this.
+    @ObservationIgnored private var digestAgain = Date.distantPast
     /// The memory's views, which load again as it changes (BlasSurface).
     @ObservationIgnored private let followers = NSHashTable<BlasFreshness>.weakObjects()
 
@@ -290,6 +292,7 @@ extension BlasService {
         working = Task(priority: .utility) { [weak self] in
             defer { self?.working = nil }
             do {
+                await reader.rest(after: 600)
                 var linked = 0
                 while case let some = try await store.linkSome(embedder: reader.embedder), some > 0 {
                     linked += some
@@ -314,16 +317,17 @@ extension BlasService {
 
     private func digestSome(_ store: BlasStore) async throws -> Int {
         #if canImport(FoundationModels)
-        guard #available(macOS 26.0, *), OnDeviceProvider.isAvailable else { return 0 }
+        guard #available(macOS 26.0, *), Date() > digestAgain, OnDeviceProvider.isAvailable else { return 0 }
         let waiting = try await store.waitingForDigest(limit: 3)
         for (page, body) in waiting {
             activity = "Reading \(page.displayTitle)"
             do {
                 try await store.save(PageDigester().digest(title: page.title, body: body), page: page.id)
             } catch {
-                // A page it won't read (its language, its subject) isn't tried again.
+                let lasts = PageDigester.isLasting(error)
+                CraLog.note("blas: page \(page.id) not digested\(lasts ? "" : ", to be tried again"): \(String(describing: error).prefix(60))")
+                guard lasts else { digestAgain = Date().addingTimeInterval(600); return 0 }
                 try await store.skipDigest(page: page.id)
-                CraLog.note("blas: page \(page.id) not digested: \(type(of: error))")
             }
             hasNews = true
         }
@@ -429,7 +433,7 @@ extension BlasService {
             #endif
             throw AssistantError.failed("The on-device model needs macOS 26 with Apple Intelligence.")
         case .chatServer:
-            guard let base = URL(string: settings.serverAddress), base.host != nil, !settings.serverModel.isEmpty else { throw AssistantError.failed("Choose a server and a model in Blas settings.") }
+            guard let base = URL(string: settings.serverAddress), base.host != nil, !settings.serverModel.isEmpty else { throw AssistantError.failed("Choose a server and a model in Memory settings.") }
             return ChatServerProvider(base: base, model: settings.serverModel)
         }
     }

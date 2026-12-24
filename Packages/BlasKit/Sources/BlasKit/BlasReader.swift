@@ -22,6 +22,7 @@ public actor BlasReader {
     /// What the index was made from: the database's version, how many passages there were and the last one's id.
     private var indexed: (version: Int, count: Int, last: Int64) = (-1, 0, 0)
     private var passagesOf: [Int64: Int] = [:]
+    private var indexUsed = Date.distantPast
 
     public init(path: String, embedder: Embedder = Embedder()) throws {
         self.path = path
@@ -107,9 +108,20 @@ public actor BlasReader {
 
     // MARK: Search
 
+    /// Gives back the vectors, 300 bytes a passage, when nothing asked for them in the last `seconds`. The next search reads
+    /// them again, in well under a tenth of a second.
+    public func rest(after seconds: Double, now: Date = Date()) {
+        guard index.count > 0, now.timeIntervalSince(indexUsed) > seconds else { return }
+        (index, indexed, passagesOf) = (VectorIndex(), (-1, 0, 0), [:])
+        embedder.rest()
+        db.releaseMemory()
+    }
+    var isResting: Bool { index.count == 0 }
+
     /// Brings the vectors up to date. Passages get ever higher ids and are never edited (BlasStore.save), so what is new
     /// comes after the last one read, and a page with new ones has lost its old ones.
     private func refreshIndex() throws {
+        indexUsed = Date()
         let version = try db.count("PRAGMA data_version")
         guard version != indexed.version else { return }
         let count = try db.count("SELECT count(*) FROM passages")
