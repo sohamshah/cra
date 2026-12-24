@@ -82,16 +82,26 @@ enum SafeStorage {
     /// The item's secret, made the way Chromium makes one (16 random bytes, base64) when
     /// there is none yet. Cra creates it, so macOS lets Cra read it without asking.
     private static func keychainSecret() -> String? {
+        let (status, kept) = readSecret()
+        if let kept { return kept }
+        guard status == errSecItemNotFound else {
+            NSLog("Cra: reading the \(service) Keychain item failed (\(status))")
+            return nil
+        }
+        return newSecret()
+    }
+
+    /// Reads the item and never makes one. macOS may ask the user before it answers.
+    static func readSecret() -> (status: OSStatus, secret: String?) {
         let query: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service,
                                     kSecAttrAccount as String: account, kSecReturnData as String: true,
                                     kSecMatchLimit as String: kSecMatchLimitOne]
         var result: AnyObject?
         let status = SecItemCopyMatching(query as CFDictionary, &result)
-        if status == errSecSuccess, let data = result as? Data { return String(data: data, encoding: .utf8) }
-        guard status == errSecItemNotFound else {
-            NSLog("Cra: reading the \(service) Keychain item failed (\(status))")
-            return nil
-        }
+        return (status, status == errSecSuccess ? (result as? Data).flatMap { String(data: $0, encoding: .utf8) } : nil)
+    }
+
+    private static func newSecret() -> String? {
         var bytes = [UInt8](repeating: 0, count: 16)
         guard SecRandomCopyBytes(kSecRandomDefault, bytes.count, &bytes) == errSecSuccess else { return nil }
         let secret = Data(bytes).base64EncodedString()

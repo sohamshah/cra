@@ -112,6 +112,8 @@ MainActor.assumeIsolated {
     // Cookies and passwords move from the mock keychain to Cra's Keychain item first,
     // staged imports included, so everything below writes with the key Chromium reads.
     SafeStorage.prepare(profileIsFree: profileIsFree && noOtherCra)
+    // This fork's own: Chromium drops the sign-ins it can't decrypt.
+    BlasKeyGate.waitUntilOpen()
     if profileIsFree {
         let profile = AppPaths.chromiumCache.appendingPathComponent("Default", isDirectory: true)
         if CredentialImport.hasPending { CredentialImport.applyPending(root: AppPaths.chromiumCache) }

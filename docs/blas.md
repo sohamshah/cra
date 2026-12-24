@@ -96,7 +96,11 @@ git config blas.signIdentity "<name of the certificate>"
 scripts/blas.sh install
 ```
 
-At its next start, Blas encrypts the saved sign-ins again with a secret in the Keychain. macOS can ask once if Blas may use “Cra Safe Storage”.
+At its next start, Blas encrypts the saved sign-ins again with a secret in the Keychain.
+
+A self-signed certificate has no Apple team, so the Keychain takes each new build for a new app. After you install a build, macOS asks once if Blas may use “Cra Safe Storage”. Enter your Mac password and choose *Always Allow*. If you refuse, Blas does not open the profile, because Chromium would drop the sign-ins that it cannot decrypt. A certificate with a team (Apple Development or Developer ID) does not ask again.
+
+The Keychain item is needed to read the sign-ins. A copy of the profile on another Mac has everything except them.
 
 ## Speed and memory
 
