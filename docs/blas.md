@@ -1,6 +1,10 @@
 # Blas
 
+<img src="../brand/blas/lockup-labs-colour.svg" alt="blas labs" width="200">
+
 Blas is this fork of [Cra](https://github.com/crabrowser/cra). It is Cra with a memory: it keeps the pages you visit, joins them into a graph, and lets you search the graph and ask questions about it. Everything else is Cra, and the credit for it is Cra's.
+
+Blas is an anagram of *labs*, for Blas Labs. It is also an old word: Jan Baptist van Helmont, the 17th-century alchemist who named *gas*, used *blas* for the force that sets things in motion. The browser is called Blas. What it keeps is called Memory.
 
 ## What it does
 
@@ -14,11 +18,11 @@ Blas is this fork of [Cra](https://github.com/crabrowser/cra). It is Cra with a 
 
 | Key | Action |
 | --- | --- |
-| ⇧⌘M | Open Blas (`blas://`): today, search, graph, names, notes, settings |
+| ⇧⌘M | Open Memory (`blas://`): today, search, graph, names, notes, settings |
 | ⌥⌘A | Open or close the assistant beside the page |
 | ⌥⌘S | Save the selected text as a highlight |
 
-*Pause Blas* and *Never Remember This Site…* are commands in the command bar. You can give them keys in Settings ▸ Shortcuts.
+*Pause or Resume Memory* and *Never Remember This Site…* are commands in the command bar. You can give them keys in Settings ▸ Shortcuts.
 
 ## How it fits together
 
@@ -46,7 +50,7 @@ Never kept:
 
 - Incognito pages.
 - Sign-in pages, and any page with a password field on it (its text is not read).
-- Sites under *Never remember* in Blas ▸ Settings ▸ Sites. They are also in `blas-rules.json` in the same folder.
+- Sites under *Never remember* in Memory ▸ Settings ▸ Sites. They are also in `blas-rules.json` in the same folder.
 
 The common mail, chat, bank and password sites are kept as visits only. Their text is not read, unless you allow the site. Add others under *Visits only, no text* in the same settings.
 
@@ -70,14 +74,14 @@ claude mcp add blas -- "$(scripts/blas.sh where)/Contents/MacOS/blas" mcp
 ## Build and update
 
 ```sh
-scripts/blas.sh start     # the first time: builds, copies Cra's profile, installs and opens Blas
+scripts/blas.sh start     # the first time: builds, copies your earlier profile, installs and opens Blas
 scripts/blas.sh           # build/Blas/Blas.app
 scripts/blas.sh install   # also copies it to /Applications, or to ~/Applications if you may not write there
-scripts/blas.sh adopt     # copies Cra's profile: tabs, history, sign-ins, extensions
+scripts/blas.sh adopt     # copies a Memex or Cra profile: tabs, history, sign-ins, extensions, memory
 scripts/blas.sh sync      # merges upstream, then builds
 ```
 
-Blas has its own bundle id and data folder, so it runs beside Cra. `adopt` copies Cra's profile, brings its history into the graph, and leaves the original as it was.
+Blas has its own bundle id and data folder, so it runs beside Cra. `adopt` copies the profile of Memex, the first name of this browser, or else the profile of Cra. From Cra it also brings the history into the graph. It refuses to copy a profile that is open, and it leaves the original as it was.
 
 A copy that you build does not update itself. Chromium's security fixes arrive through upstream, so run `scripts/blas.sh sync` often. A build without `CRA_GOOGLE_API_KEY` has no Google Safe Browsing warnings ([release.md](release.md)).
 
@@ -94,10 +98,22 @@ scripts/blas.sh install
 
 At its next start, Blas encrypts the saved sign-ins again with a secret in the Keychain. macOS can ask once if Blas may use “Cra Safe Storage”.
 
+## Speed and memory
+
+These choices keep the memory cheap on a library of tens of thousands of pages. Keep them when you change the code.
+
+- The browser's main thread never waits for the database. `BlasStore` writes and `BlasReader` reads, each on its own connection.
+- A Memory tab or panel loads again only while it can be seen (`BlasSurface`). Behind another tab it does nothing.
+- All vectors are in memory and each search looks at all of them, which takes a few milliseconds. A passage gets an id that was never used before, so the search reads only the passages that are new since the last search.
+- The work that repeats every few seconds uses partial indexes. If you change the condition in such a query, change its index too.
+
+`blas-lets-go.scenario` opens every kind of view, closes them all, and checks that none stays in memory. `scripts/perf/soak.sh` with `PARTS=memory` measures growth over many rounds.
+
 ## Tests
 
 ```sh
 swift test --package-path Packages/BlasKit --scratch-path .build/blaskit
 scripts/test-blas-adopt.sh
 CRA_APP=$PWD/build/CraDev.app scripts/scenario.sh blas
+CRA_APP=$PWD/build/CraDev.app scripts/scenario.sh blas-lets-go
 ```
