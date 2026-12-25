@@ -94,7 +94,7 @@ struct ShortcutsPane: View {
 
     private var basics: some View {
         let words = Text(L10n.tr("Start with the basics")).foregroundStyle(.settingsMuted)
-        let callout = SettingsCallout(text: words, title: L10n.tr("Learn the Essential Shortcuts"), symbol: "command.circle.fill") { actions.essentialShortcuts() }
+        let callout = SettingsCallout(text: words, title: L10n.tr("Learn the Essential Shortcuts"), symbol: "command.circle.fill", gap: 8) { actions.essentialShortcuts() }
         return Group {
             if ForkIdentity.wearsItsLook {
                 callout
@@ -398,13 +398,17 @@ struct BigKeyCap: View {
     }
 
     private static func color(_ c: RGB) -> Color { Color(.sRGB, red: c.r, green: c.g, blue: c.b) }
+    /// The top of the cap: a tint of the rim, or this fork's chalk.
+    private static func cap(_ keys: ShortcutKeyCapColors) -> [Color] {
+        ForkIdentity.wearsItsLook ? [Color(nsColor: .blas(.paper, dark: false)), Color(nsColor: .blas(.surface, dark: false))] : [color(keys.capTop), color(keys.capBottom)]
+    }
 
     var body: some View {
         let keys = Self.colors
         ZStack {
             RoundedRectangle(cornerRadius: BlasLook.corner(12), style: .continuous).fill(Self.color(keys.rim))
             RoundedRectangle(cornerRadius: BlasLook.corner(9), style: .continuous)
-                .fill(LinearGradient(colors: [Self.color(keys.capTop), Self.color(keys.capBottom)], startPoint: .top, endPoint: .bottom))
+                .fill(LinearGradient(colors: Self.cap(keys), startPoint: .top, endPoint: .bottom))
                 .padding(.init(top: 4, leading: 4, bottom: 8, trailing: 4))
             Group {
                 if glyph == "☺" { ShortcutsSmileyFace(start: faceStart, color: Self.color(keys.glyph)) }

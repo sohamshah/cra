@@ -220,7 +220,7 @@ struct AgentsBanner: View {
     var body: some View {
         if ForkIdentity.wearsItsLook {
             BlasPlateBand(title: L10n.tr("Agents"), beds: [.init(rock: .posts), .init(rock: .code, share: 0.7), .init(rock: .pages, share: 1.1), .init(rock: .videos, share: 0.5, isClay: true), .init(rock: .papers)], seed: 11) {
-                ArtAgentFace(size: 30, rim: nil)
+                ArtAgentFace(size: 30, fill: .blas(.accent), eyes: .blas(.paper), rim: nil)
             }
         } else {
             faces

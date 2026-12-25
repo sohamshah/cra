@@ -136,6 +136,8 @@ struct SettingsCallout: View {
     let text: Text
     let title: String
     let symbol: String
+    /// Between the words and the button in Cra's.
+    var gap: CGFloat = 12
     let action: () -> Void
 
     var body: some View {
@@ -147,7 +149,7 @@ struct SettingsCallout: View {
             .padding(.leading, 14).padding(.trailing, 6).frame(height: 36)
             .background(.blas(.surface)).overlay { Rectangle().strokeBorder(.blas(.rule), lineWidth: 1) }
         } else {
-            HStack(spacing: 12) {
+            HStack(spacing: gap) {
                 text.font(.system(size: Design.TypeSize.body))
                 Button(action: action) {
                     Label(title, systemImage: symbol)
