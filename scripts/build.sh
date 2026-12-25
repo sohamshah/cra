@@ -119,7 +119,7 @@ echo -n "APPL????" > "$APP/Contents/PkgInfo"
 # The stamp reads Xcode's version.plist: `xcodebuild -version` took about 12 s on a fresh CI runner, then aborted.
 ICON_OUT="build/app-icon"
 ICON_STAMP="$({ cat "$(xcode-select -p)/../version.plist" 2>/dev/null; sw_vers -productVersion; printf '%s\n' "${CRA_RELEASE:-}"; \
-  find "${CRA_APP_ICON:-resources/AppIcon.icon}" -type f | sort | while IFS= read -r f; do printf '%s\n' "$f"; cat "$f"; done; \
+  find "${CRA_APP_ICON:-resources/AppIcon.icon}" ${CRA_APP_COLORS:+"$CRA_APP_COLORS"} -type f | sort | while IFS= read -r f; do printf '%s\n' "$f"; cat "$f"; done; \
   cat scripts/compile-app-icon.sh scripts/render-icon-as-macos.sh scripts/icon-without-macos27-features.py; } | shasum | cut -c1-16)"
 if [ "$(cat "$ICON_OUT/.stamp" 2>/dev/null)" != "$ICON_STAMP" ] || \
    [ ! -s "$ICON_OUT/Assets.car" ] || [ ! -s "$ICON_OUT/AppIcon.icns" ] || [ ! -s "$ICON_OUT/segments-glass.png" ]; then
@@ -130,6 +130,8 @@ fi
 cp "$ICON_OUT/Assets.car" "$ICON_OUT/AppIcon.icns" "$APP/Contents/Resources/"
 /usr/libexec/PlistBuddy -c "Delete :CFBundleIconName" "$APP/Contents/Info.plist" 2>/dev/null || true
 /usr/libexec/PlistBuddy -c "Add :CFBundleIconName string AppIcon" "$APP/Contents/Info.plist"
+# The accent of native switches, buttons, focus rings and selections while the Mac's own is Multicolour.
+[ -z "${CRA_APP_COLORS:-}" ] || /usr/libexec/PlistBuddy -c "Add :NSAccentColorName string AccentColor" "$APP/Contents/Info.plist"
 # The AppleScript dictionary (Arc's, same terms and codes: Info.plist OSAScriptingDefinition).
 cp resources/Cra.sdef "$APP/Contents/Resources/Cra.sdef"
 [ -d resources/web ] && cp -R resources/web "$APP/Contents/Resources/web"

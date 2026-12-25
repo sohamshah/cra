@@ -32,6 +32,7 @@ build() {
   local identity
   identity="$(git config --get blas.signIdentity || true)"
   CRA_APP_NAME="$NAME" CRA_BUNDLE_ID="$BUNDLE_ID" CRA_APP_ICON=resources/Blas.icon \
+    CRA_APP_COLORS=resources/Blas.xcassets \
     CRA_VERSION="${CRA_VERSION:-0.1.0}" CRA_SIGN_IDENTITY="${identity:--}" CRA_SIGN_LOCAL="$([ -n "$identity" ] && echo 1 || echo 0)" \
     scripts/build.sh release
 }

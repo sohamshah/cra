@@ -17,11 +17,13 @@ OUT="${1:?usage: scripts/compile-app-icon.sh <out dir>}"
 mkdir -p "$OUT"
 OUT="$(cd "$OUT" && pwd)"
 ICON="$PWD/${CRA_APP_ICON:-resources/AppIcon.icon}"  # another icon for a build under another name (scripts/blas.sh)
+# Colours for the same catalog, with an AccentColor for NSAccentColorName; none in Cra, which keeps the Mac's own accent.
+COLORS="${CRA_APP_COLORS:+$PWD/$CRA_APP_COLORS}"
 # The same inputs make the same files, so they are kept in build/app-icon-cache/<stamp>: the Xcode, the macOS that draws
 # the pictures, CRA_RELEASE, the icon's files and these two scripts (scripts/build.sh's stamp). The build and CraCore's
 # icon tests then compile it once a change, not each time.
 STAMP="$({ cat "$(xcode-select -p)/../version.plist" 2>/dev/null; sw_vers -productVersion; printf '%s\n' "${CRA_RELEASE:-}"; \
-  find "$ICON" -type f | sort | while IFS= read -r f; do printf '%s\n' "$f"; cat "$f"; done; \
+  find "$ICON" ${COLORS:+"$COLORS"} -type f | sort | while IFS= read -r f; do printf '%s\n' "$f"; cat "$f"; done; \
   cat scripts/compile-app-icon.sh scripts/render-icon-as-macos.sh scripts/icon-without-macos27-features.py; } | shasum | cut -c1-16)"
 CACHE="$PWD/build/app-icon-cache/$STAMP"
 FILES=(Assets.car partial.plist AppIcon.icns segments-glass.png)
@@ -58,7 +60,7 @@ RENDER=$!
 # Both tools resolve relative paths against their own server's folder, not this one, and report a file they can't
 # open on stdout with a zero exit: the outputs are checked instead.
 mkdir -p "$TMP/actool"
-xcrun --sdk macosx actool "$ICON" --compile "$TMP/actool" --app-icon AppIcon \
+xcrun --sdk macosx actool "$ICON" ${COLORS:+"$COLORS" --accent-color AccentColor} --compile "$TMP/actool" --app-icon AppIcon \
   --platform macosx --target-device mac --minimum-deployment-target 14.0 \
   --output-partial-info-plist "$OUT/partial.plist" --output-format human-readable-text --errors --warnings > /dev/null
 [ -s "$TMP/actool/Assets.car" ] && [ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIconName' "$OUT/partial.plist" 2>/dev/null)" = AppIcon ] ||
