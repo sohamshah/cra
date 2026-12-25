@@ -304,7 +304,7 @@ html:not(#blas):not(#blas) :is(flags-app, chrome-urls-app) {
   --focus-shadow-color: var(--blas-accent);
   --input-background: var(--blas-paper);
   --separator-color: var(--blas-rule);
-  --shadow-color: var(--blas-rule);
+  --shadow-color: transparent;
   --toolbar-color: var(--blas-surface);
   --google-blue-600: var(--blas-accent);
   background: var(--blas-canvas);
@@ -318,6 +318,33 @@ html:not(#blas):not(#blas) .section-header {
 
 html:not(#blas):not(#blas) .component-name {
   font-family: system-ui, sans-serif;
+}
+
+html:not(#blas):not(#blas) .component {
+  border-bottom-color: var(--blas-rule);
+}
+
+html:not(#blas):not(#blas) .button-check-update {
+  background: transparent;
+  border: 1px solid var(--blas-control-line);
+  border-radius: 0;
+  color: var(--blas-ink);
+  font-family: inherit;
+  font-weight: 500;
+  padding: 3px 10px;
+}
+
+html:not(#blas):not(#blas) .button-check-update:hover {
+  background: var(--blas-hover);
+}
+
+html:not(#blas):not(#blas) .button-check-update:focus-visible {
+  outline: 2px solid var(--blas-accent);
+}
+
+html:not(#blas):not(#blas) .button-check-update:disabled {
+  background: transparent;
+  color: var(--blas-muted);
 }
 
 /* chrome://version: Blas's name in place of Chromium's, in the same frame. */

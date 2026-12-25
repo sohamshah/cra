@@ -13,12 +13,14 @@ import re
 SCRIPTS = {
     "history": 'return"history-side-bar"',
     "settings": 'return"settings-ui"',
+    "dialogs": 'return"settings-clear-browsing-data-dialog"',  # the part of settings that loads later
     "extensions": 'return"extensions-manager"',
     "downloads": 'return"downloads-manager"',
     "bookmarks": 'return"bookmarks-app"',
     "passwords": 'return"password-manager-app"',
     "flags": "#flagsTemplate{",
     "flag": ".experiment-name::before",
+    "button": "[getCrHiddenStyleLit()],css`:host{--cr-button-background-color:",  # for the pages that share it, as flags
 }
 MAIN = "history settings extensions downloads bookmarks passwords"
 MENUS = "history settings extensions bookmarks passwords"
@@ -28,7 +30,7 @@ SWITCHES = "settings extensions passwords"
 # Pages, how often in each, Chromium's text, Blas's text.
 EDITS = [
     # Square edges: buttons, the rows of a menu, the search field, switches, fields, lists to choose from, notes, chips.
-    (MAIN, 1, "var(--cr-button-border-color));border-radius:100px;", "var(--cr-button-border-color));border-radius:0;"),
+    (MAIN + " button", 1, "var(--cr-button-border-color));border-radius:100px;", "var(--cr-button-border-color));border-radius:0;"),
     (MENUS, 1, "border-end-end-radius:100px;border-start-end-radius:100px;", "border-end-end-radius:0;border-start-end-radius:0;"),
     (MENUS, 1, "border-start-start-radius:10px;border-end-start-radius:10px}", "border-start-start-radius:0;border-end-start-radius:0}"),
     (MAIN, 1, "--cr-toolbar-search-field-border-radius:100px}", "--cr-toolbar-search-field-border-radius:2px}"),
@@ -37,13 +39,21 @@ EDITS = [
     (FIELDS, 1, "border-radius:var(--cr-input-border-radius,4px);", "border-radius:var(--cr-input-border-radius,0);"),
     (FIELDS, 1, "--cr-input-border-radius:8px 8px}", "--cr-input-border-radius:0}"),
     (FIELDS, 1, "--cr-input-border-radius:8px;", "--cr-input-border-radius:0;"),
-    ("history settings extensions passwords", 1, "var(--cr-fallback-color-neutral-outline));border-radius:8px;box-sizing:border-box;",
+    ("history settings dialogs extensions passwords", 1, "var(--cr-fallback-color-neutral-outline));border-radius:8px;box-sizing:border-box;",
      "var(--cr-fallback-color-neutral-outline));border-radius:0;box-sizing:border-box;"),
     (MAIN, 1, "background:var(--cr-toast-background);border-radius:8px;", "background:var(--cr-toast-background);border-radius:0;"),
-    ("history", 1, "--cr-chip-border-radius:8px;", "--cr-chip-border-radius:0;"),
+    ("history dialogs", 1, "--cr-chip-border-radius:8px;", "--cr-chip-border-radius:0;"),
     ("settings", 1, "border-radius:24px;", "border-radius:0;"),
     ("settings", 1, "background-color:var(--cr-card-background-color);border-radius:12px;", "background-color:var(--cr-card-background-color);border-radius:0;"),
     ("settings", 1, "background-color:var(--google-blue-50);border-radius:8px;", "background-color:var(--google-blue-50);border-radius:0;"),
+    ("dialogs", 1, "--dbd-container-border-radius:12px;", "--dbd-container-border-radius:0;"),
+    ("dialogs", 1, "--dbd-container-stacked-border-radius:4px;", "--dbd-container-stacked-border-radius:0;"),
+    ("dialogs", 1, "--cr-dialog-border-radius:12px;", "--cr-dialog-border-radius:2px;"),
+    ("dialogs", 1, "--cr-menu-border-radius:12px}", "--cr-menu-border-radius:2px}"),
+    ("dialogs", 1, "var(--cr-fallback-color-neutral-container));border-radius:12px;", "var(--cr-fallback-color-neutral-container));border-radius:0;"),
+    ("dialogs", 1, "var(--cr-fallback-color-surface));border:0;border-radius:12px;", "var(--cr-fallback-color-surface));border:0;border-radius:2px;"),
+    ("flags", 1, "border:1px solid transparent;border-radius:3px;", "border:1px solid var(--blas-control-line);border-radius:2px;"),
+    ("flag", 1, "textarea,input{background:var(--input-background);border-radius:3px;", "textarea,input{background:var(--input-background);border-radius:2px;"),
     ("passwords", 2, "--cr-input-border-radius:10px;", "--cr-input-border-radius:0;"),
     ("passwords", 2, ";border-radius:10px;", ";border-radius:0;"),
     ("passwords", 1, "border-radius:25px;", "border-radius:0;"),
@@ -56,7 +66,7 @@ EDITS = [
     ("downloads", 1, "#file-name{font-weight:bold}", "#file-name{font-weight:499}"),
     ("passwords", 1, ".bold-text{font-weight:bold}", ".bold-text{font-weight:499}"),
     # And the titles over the parts of a page.
-    ("settings", 1, "font-size:108%;font-weight:400;", "font-size:108%;font-weight:500;"),
+    ("settings dialogs", 1, "font-size:108%;font-weight:400;", "font-size:108%;font-weight:500;"),
     ("settings", 1, "font-size:0.88rem;font-weight:400;", "font-size:0.88rem;font-weight:500;"),
     ("settings", 1, "font-size:153.85%;font-weight:400;", "font-size:153.85%;font-weight:500;"),
     ("settings", 1, "font-size:138%;font-weight:400;", "font-size:138%;font-weight:500;"),
@@ -71,7 +81,13 @@ EDITS = [
     ("flags", 1, "font-size:1.4625rem;font-weight:400;", "font-size:1.4625rem;font-weight:500;"),
     # Colours that are written out.
     ("extensions", 2, "color:#6e6e6e;", "color:var(--cr-secondary-text-color);"),
-    ("flag", 1, "select{background:white;", "select{background:var(--input-background);"),
+    # On the flags page a list is clay only when it is not on Default. In the dark, white on that clay was too weak.
+    ("flags", 1, "#flagsTemplate{background:rgba(255,255,255,.04)}", "#flagsTemplate{background:none}"),
+    ("flag", 1, "select{background:white;border:1px solid var(--link-color);color:var(--link-color);",
+     "select{background:var(--input-background);border:1px solid var(--blas-control-line);color:var(--primary-color);"),
+    ("flag", 1, "select{background:var(--input-background);border:none;color:var(--primary-color)}",
+     "select{background:var(--input-background);border:1px solid var(--blas-control-line);color:var(--primary-color)}"),
+    ("flag", 1, "select{background:var(--link-color);color:white}", "select{background:var(--link-color);color:var(--blas-canvas)}"),
     # The words for an extension that Blas keeps for several profiles. "Managed by Cra" beside them stays as it is: the engine
     # itself says it, and the script compares it.
     ("extensions", 2, "Cra manages this extension. Remove it, or choose its profiles, in Cra’s Settings ▸ Extensions.",
