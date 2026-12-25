@@ -67,9 +67,11 @@ public struct L10nCatalog: @unchecked Sendable {
         return L10nFormat.fill(named(english.key), english.args) ?? english.english
     }
 
+    private func named(_ text: String) -> String { appName.map { Self.named(text, $0) } ?? text }
+
     /// `text` with `appName` for each "Cra" that is a word of its own.
-    private func named(_ text: String) -> String {
-        guard let appName, text.contains("Cra") else { return text }
+    static func named(_ text: String, _ appName: String) -> String {
+        guard text.contains("Cra") else { return text }
         var out = "", rest = Substring(text)
         while let found = rest.range(of: "Cra") {
             let inWord = rest[found.upperBound...].first?.isLetter == true || (rest[..<found.lowerBound].last ?? out.last)?.isLetter == true
@@ -108,14 +110,14 @@ public struct L10nCatalog: @unchecked Sendable {
 
     /// The translation of `key`, else `english`: for a word that needs a translation of its own (L10n.lookup).
     public func lookup(_ key: String, english: String) -> String {
-        isPseudo ? lookup(english) : strings[key] ?? english
+        isPseudo ? lookup(english) : named(strings[key] ?? english)
     }
 
     /// Counted text, as `%lld tabs` with `count`: the language's `.stringsdict` form for that count, else English's,
     /// else the key with the count in it.
     public func plural(_ key: String, one: String? = nil, _ count: Int) -> String {
         let format = pluralFormat(key, one: count == 1 ? one : nil)
-        let text = String(format: format.text, locale: Locale(identifier: format.language), Int64(count))
+        let text = String(format: named(format.text), locale: Locale(identifier: format.language), Int64(count))
         return isPseudo ? L10nPseudo.transform(text) : text
     }
 

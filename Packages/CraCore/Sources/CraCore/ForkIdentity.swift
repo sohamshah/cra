@@ -20,4 +20,12 @@ public enum ForkIdentity {
     /// Whether the app wears this fork's mark, type and colours outside the memory's own pages. A test copy does when it is
     /// asked to (blas-look.scenario), so the look can be checked without building the whole app under its name.
     public static let wearsItsLook = isRunning || ProcessInfo.processInfo.environment["CRA_BLAS_LOOK"] == "1"
+
+    /// What this copy calls itself: the fork's name, or Cra where the look isn't worn.
+    public static let appName = wearsItsLook ? name : "Cra"
+    /// `text` with this copy's name for each "Cra" in it: for what a person sees and no `L10n` call gives (a file's name, a line
+    /// put on the pasteboard). `L10n` does the same for every text of its own.
+    public static func named(_ text: String) -> String { wearsItsLook ? L10nCatalog.named(text, name) : text }
+    /// Where this fork lives: its source, its issues and its releases.
+    public static let home = "https://github.com/sohamshah/cra"
 }

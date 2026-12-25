@@ -530,6 +530,9 @@ struct L10nTests {
             #expect(L10n.lookup("Set Cra as Cra's default") == "Set Blas as Blas's default")
             #expect(L10n.tr("Close \("Cra docs")") == "Close Cra docs")
             #expect(L10n.tr("Crash in CraDev, 100%") == "Crash in CraDev, 100%")
+            #expect(L10n.plural("Cra froze %lld times", one: "Cra froze once", 1) == "Blas froze once")
+            #expect(L10n.plural("Cra froze %lld times", one: "Cra froze once", 3) == "Blas froze 3 times")
+            #expect(L10n.lookup("name.of.cra", english: "Cra is on") == "Blas is on")
         }
         #expect(L10n.tr("Quit Cra?") == "Quit Cra?")
     }
