@@ -25,6 +25,9 @@ public enum BoostEditorLook {
     /// Done's ✕, and under the pointer.
     public static let done = Shade(171, 171, 172).or(.muted)
     public static let doneHover = Shade(147, 147, 148).or(.ink)
+    /// The card the fonts lie on, and what Blas shows a changed size in.
+    public static let fonts = Shade(255, 255, 255).or(.canvas)
+    public static let changed = Shade(255, 160, 18).or(.focalFill)
     /// A font cell: the picked one sits on a grey disc, the one under the pointer on a lighter one; its glyph stays grey.
     public static let fontPicked = Shade(217, 217, 217).or(.rule)
     public static let fontHover = Shade(236, 236, 236).or(.surface)

@@ -413,18 +413,19 @@ private enum BoostStyle {
     static let vermilion = Color(hex: "#FF631E")
     static let red = Color(hex: "#FF201D")
     static func sizeColor(_ scale: Double) -> Color? {
+        if ForkIdentity.wearsItsLook { return scale == 1 ? nil : color(BoostEditorLook.changed) }
         switch scale {
-        case ..<1: Color(hex: "#2500EB")
-        case 1: nil
-        case ..<1.25: orange
-        case ..<1.5: vermilion
-        default: red
+        case ..<1: return Color(hex: "#2500EB")
+        case 1: return nil
+        case ..<1.25: return orange
+        case ..<1.5: return vermilion
+        default: return red
         }
     }
 
     static let actionSymbol = Font.system(size: 14, weight: .medium)
     static let headerSymbol = Font.system(size: 15, weight: .semibold)
-    static let actionLabel = Font.system(size: 13.5, weight: .medium)
+    static let actionLabel = Font.heading(13.5, .medium)
     static let panel = color(BoostEditorLook.panel)
     static let header = color(BoostEditorLook.header)
     static let ink = Color(white: 0.2)
@@ -518,7 +519,7 @@ private struct BoostEditorView: View {
                 Button(L10n.tr("All Boosts…")) { NotificationCenter.default.post(name: .craShowBoostsLibrary, object: nil) }
             } label: {
                 HStack(spacing: 9) {
-                    Text(model.boost.name).font(.system(size: 13, weight: .medium)).foregroundStyle(Color(white: 0.145)).lineLimit(1)
+                    Text(model.boost.name).font(.heading(13, .medium)).foregroundStyle(Color(white: 0.145)).lineLimit(1)
                     Image(systemName: "chevron.down").font(.system(size: 13, weight: .medium)).foregroundStyle(BoostStyle.secondary)
                 }
             }
@@ -622,7 +623,7 @@ private struct BoostEditorView: View {
 
     private func slider(_ title: String, _ key: WritableKeyPath<Boost, Double>) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(title).font(.system(size: 13, weight: .medium))
+            Text(title).font(.heading(13, .medium))
             Slider(value: Binding(get: { model.boost[keyPath: key] }, set: { v in model.change { $0[keyPath: key] = v } }),
                    in: 0...100, onEditingChanged: model.editing)
                 .tint(model.boost.colorsUntouched ? .gray : .accentColor)
@@ -641,7 +642,7 @@ private struct BoostEditorView: View {
         }
         .padding(.vertical, 8).padding(.horizontal, 5)
         .frame(width: 147)
-        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(.white).shadow(color: .black.opacity(0.12), radius: 5, y: 1))
+        .background(RoundedRectangle(cornerRadius: BlasLook.corner(10), style: .continuous).fill(BoostStyle.color(BoostEditorLook.fonts)).shadow(color: .black.opacity(ForkIdentity.wearsItsLook ? 0 : 0.12), radius: 5, y: 1))
     }
 
     private func square(_ symbol: String, on: Bool, help: String, size: CGFloat = 42, dimmed: Bool = false, _ action: @escaping () -> Void) -> some View {
