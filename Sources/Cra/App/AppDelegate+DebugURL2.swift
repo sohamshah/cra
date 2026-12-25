@@ -971,7 +971,7 @@ extension AppDelegate {
         // bar's own panel (#1812); target=sitecontrols: the Site Control Center (#1815); target=capture: Capture over the page (#2154);
         // target=dialog: the dialog sheet that is open; target=little: the newest Little Window; target=landing: the
         // Library button a download lands on over the page; target=preview: the Library's picture preview (#2320);
-        // target=theme: the theme editor; target=all: the window with every panel that lies over it, each at its place.
+        // target=shortcuts: Essential Shortcuts; target=theme: the theme editor; target=all: the window with every panel that lies over it, each at its place.
         if let out = dict["windowPicture"], dict["target"] == "all" {
             CraLog.note("window picture: \(WindowPicture.writeAll(main.window, to: out))")
             return true
@@ -988,6 +988,7 @@ extension AppDelegate {
             case "preview": MediaPreviewController.shared.window
             case "landing": main.downloadLanding?.panel
             case "theme": main.window?.childWindows?.first { $0 is StyleEditorPanel }
+            case "shortcuts": NSApp.windows.first { $0.title == L10n.tr("Essential Keyboard Shortcuts") }
             default: main.window
             }
             CraLog.note("window picture: \(WindowPicture.write(w, to: out))")

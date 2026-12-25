@@ -452,8 +452,8 @@ private struct BoostEditorView: View {
         // widens or narrows, so both sides are clipped meanwhile.
         .frame(width: model.showingCode ? 480 : 183)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(BoostStyle.panel).gesture(movesPanel))
-        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .background(RoundedRectangle(cornerRadius: BlasLook.corner(12), style: .continuous).fill(BoostStyle.panel).gesture(movesPanel))
+        .clipShape(RoundedRectangle(cornerRadius: BlasLook.corner(12), style: .continuous))
         .environment(\.colorScheme, .light)
     }
 
@@ -523,7 +523,7 @@ private struct BoostEditorView: View {
                 }
             }
             .menuStyle(.button).buttonStyle(BoostHeaderStyle()).menuIndicator(.hidden).fixedSize(horizontal: false, vertical: true)
-            .background(RoundedRectangle(cornerRadius: 5, style: .continuous)
+            .background(RoundedRectangle(cornerRadius: BlasLook.corner(5), style: .continuous)
                 .fill(overTitle ? BoostStyle.color(BoostEditorLook.buttonHover) : .clear)
                 .padding(-4).allowsHitTesting(false))
             .onHover { overTitle = $0 }
@@ -540,7 +540,7 @@ private struct BoostEditorView: View {
         }
         .frame(height: 40)
         // Arc's header is a shade darker than the panel under it (#1045).
-        .background(UnevenRoundedRectangle(topLeadingRadius: 12, topTrailingRadius: 12, style: .continuous).fill(BoostStyle.header).gesture(movesPanel))
+        .background(UnevenRoundedRectangle(topLeadingRadius: BlasLook.corner(12), topTrailingRadius: BlasLook.corner(12), style: .continuous).fill(BoostStyle.header).gesture(movesPanel))
     }
 
     private var controls: some View {
@@ -651,7 +651,7 @@ private struct BoostEditorView: View {
                     .foregroundStyle(on ? .white : BoostStyle.ink)
                     .opacity(dimmed ? 0.35 : 1)
                     .frame(width: size, height: 38)
-                    .background(RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .background(RoundedRectangle(cornerRadius: BlasLook.corner(8), style: .continuous)
                         .fill(on ? BoostStyle.ink : BoostStyle.color(BoostEditorLook.buttonFill(hovered: hovered))))
             }
         }
@@ -663,7 +663,7 @@ private struct BoostEditorView: View {
             Text(title).font(BoostStyle.actionLabel)
                 .foregroundStyle(color == nil ? BoostStyle.ink : .white)
                 .frame(maxWidth: .infinity, minHeight: 38, maxHeight: 38)
-                .background(RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .background(RoundedRectangle(cornerRadius: BlasLook.corner(8), style: .continuous)
                     .fill(color ?? BoostStyle.color(BoostEditorLook.buttonFill(hovered: hovered)))
                     .brightness(hovered && color != nil ? -0.05 : 0))
         }
@@ -683,7 +683,7 @@ private struct BoostEditorView: View {
             .foregroundStyle(on ? .white : BoostStyle.ink)
             .padding(.horizontal, 12)
             .frame(width: 147, height: 38)
-            .background(RoundedRectangle(cornerRadius: 8, style: .continuous)
+            .background(RoundedRectangle(cornerRadius: BlasLook.corner(8), style: .continuous)
                 .fill(on ? BoostStyle.ink : BoostStyle.color(BoostEditorLook.buttonFill(hovered: hovered))))
             .contentShape(Rectangle())
         }
@@ -938,15 +938,15 @@ private struct ColorWheel: View {
                         }
                     }
                 }
-                .clipShape(RoundedRectangle(cornerRadius: 21, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: BlasLook.corner(21), style: .continuous))
                 .shadow(color: .black.opacity(0.15), radius: 5, y: 1)
                 if active {
-                    RoundedRectangle(cornerRadius: 18, style: .continuous)
+                    RoundedRectangle(cornerRadius: BlasLook.corner(18), style: .continuous)
                         .inset(by: 3.5)
                         .stroke(spectrum, lineWidth: 7)
                 } else {
                     // Arc's frame: brushed metal, dark at the top left and right, light at the bottom.
-                    RoundedRectangle(cornerRadius: 18, style: .continuous)
+                    RoundedRectangle(cornerRadius: BlasLook.corner(18), style: .continuous)
                         .inset(by: 3.5)
                         .stroke(AngularGradient(colors: [Color(white: 0.85), Color(white: 0.22), Color(white: 0.37), Color(white: 0.37),
                                                          Color(white: 0.37), Color(white: 0.64), Color(white: 0.87), Color(white: 0.85), Color(white: 0.85)], center: .center, angle: .degrees(180)), lineWidth: 7)

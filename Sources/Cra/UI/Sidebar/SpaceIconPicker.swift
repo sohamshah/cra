@@ -221,7 +221,7 @@ private struct EmojiCell: View {
             .font(.system(size: 21))
             .frame(width: size.width, height: size.height)
             .background(
-                RoundedRectangle(cornerRadius: 5, style: .continuous)
+                RoundedRectangle(cornerRadius: BlasLook.corner(5), style: .continuous)
                     .fill(Color.primary.opacity(isCurrent ? 0.16 : hovered == emoji ? 0.08 : 0))
                     .frame(width: 27.5, height: 27.5)
             )
@@ -352,8 +352,8 @@ struct IconPickerSearchField: View {
         }
         .padding(.horizontal, 8)
         .frame(height: 27)
-        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.primary.opacity(0.07)))
-        .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous)
+        .background(RoundedRectangle(cornerRadius: BlasLook.corner(8), style: .continuous).fill(Color.primary.opacity(0.07)))
+        .overlay(RoundedRectangle(cornerRadius: BlasLook.corner(8), style: .continuous)
             .strokeBorder(Color.accentColor.opacity(focused.wrappedValue ? 0.75 : 0), lineWidth: 3))
     }
 }
@@ -563,7 +563,7 @@ private struct SpaceSymbolCell: View {
             .foregroundStyle(.primary)
             .frame(width: 31, height: 31)
             .background(
-                RoundedRectangle(cornerRadius: 5, style: .continuous)
+                RoundedRectangle(cornerRadius: BlasLook.corner(5), style: .continuous)
                     .fill(Color.primary.opacity(isCurrent ? 0.16 : hovered ? 0.1 : 0))
                     .frame(width: 29, height: 29)
             )
@@ -609,10 +609,10 @@ struct SpaceImageTab: View {
     var body: some View {
         VStack(spacing: 12) {
             ZStack {
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                RoundedRectangle(cornerRadius: BlasLook.corner(12), style: .continuous)
                     .strokeBorder(targeted ? Color.accentColor : Color.primary.opacity(0.25),
                                   style: StrokeStyle(lineWidth: targeted ? 2 : 1, dash: current == nil ? [5, 4] : []))
-                    .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.primary.opacity(0.05)))
+                    .background(RoundedRectangle(cornerRadius: BlasLook.corner(12), style: .continuous).fill(Color.primary.opacity(0.05)))
                 if let current, let image = SpaceIconImage.image(current, points: 64, template: tintOn ?? tinted) {
                     Image(nsImage: image).foregroundStyle(.primary)
                 } else {

@@ -24,7 +24,7 @@ public enum BoostZap {
     /// The cells, the hint and Done sit this far in from the shelf's edges.
     public static let inset = 10.0
     public static let cellGap = 8.0
-    public static let cellCornerRadius = 9.0
+    public static let cellCornerRadius = Double(BlasLook.corner(9))
     public static let glyphSize = 13.5
     /// "← Click to unzap": the arrow starts this far past the last cell.
     public static let unzapHintGap = 21.5

@@ -40,6 +40,7 @@ final class EssentialShortcutsWindow {
         p.hidesOnDeactivate = false
         p.appearance = NSAppearance(named: .darkAqua)
         p.backgroundColor = NSColor(srgbRed: 0x16 / 255.0, green: 0x1C / 255.0, blue: 0x2F / 255.0, alpha: 1)
+        if ForkIdentity.wearsItsLook { (p.appearance, p.backgroundColor) = (nil, .blas(.paper)) }
         p.standardWindowButton(.zoomButton)?.isEnabled = false
         let host = NSHostingView(rootView: EssentialShortcutsView(bindings: bindings, viewAll: { [weak p] in
             p?.close()
@@ -67,7 +68,7 @@ private struct EssentialShortcutsView: View {
                 Text(L10n.tr("Essential Keyboard Shortcuts"))
                     .font(.heading(20.5, .heavy))
                     .kerning(-0.3)
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Color.look(.ink, .white))
                 Spacer(minLength: 8)
                 ViewAllButton(action: viewAll)
             }
@@ -76,12 +77,12 @@ private struct EssentialShortcutsView: View {
             .padding(.bottom, 3)
             ForEach(Array(EssentialShortcutsWindow.rows.enumerated()), id: \.offset) { i, row in
                 if i > 0 {
-                    Rectangle().fill(Color(red: 0x21 / 255, green: 0x27 / 255, blue: 0x39 / 255)).frame(height: 1)
+                    Rectangle().fill(Color.look(.rule, Color(red: 0x21 / 255, green: 0x27 / 255, blue: 0x39 / 255))).frame(height: 1)
                 }
                 HStack(alignment: .center, spacing: 12) {
                     VStack(alignment: .leading, spacing: 2.5) {
-                        Text(row.title).font(.system(size: 15)).foregroundStyle(.white)
-                        Text(row.detail).font(.system(size: 12)).foregroundStyle(.white.opacity(0.62)).lineLimit(1)
+                        Text(row.title).font(.system(size: 15)).foregroundStyle(Color.look(.ink, .white))
+                        Text(row.detail).font(.system(size: 12)).foregroundStyle(Color.look(.muted, .white.opacity(0.62))).lineLimit(1)
                     }
                     Spacer(minLength: 8)
                     HStack(spacing: 3) {
@@ -109,11 +110,11 @@ private struct ViewAllButton: View {
                 Text(L10n.tr("View All")).font(.heading(14))
                 Image(systemName: "arrow.up.right").font(.system(size: 12, weight: .medium))
             }
-            .foregroundStyle(.white.opacity(0.92))
+            .foregroundStyle(Color.look(.ink, .white.opacity(0.92)))
             .frame(width: 96, height: 28)
             .background(RoundedRectangle(cornerRadius: BlasLook.corner(6), style: .continuous)
-                .fill(Color(red: 0x28 / 255, green: 0x2D / 255, blue: 0x3F / 255).opacity(hover ? 0.8 : 1)))
-            .overlay(RoundedRectangle(cornerRadius: BlasLook.corner(6), style: .continuous).strokeBorder(.white.opacity(0.1), lineWidth: 1))
+                .fill(Color.look(hover ? .hover : .paper, Color(red: 0x28 / 255, green: 0x2D / 255, blue: 0x3F / 255).opacity(hover ? 0.8 : 1))))
+            .overlay(RoundedRectangle(cornerRadius: BlasLook.corner(6), style: .continuous).strokeBorder(Color.look(.controlLine, .white.opacity(0.1)), lineWidth: 1))
         }
         .buttonStyle(.plain)
         .onHover { hover = $0 }
@@ -127,7 +128,16 @@ private struct KeyCap: View {
     private static let rim = Color(red: 0x2F / 255, green: 0x6F / 255, blue: 0xE8 / 255)
     private static let lip = Color(red: 0x2B / 255, green: 0x60 / 255, blue: 0xC4 / 255)
 
-    var body: some View {
+    var body: some View { if ForkIdentity.wearsItsLook { slip } else { arcs } }
+
+    /// A slip of paper with a thin edge, as Settings shows a key.
+    private var slip: some View {
+        Text(text).font(.heading(text.count > 1 ? 11 : 15, .medium)).foregroundStyle(.blas(.ink))
+            .frame(width: text.count > 1 ? 36 : 28, height: 28)
+            .background(Color.blas(.surface)).overlay(Rectangle().strokeBorder(Color.blas(.controlLine), lineWidth: 1))
+    }
+
+    private var arcs: some View {
         ZStack(alignment: .top) {
             RoundedRectangle(cornerRadius: BlasLook.corner(6), style: .continuous).fill(Self.lip)
             RoundedRectangle(cornerRadius: BlasLook.corner(6), style: .continuous).fill(Self.rim).frame(height: 26)

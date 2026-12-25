@@ -168,6 +168,12 @@ final class NotifyMePopoverView: NSView, NSTextFieldDelegate {
         hint.textColor = ink.withAlphaComponent(0.55)
         notificationsNote.textColor = ink.withAlphaComponent(0.55)
         error.textColor = .systemRed
+        guard ForkIdentity.wearsItsLook else { return }
+        // The popover is paper already (BlasPopovers).
+        layer?.backgroundColor = nil
+        fieldBox.layer?.backgroundColor = NSColor.blas(.surface, dark: dark).cgColor
+        for label in [title, field] { label.textColor = .blas(.ink, dark: dark) }
+        for label in [page, hint, notificationsNote] { label.textColor = .blas(.muted, dark: dark) }
     }
 
     override func viewDidMoveToWindow() {

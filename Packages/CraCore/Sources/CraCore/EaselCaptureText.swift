@@ -9,7 +9,7 @@ extension Easel {
         public static let size: Double = 24
         /// The band's room on both sides of a line.
         public static let padding: CGFloat = 7
-        public static let cornerRadius: CGFloat = 8
+        public static let cornerRadius: CGFloat = BlasLook.corner(8)
         /// How strongly an empty box's placeholder shows, white like the text (Cra's own: Arc selects its words instead).
         public static let placeholderOpacity: CGFloat = 0.6
 

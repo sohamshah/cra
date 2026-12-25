@@ -60,12 +60,12 @@ final class EaselTile: NSView {
     override init(frame: NSRect) {
         super.init(frame: frame)
         wantsLayer = true
-        layer?.cornerRadius = 10
+        layer?.cornerRadius = BlasLook.corner(10)
         layer?.cornerCurve = .continuous
         card.backgroundColor = NSColor(white: 0.957, alpha: 1).cgColor
         card.borderColor = NSColor.white.cgColor
         card.borderWidth = 3
-        card.cornerRadius = 8
+        card.cornerRadius = BlasLook.corner(8)
         card.cornerCurve = .continuous
         card.masksToBounds = true
         card.shadowColor = NSColor.black.cgColor
@@ -285,7 +285,7 @@ enum EaselThumbnail {
                 case .image(let file):
                     picture(file, in: r)?.draw(in: r)
                 case .link(let l):
-                    let card = NSBezierPath(roundedRect: r, xRadius: 8, yRadius: 8)
+                    let card = NSBezierPath(roundedRect: r, xRadius: BlasLook.corner(8), yRadius: BlasLook.corner(8))
                     NSColor.white.setFill(); card.fill()
                     let cover = NSRect(x: r.minX, y: r.minY, width: r.width, height: max(0, r.height - Easel.linkBarHeight))
                     if let file = l.image, let pic = picture(file, in: cover) {

@@ -534,7 +534,7 @@ final class EaselSheetView: NSView, NSTextFieldDelegate, NSMenuItemValidation {
             Self.arcSelection.setStroke()
             // On a capture, round the band.
             let field = pointerAt.flatMap { document.item(at: $0) }.flatMap { texts[$0.id] as? EaselCaptureTextField }
-            let path = field.map { NSBezierPath(cgPath: $0.band.copy(using: [CGAffineTransform(translationX: $0.frame.minX, y: $0.frame.minY)]) ?? $0.band) } ?? NSBezierPath(roundedRect: rect(outline).insetBy(dx: -4, dy: -4), xRadius: 6, yRadius: 6)
+            let path = field.map { NSBezierPath(cgPath: $0.band.copy(using: [CGAffineTransform(translationX: $0.frame.minX, y: $0.frame.minY)]) ?? $0.band) } ?? NSBezierPath(roundedRect: rect(outline).insetBy(dx: -4, dy: -4), xRadius: BlasLook.corner(6), yRadius: BlasLook.corner(6))
             path.lineWidth = 2
             path.stroke()
         }
@@ -547,7 +547,7 @@ final class EaselSheetView: NSView, NSTextFieldDelegate, NSMenuItemValidation {
                 let r = isText ? rect(item.frame).insetBy(dx: -4, dy: -4) : rect(item.frame)
                 if isText {
                     Self.selection.setStroke()
-                    let path = NSBezierPath(roundedRect: r, xRadius: 6, yRadius: 6)
+                    let path = NSBezierPath(roundedRect: r, xRadius: BlasLook.corner(6), yRadius: BlasLook.corner(6))
                     path.lineWidth = 2
                     path.stroke()
                 } else {
@@ -573,7 +573,7 @@ final class EaselSheetView: NSView, NSTextFieldDelegate, NSMenuItemValidation {
             } else {
                 let r = rect(item.frame).insetBy(dx: -4, dy: -4)
                 Self.selection.setStroke()
-                let path = NSBezierPath(roundedRect: r, xRadius: 6, yRadius: 6)
+                let path = NSBezierPath(roundedRect: r, xRadius: BlasLook.corner(6), yRadius: BlasLook.corner(6))
                 path.lineWidth = 2
                 path.stroke()
             }

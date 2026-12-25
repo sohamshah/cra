@@ -453,7 +453,9 @@ final class LinkSummaryCardView: NSView {
         }
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        layer?.backgroundColor = NSColor(srgbRed: tones.fill.r, green: tones.fill.g, blue: tones.fill.b, alpha: 0.9).cgColor
+        // White ink either way: in the look of Blas on its dark ground, as a tip is.
+        let fill = ForkIdentity.wearsItsLook ? BlasLook.rgb(.canvas, dark: true) : tones.fill
+        layer?.backgroundColor = NSColor(srgbRed: fill.r, green: fill.g, blue: fill.b, alpha: ForkIdentity.wearsItsLook ? 1 : 0.9).cgColor
         banner.contents = image
         banner.isHidden = image == nil
         bars.forEach { $0.isHidden = !isLoading }

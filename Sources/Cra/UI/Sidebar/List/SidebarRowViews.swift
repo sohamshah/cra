@@ -3979,11 +3979,11 @@ enum SplitRowMetrics {
     /// The row's button ends this far before the fill's end; a pane's 2 pt before the pane's.
     static let buttonInset: CGFloat = 6
     static let paneButtonInset: CGFloat = 2
-    static let paneButtonRadius: CGFloat = 6
+    static let paneButtonRadius: CGFloat = BlasLook.corner(6)
     static let cellToButton: CGFloat = 5
     /// An open split's pane pill: 4 pt inside the fill top and bottom.
     static let pillInset: CGFloat = 4
-    static let pillRadius: CGFloat = 8
+    static let pillRadius: CGFloat = BlasLook.corner(8)
     /// The favicon sits this far into its pane.
     static let favicon: CGFloat = 6
 }

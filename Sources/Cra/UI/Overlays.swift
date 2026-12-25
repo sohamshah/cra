@@ -443,7 +443,7 @@ final class FindBarView: NSView, NSTextFieldDelegate {
     override func layout() {
         super.layout()
         card.frame = bounds
-        shade.fit(bounds, cornerRadius: 10)
+        shade.fit(bounds, cornerRadius: BlasLook.corner(10))
         if window is FindBarPanel { window?.invalidateShadow() }
         let h = bounds.height
         // padding 10, glyph, 6, field (flexible), then "1/27" ↑ ↓ or "NOT FOUND", then the ✕ in Arc's 26 pt squares

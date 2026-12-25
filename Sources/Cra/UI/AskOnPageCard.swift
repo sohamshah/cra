@@ -26,7 +26,7 @@ final class AskOnPageState {
 
 enum AskOnPageMetrics {
     static let rowHeight: CGFloat = 48
-    static let radius: CGFloat = 10
+    static let radius: CGFloat = BlasLook.corner(10)
 }
 
 /// One window's existing card and Find callbacks, backed by exactly one guided service.

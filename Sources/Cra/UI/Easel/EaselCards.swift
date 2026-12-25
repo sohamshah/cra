@@ -19,7 +19,7 @@ enum EaselCards {
     /// bar: the site's icon (26 pt, 17 pt in), the title (21 pt medium, #D8D8D8, one line) and a
     /// 36 pt ↗ chip (#1B1B1B, 8 pt corners) 17.5 pt from the right. A video gets ▶ over its picture.
     static func drawLink(_ link: Easel.Link, in r: NSRect, picture: NSImage?, favicon: NSImage?) {
-        let card = NSBezierPath(roundedRect: r.insetBy(dx: 0.75, dy: 0.75), xRadius: 10, yRadius: 10)
+        let card = NSBezierPath(roundedRect: r.insetBy(dx: 0.75, dy: 0.75), xRadius: BlasLook.corner(10), yRadius: BlasLook.corner(10))
         cardFill.setFill(); card.fill()
         let barHeight = min(CGFloat(Easel.linkBarHeight), r.height)
         let top = NSRect(x: r.minX, y: r.minY, width: r.width, height: r.height - barHeight)
@@ -46,7 +46,7 @@ enum EaselCards {
         x += 26 + 15
         let chip = NSRect(x: bar.maxX - 17.5 - 36, y: bar.midY - 18, width: 36, height: 36)
         NSColor(white: 0x1B / 255.0, alpha: 1).setFill()
-        NSBezierPath(roundedRect: chip, xRadius: 8, yRadius: 8).fill()
+        NSBezierPath(roundedRect: chip, xRadius: BlasLook.corner(8), yRadius: BlasLook.corner(8)).fill()
         let config = NSImage.SymbolConfiguration(pointSize: 17, weight: .semibold).applying(.init(paletteColors: [NSColor(white: 0.55, alpha: 1)]))
         if let glyph = NSImage(systemSymbolName: "arrow.up.forward", accessibilityDescription: L10n.tr("Open"))?.withSymbolConfiguration(config) {
             glyph.draw(in: NSRect(x: chip.midX - glyph.size.width / 2, y: chip.midY - glyph.size.height / 2, width: glyph.size.width, height: glyph.size.height))
@@ -72,7 +72,7 @@ enum EaselCards {
     /// a bar 6 pt in from the bottom (36 pt, 8 pt corners) with the site's icon, the page's title, a
     /// ▶/⏸ chip that flips it between screenshot and live website (#1168) and an ↗ chip that opens the page.
     static func drawCapture(_ capture: Easel.Capture, in r: NSRect, picture: NSImage?, live: Bool, hovered: Bool, favicon: NSImage?) {
-        let card = NSBezierPath(roundedRect: r.insetBy(dx: 0.5, dy: 0.5), xRadius: 10, yRadius: 10)
+        let card = NSBezierPath(roundedRect: r.insetBy(dx: 0.5, dy: 0.5), xRadius: BlasLook.corner(10), yRadius: BlasLook.corner(10))
         cardFill.setFill(); card.fill()
         NSGraphicsContext.saveGraphicsState()
         card.addClip()
@@ -88,7 +88,7 @@ enum EaselCards {
         NSGraphicsContext.saveGraphicsState()
         shadow.set()
         barFill.setFill()
-        NSBezierPath(roundedRect: bar, xRadius: 8, yRadius: 8).fill()
+        NSBezierPath(roundedRect: bar, xRadius: BlasLook.corner(8), yRadius: BlasLook.corner(8)).fill()
         NSGraphicsContext.restoreGraphicsState()
         var x = bar.minX + 12
         if let favicon {
@@ -106,7 +106,7 @@ enum EaselCards {
                                  options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine], attributes: attrs)
         for (button, chip) in buttons {
             chipFill.setFill()
-            NSBezierPath(roundedRect: chip, xRadius: 5, yRadius: 5).fill()
+            NSBezierPath(roundedRect: chip, xRadius: BlasLook.corner(5), yRadius: BlasLook.corner(5)).fill()
             let (symbol, label, size): (String, String, CGFloat) = switch button {
             case .open: ("arrow.up.right", L10n.tr("Open"), 11)
             case .showLive: ("play.fill", L10n.tr("Show Live Website"), 9)
@@ -189,7 +189,7 @@ final class EaselColorPicker: NSView {
     override func draw(_ dirtyRect: NSRect) {
         NSColor.black.setFill()
         let panel = NSRect(x: 0, y: 0, width: bounds.width, height: Self.panelHeight)
-        NSBezierPath(roundedRect: panel, xRadius: 8, yRadius: 8).fill()
+        NSBezierPath(roundedRect: panel, xRadius: BlasLook.corner(8), yRadius: BlasLook.corner(8)).fill()
         let arrow = NSBezierPath()
         arrow.move(to: NSPoint(x: bounds.midX - 6, y: Self.panelHeight))
         arrow.line(to: NSPoint(x: bounds.midX, y: bounds.height))

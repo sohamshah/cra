@@ -29,7 +29,7 @@ final class BoostRowCell: NSView, NSTextFieldDelegate {
     override init(frame: NSRect) {
         super.init(frame: frame)
         card.wantsLayer = true
-        card.layer?.cornerRadius = 12
+        card.layer?.cornerRadius = BlasLook.corner(12)
         card.layer?.cornerCurve = .continuous
         addSubview(card)
         tile.wantsLayer = true
