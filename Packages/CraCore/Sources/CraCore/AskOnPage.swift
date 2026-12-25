@@ -412,6 +412,7 @@ public struct AskOnPageTone {
     public func question(dark: Bool) -> RGB { dark ? questionOnDark : questionOnLight }
 
     public init(themeHex: String) {
+        let themeHex = ForkIdentity.wearsItsLook ? BlasLook.Glaze.terracotta.hex : themeHex
         let lightCard = Self.card(dark: false), darkCard = Self.card(dark: true)
         let colourless = ["#010220", "#01021F", "#C8CAFF"].contains(themeHex.uppercased())
         let own = HexColor.components(themeHex) ?? (0.5, 0.5, 0.5)

@@ -185,9 +185,9 @@ final class LittleToolbarView: NSView {
         profileChip.hovered = hover == .profile
         let sentence = L10n.tr("Open in \(L10nSlots.at(0))")
         let openTitle = SpaceMenuTitle.named(space.title, in: sentence)
-        let name = NSAttributedString(string: openTitle.displayedName, attributes: [.font: NSFont.systemFont(ofSize: 13, weight: .bold),
+        let name = NSAttributedString(string: openTitle.displayedName, attributes: [.font: NSFont.heading(13, .bold),
                                                                                     .foregroundColor: NSColor(tones.spaceName)])
-        openLabel.attributedStringValue = NSAttributedString(l10n: sentence, attributes: [.font: NSFont.systemFont(ofSize: 13, weight: .medium),
+        openLabel.attributedStringValue = NSAttributedString(l10n: sentence, attributes: [.font: NSFont.heading(13, .medium),
                                                                                           .foregroundColor: NSColor(tones.label)], slots: [name])
         openButton.toolTip = L10n.tr("Open this page in \(space.title) as a tab (⌘O)")
         openPart.layer?.backgroundColor = hover == .open ? NSColor(tones.buttonHover).cgColor : nil
@@ -394,7 +394,7 @@ final class LittleProfileChip: NSView {
     init() {
         super.init(frame: NSRect(x: 0, y: 0, width: 60, height: Self.height))
         wantsLayer = true
-        layer?.cornerRadius = Self.height / 2
+        layer?.cornerRadius = BlasLook.corner(Self.height / 2)
         label.font = Self.font
         label.lineBreakMode = .byClipping
         chevron.image = SidebarSymbols.image("chevron.down", size: 8, weight: .bold)

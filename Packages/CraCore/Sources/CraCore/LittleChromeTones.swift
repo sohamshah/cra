@@ -91,6 +91,7 @@ public struct LittleChromeTones: Equatable, Sendable {
             menuPlaceholder = Self.rgb(142, 143, 157)
             menuTitle = RGB.white.mixed(with: button, 0.18)
             spaceName = dark.spaceName
+            wearLook(ofPage: pageColour != nil)
             return
         }
         // Arc 1.174.3, light Mac: the pill a faint grey over the strip, #2F3033 text, the button #FDFDFF with "Open in"
@@ -117,6 +118,18 @@ public struct LittleChromeTones: Equatable, Sendable {
         let c = HexColor.components(shown.accent ?? shown.colors.first ?? "#888888") ?? (0.5, 0.5, 0.5)
         let ink = AskOnPageTone.readable(c, on: (button.r, button.g, button.b), lighter: false)
         spaceName = RGB(ink.r, ink.g, ink.b)
+        wearLook(ofPage: pageColour != nil)
+    }
+
+    /// The bar as Blas draws it: paper, or the page's own colour, with the button a slip on it and the space named in clay.
+    private mutating func wearLook(ofPage: Bool) {
+        guard ForkIdentity.wearsItsLook else { return }
+        let dark = !light
+        func tone(_ t: BlasLook.Tone) -> RGB { BlasLook.rgb(t, dark: dark) }
+        if !ofPage { (left, right, text, icon, iconHot) = (tone(.paper), tone(.paper), tone(.ink), tone(.muted), tone(.ink)) }
+        (label, button, buttonBorder, buttonHover) = (tone(.muted), tone(.paper), tone(.controlLine), tone(.hover))
+        (badge, badgeText) = (tone(.surface), tone(.muted))
+        (menuGlyph, menuPlaceholder, menuTitle, spaceName) = (tone(.muted), tone(.muted), tone(.ink), tone(.accent))
     }
 
     /// `c` with its HSL lightness stepped until it reaches 3:1 on `bg` (WCAG's minimum for a graphic), hue kept:

@@ -117,6 +117,11 @@ final class TranslatePopoverView: NSView {
         badge.layer?.backgroundColor = ink.withAlphaComponent(0.06).cgColor
         glyph.contentTintColor = ink.withAlphaComponent(0.82)
         label.textColor = ink.withAlphaComponent(0.8)
+        guard ForkIdentity.wearsItsLook else { return }
+        // The popover is paper already (BlasPopovers).
+        layer?.backgroundColor = nil
+        badge.layer?.backgroundColor = NSColor.blas(.surface, dark: dark).cgColor
+        (glyph.contentTintColor, label.textColor) = (.blas(.ink, dark: dark), .blas(.ink, dark: dark))
     }
 
     override func viewDidMoveToWindow() {
@@ -179,7 +184,7 @@ final class TranslatePopoverButton: NSView {
         self.prominent = prominent
         super.init(frame: .zero)
         wantsLayer = true
-        layer?.cornerRadius = prominent ? 5.5 : 4
+        layer?.cornerRadius = BlasLook.corner(prominent ? 5.5 : 4)
         layer?.cornerCurve = .continuous
         label.stringValue = title
         label.font = .heading(14, .semibold)
@@ -211,6 +216,12 @@ final class TranslatePopoverButton: NSView {
         layer?.backgroundColor = ink.withAlphaComponent(base + (pressed ? 0.08 : hovering ? 0.04 : 0)).cgColor
         layer?.borderColor = NSColor.black.withAlphaComponent(0.3).cgColor
         layer?.borderWidth = prominent ? 1 : 0
+        guard ForkIdentity.wearsItsLook else { return }
+        let dark = ink == .white
+        label.textColor = .blas(prominent ? .onFocal : .ink, dark: dark)
+        layer?.backgroundColor = (prominent ? NSColor.blas(.focalFill, dark: dark) : hovering || pressed ? .blas(.hover, dark: dark) : .clear).cgColor
+        layer?.borderColor = NSColor.blas(prominent ? .focalFill : .controlLine, dark: dark).cgColor
+        layer?.borderWidth = 1
     }
 
     override func layout() {

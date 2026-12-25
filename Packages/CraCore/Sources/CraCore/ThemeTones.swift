@@ -237,6 +237,10 @@ public struct PeekControlTones: Equatable, Sendable {
     public var ink: RGB
 
     public init(theme: SpaceTheme, darkAppearance: Bool, systemDark: Bool) {
+        if ForkIdentity.wearsItsLook {
+            (fill, ink) = (BlasLook.rgb(.paper, dark: darkAppearance), BlasLook.rgb(.ink, dark: darkAppearance))
+            return
+        }
         if darkAppearance {
             fill = TooltipTones(shadedDark: theme.shadedDark).fill
             ink = RGB.white.mixed(with: fill, 0.06)

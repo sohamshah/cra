@@ -303,7 +303,8 @@ struct AskOnPageView: View {
         .frame(maxHeight: .infinity, alignment: .top)
         // Arc's card is nearly opaque (the reporter's capture): the material only shows at its edge.
         .background(RoundedRectangle(cornerRadius: AskOnPageMetrics.radius, style: .continuous)
-            .fill(Color(white: AskOnPageTone.card(dark: scheme == .dark)).opacity(scheme == .dark ? 0.96 : 0.97)))
+            .fill(ForkIdentity.wearsItsLook ? .blas(.paper) : Color(white: AskOnPageTone.card(dark: scheme == .dark)).opacity(scheme == .dark ? 0.96 : 0.97))
+            .overlay { if ForkIdentity.wearsItsLook { Rectangle().strokeBorder(Color.blas(.controlLine), lineWidth: 1) } })
         .overlay(alignment: .topTrailing) {
             if state.inConversation { closeButton.padding([.top, .trailing], 9) }
         }
@@ -341,7 +342,7 @@ struct AskOnPageView: View {
             if !state.inConversation, !overlay.findQuery.isEmpty, let matches = overlay.findMatchCount {
                 let countLabel = matches == 0 ? L10n.tr("No matches") : "\(overlay.findActiveMatch)/\(matches)"
                 Text(countLabel)
-                    .font(.system(size: 13, weight: .medium, design: .rounded)).monospacedDigit()
+                    .font(ForkIdentity.wearsItsLook ? .heading(13, .medium) : .system(size: 13, weight: .medium, design: .rounded)).monospacedDigit()
                     .foregroundStyle(.primary.opacity(0.5))
                     .lineLimit(1).truncationMode(.middle)
                     .help(countLabel).accessibilityLabel(countLabel)
@@ -354,7 +355,7 @@ struct AskOnPageView: View {
             if state.canAsk {
                 let ready = AskOnPagePolicy.showsAskButton(query: overlay.findQuery, canAsk: state.canAsk)
                 Button { if ready { controller?.ask(overlay.findQuery) } } label: {
-                    Text(L10n.tr("Ask")).font(.callout.weight(.semibold)).foregroundStyle(.white)
+                    Text(L10n.tr("Ask")).font(ForkIdentity.wearsItsLook ? .heading(13, .semibold) : .callout.weight(.semibold)).foregroundStyle(.white)
                         .fixedSize()
                         .padding(.vertical, 5).padding(.horizontal, 12)
                         .background(RoundedRectangle(cornerRadius: BlasLook.corner(6), style: .continuous).fill(Color(state.tone.button)))
