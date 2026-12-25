@@ -10,7 +10,7 @@ public enum EngineVersion {
 /// `EngineVersion.label`; an empty build (a copy without one) leaves its brackets out.
 public enum CraVersion {
     public static func line(short: String, build: String, engine: String) -> String {
-        let version = build.isEmpty ? "Cra \(short)" : "Cra \(short) (\(build))"
+        let version = "\(ForkIdentity.appName) \(short)" + (build.isEmpty ? "" : " (\(build))")
         return engine.isEmpty ? version : "\(version) · \(engine)"
     }
 }

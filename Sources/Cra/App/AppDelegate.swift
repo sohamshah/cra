@@ -3741,7 +3741,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         let info = Bundle.main.infoDictionary
         let os = ProcessInfo.processInfo.operatingSystemVersion
         return """
-        Cra \(info?["CFBundleShortVersionString"] as? String ?? "") (\(info?["CFBundleVersion"] as? String ?? ""))
+        \(ForkIdentity.appName) \(info?["CFBundleShortVersionString"] as? String ?? "") (\(info?["CFBundleVersion"] as? String ?? ""))
         \(EngineVersion.label(chromium: CraEngineRuntime.chromiumVersion()))
         macOS \(os.majorVersion).\(os.minorVersion).\(os.patchVersion)
         """
@@ -3926,7 +3926,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         nativePageShortcuts.removeAll()
         let menubar = NSMenu()
 
-        let appMenu = NSMenu(title: "Cra")
+        let appMenu = NSMenu(title: ForkIdentity.appName)
         appMenu.addItem(withTitle: L10n.tr("About Cra"), action: #selector(showAbout), keyEquivalent: "").target = self
         appMenu.addItem(.separator())
         // Arc's rows and sections (AppMenu): Settings…, Share Arc, Set as Default Browser, then the import and updates.
@@ -3952,7 +3952,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         appMenu.addItem(std(L10n.tr("Show All"), #selector(NSApplication.unhideAllApplications(_:))))
         appMenu.addItem(.separator())
         appMenu.addItem(std(L10n.tr("Quit Cra"), #selector(NSApplication.terminate(_:)), "q", beforePage: true))
-        menubar.addItem(submenu: appMenu, title: "Cra")
+        menubar.addItem(submenu: appMenu, title: ForkIdentity.appName)
 
         // Arc's File menu, its sections and rows (FileMenu, #279).
         let file = NSMenu(title: L10n.tr("File"))
@@ -4115,7 +4115,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             .applicationName: L10n.tr("Cra"),
             .applicationVersion: version,
             .version: "\(build) · Chromium \(CraEngineRuntime.chromiumVersion())",
-        ].merging(ForkIdentity.isRunning ? [.credits: NSAttributedString(string: ForkIdentity.credit)] : [:]) { $1 })
+        ].merging(ForkIdentity.wearsItsLook ? [.credits: NSAttributedString(string: ForkIdentity.credit)] : [:]) { $1 })
     }
 }
 

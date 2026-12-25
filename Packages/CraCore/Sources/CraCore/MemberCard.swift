@@ -42,7 +42,7 @@ public struct MemberCard: Equatable, Sendable {
     /// The name on the card: macOS's full name for the user, or "Cra Member" when it has none.
     public static func displayName(_ fullName: String) -> String {
         let trimmed = fullName.split(whereSeparator: \.isWhitespace).joined(separator: " ")
-        return trimmed.isEmpty ? "Cra Member" : trimmed
+        return trimmed.isEmpty ? ForkIdentity.named("Cra Member") : trimmed
     }
 
     /// The early stamp first, then in the first year the months stamp (its latest milestone only), after it the
@@ -66,7 +66,7 @@ public struct MemberCard: Equatable, Sendable {
         "Soggy", "Breezy", "Mellow", "Plucky", "Dapper", "Nimble", "Jolly", "Snappy", "Zesty", "Spry", "Tidy", "Wild",
     ]
     static let nouns = [
-        "Crab", "Wanderer", "Navigator", "Explorer", "Voyager", "Pilot", "Tabkeeper", "Hermit", "Drifter", "Skipper",
+        ForkIdentity.wearsItsLook ? "Fossil" : "Crab", "Wanderer", "Navigator", "Explorer", "Voyager", "Pilot", "Tabkeeper", "Hermit", "Drifter", "Skipper",
         "Captain", "Scout", "Ranger", "Sailor", "Nomad", "Pioneer", "Lookout", "Beachcomber", "Diver", "Surfer",
     ]
 
@@ -104,7 +104,10 @@ public struct MemberCard: Equatable, Sendable {
 /// link the app opens (SiteLinks), so the site's analytics see it under the "share" campaign. Nothing is sent by Cra:
 /// the user copies the link or hands it to the system share menu.
 public enum ShareCra {
-    public static var message: String { L10n.tr("Here’s a link to download Cra, the browser I was telling you about!") }
+    public static var message: String {
+        // The fork's link goes to its source, which has nothing to download.
+        ForkIdentity.wearsItsLook ? L10n.tr("Here’s Cra, the browser I was telling you about!") : L10n.tr("Here’s a link to download Cra, the browser I was telling you about!")
+    }
     public static var link: String { SiteLinks.tagged("https://crabrowser.app/move-from-arc", from: .share) }
     /// The app menu's and the command bar's row, as Arc's app menu reads "Share Arc".
     public static let menuTitle = L10n.key("Share Cra")

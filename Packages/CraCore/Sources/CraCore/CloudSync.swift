@@ -64,7 +64,7 @@ public enum CloudSyncAvailability: Equatable, Sendable {
         case .available: return .cloudKit
         case .noAccount: return .unavailable(L10n.tr("Sign in to iCloud in System Settings to sync this way."))
         case .restricted: return .unavailable("iCloud is restricted on this Mac, by its administrator or Screen Time.")
-        case .temporarilyUnavailable, .couldNotDetermine: return .unavailable("iCloud can't be reached right now. Cra tries again by itself.")
+        case .temporarilyUnavailable, .couldNotDetermine: return .unavailable(ForkIdentity.named("iCloud can't be reached right now. Cra tries again by itself."))
         }
     }
 }
@@ -566,9 +566,9 @@ public enum CloudSyncFailure: Equatable, Sendable {
         case .storageFull:
             return L10n.tr("Your iCloud storage is full, so Sync with iCloud can't save. Free up space or get more in System Settings ▸ Apple Account ▸ iCloud.")
         case .notSignedIn:
-            return "iCloud didn't let Cra in, so Sync with iCloud can't save. Check that you're signed in to iCloud in System Settings."
+            return ForkIdentity.named("iCloud didn't let Cra in, so Sync with iCloud can't save. Check that you're signed in to iCloud in System Settings.")
         case .rateLimited:
-            return "iCloud asked Cra to wait a little, so Sync with iCloud tries again in a few minutes by itself."
+            return ForkIdentity.named("iCloud asked Cra to wait a little, so Sync with iCloud tries again in a few minutes by itself.")
         case .tooMuchAtOnce:
             return L10n.tr("So much changed at once that iCloud can't take it in one go, so Sync with iCloud can't send it.")
         case .transient, .onThisMac:
@@ -633,7 +633,7 @@ public struct CloudSyncDetails: Equatable, Sendable {
 
     /// Copy Report: the rows as plain text, one per line.
     public func report(date: (Date) -> String) -> String {
-        (["Cra: Sync with iCloud (CloudKit)"] + rows(date: date).map { "\($0.label): \($0.value)" }).joined(separator: "\n") + "\n"
+        (["\(ForkIdentity.appName): Sync with iCloud (CloudKit)"] + rows(date: date).map { "\($0.label): \($0.value)" }).joined(separator: "\n") + "\n"
     }
 
     /// The same fields for `cra://debug?sync=`: one word each, dates as seconds since 1970.
@@ -653,7 +653,7 @@ public struct CloudSyncDetails: Equatable, Sendable {
         case .idle: return L10n.tr("Nothing to send or get")
         case .waiting: return L10n.tr("Waited for a bundle still being written or fetched")
         case .failed: return L10n.tr("Failed")
-        case .rateLimited: return "iCloud asked Cra to wait"
+        case .rateLimited: return ForkIdentity.named("iCloud asked Cra to wait")
         }
     }
 

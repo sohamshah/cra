@@ -1471,7 +1471,7 @@ extension SettingsSyncService {
                 // Import copied them: one lacking now went from this Mac since.
                 let names = copies.compactMap { if case .take(_, _, let target, _) = $0 { target.lastPathComponent } else { nil } }
                 throw CocoaError(.fileNoSuchFile, userInfo: [NSLocalizedDescriptionKey:
-                    "The picture \(names.joined(separator: ", ")) went from this Mac while Cra imported it. Import again to copy it."])
+                    "The picture \(names.joined(separator: ", ")) went from this Mac while \(ForkIdentity.appName) imported it. Import again to copy it."])
             }
             // Applied again once they are copied.
             picturesOffMain(copies) { [weak self] failed in

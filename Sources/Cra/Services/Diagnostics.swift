@@ -78,7 +78,7 @@ enum Diagnostics {
             f.dateFormat = "yyyy-MM-dd HH.mm"
             return f.string(from: Date())
         }()
-        let name = "Cra Diagnostics \(stamp)"
+        let name = "\(ForkIdentity.appName) Diagnostics \(stamp)"
         guard let destination = chosen ?? askWhere(name + ".zip") else { return }
 
         let fm = FileManager.default
@@ -175,7 +175,7 @@ enum Diagnostics {
         // Chromium switches part of its window tracking off under Stage Manager (crbug 448103577).
         let stageManager = UserDefaults.standard.persistentDomain(forName: "com.apple.WindowManager")?["GloballyEnabled"] as? Bool ?? false
         var lines = [
-            "Cra \(info?["CFBundleShortVersionString"] as? String ?? "?") (\(info?["CFBundleVersion"] as? String ?? "?"))",
+            "\(ForkIdentity.appName) \(info?["CFBundleShortVersionString"] as? String ?? "?") (\(info?["CFBundleVersion"] as? String ?? "?"))",
             EngineVersion.label(chromium: CraEngineRuntime.chromiumVersion()),
             "macOS \(os.majorVersion).\(os.minorVersion).\(os.patchVersion), \(String(cString: model)), \(ProcessInfo.processInfo.physicalMemory >> 30) GB, \(ProcessInfo.processInfo.activeProcessorCount) cores",
             DisplayDiagnostics.summary(displays),
@@ -183,7 +183,7 @@ enum Diagnostics {
             // The sidebar goes opaque under it, like AppKit's materials (GitHub #156).
             "Reduce transparency: \(NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency ? "on" : "off"), increase contrast: \(NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast ? "on" : "off")",
             "Running from: \(Bundle.main.bundlePath)",
-            "Up for: \(Int(ProcessInfo.processInfo.systemUptime / 60)) min (Mac), \(Int(-(NSRunningApplication.current.launchDate ?? Date()).timeIntervalSinceNow / 60)) min (Cra)",
+            "Up for: \(Int(ProcessInfo.processInfo.systemUptime / 60)) min (Mac), \(Int(-(NSRunningApplication.current.launchDate ?? Date()).timeIntervalSinceNow / 60)) min (\(ForkIdentity.appName))",
             "Embedded pages: \(EmbeddedPages.isEnabled), Chrome-style hosting: \(CraEngineRuntime.chromeHosting())",
             "Secure DNS: \(CraEngineRuntime.secureDNSMode().map { SecureDNS(mode: $0, templates: CraEngineRuntime.secureDNSTemplates() ?? "").line } ?? "unknown")",
             "",

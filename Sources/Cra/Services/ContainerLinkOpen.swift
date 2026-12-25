@@ -62,7 +62,7 @@ enum ContainerLinkOpen {
         }
         _ = done.wait(timeout: .now() + 30)
         if let failure {
-            FileHandle.standardError.write(Data("Cra: couldn’t hand the container link to Cra: \(failure.localizedDescription)\n".utf8))
+            FileHandle.standardError.write(Data("\(ForkIdentity.appName): couldn’t hand the container link to \(ForkIdentity.appName): \(failure.localizedDescription)\n".utf8))
             exit(1)
         }
         exit(0)
