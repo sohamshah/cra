@@ -134,6 +134,10 @@ CZECH = {"cs": {"a": "u", "u": "u", "em": "em"}, "sk": {"a": "u", "u": "e", "om"
 WORD = re.compile(r"(?<![A-Za-z])(?:Cra|Chromium(?!\s?OS))([a-z\u00df-\u017f]*)(['’]\w+|을|은|과|으로|이나|이라|이며|이)?")
 # The name with a menu's access key inside it, which upstream's rule didn't see.
 KEYED = re.compile(r"C(?=[a-z]*&)&?h?&?r?&?o?&?m?&?i?&?u?&?m")
+# One sentence says Chrome for the browser itself, not for Google's store or service: the offer on the certificate page.
+CHROMES = "Chrome's highest level of security"
+CHROME = re.compile(r"Chrom(?:e([a-z\u00df-\u017f]+|\u0bae\u0bbf\u0ba9\u0bcd)?|u|ovo)(?![A-Za-z])")
+CHROME_ENDINGS = {"fi": {"n": "in"}, "hr": {"ovu": "ovu"}, "ta": {"\u0bae\u0bbf\u0ba9\u0bcd": "-\u0b87\u0ba9\u0bcd"}}
 # Other words that begin with the name's letters.
 OTHERS = ("Crash", "Crayon", "Cratim", "Craft", "Crack", "Cram")
 CRA = re.compile(r"(?<![A-Za-z])Cra(?![a-z])")
@@ -171,6 +175,15 @@ def renamed(text, lang, strange=None, credit=False):
     return text
 
 
+def renamed_chrome(text, lang):
+    """The sentence in which Chrome is this browser, in any language."""
+    def word(m):
+        endings = {**ENDINGS.get(lang, {}), **CHROME_ENDINGS.get(lang, {}), None: m[0].removeprefix("Chrom").removeprefix("e")}
+        return NAME + endings.get(m[1], m[1])
+
+    return CHROME.sub(word, text).replace("Blas'un", "Blas'\u0131n")
+
+
 def with_company(text):
     """A line that names the copyright's holders, with this fork's beside them: MIT keeps The Cra Authors in it."""
     if "The Cra Authors" in text:
@@ -184,24 +197,30 @@ def with_company(text):
 
 
 def kinds(english):
-    """Which texts of the English pack credit the Chromium project, and which name the copyright's holders. The ids are
-    the same in every language."""
+    """Which texts of the English pack credit the Chromium project, which name the copyright's holders, and which call
+    this browser Chrome. The ids are the same in every language."""
     texts = {id: unpacked(v).decode("utf-8") for id, v in english.resources.items()}
     credits = {id for id, t in texts.items() if "open source project" in t and "Chromium" in t}
     holders = {id for id, t in texts.items() if "The Cra Authors" in t}
     if not credits or len(holders) != 2:
         raise Problem(f"{english.path}: expected the credit to Chromium and two lines with The Cra Authors, "
                       f"found {len(credits)} and {len(holders)}")
-    return credits, holders
+    chromes = {id for id, t in texts.items() if CHROMES in t or CHROMES.replace("Chrome", NAME) in t}
+    if len(chromes) != 1:
+        raise Problem(f"{english.path}: expected one text with \"{CHROMES}\", found {len(chromes)}")
+    return credits, holders, chromes
 
 
-def name_pack(path, credits, holders):
+def name_pack(path, credits, holders, chromes):
     """Names one language's pack: how many of its texts changed, and words that look like the name in a form not known."""
     pack, lang, changed, strange = Pack(path), language(path), 0, set()
     for id, value in pack.resources.items():
         if id in holders:
             text = value.decode("utf-8")
             new = text if COMPANY in text else with_company(text)
+        elif id in chromes:
+            text = unpacked(value).decode("utf-8")
+            new = renamed_chrome(text, lang)
         else:
             body = unpacked(value)
             if not re.search("Cra|Chromi|C[a-z]*&|क्रोमियम".encode(), body):
