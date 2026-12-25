@@ -7,6 +7,8 @@ budget rss=700 stalls50=10
 cra://open?url=${PAGE}?n=record
 expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
 cra://debug?settingsPane=shortcuts
+# The fork's Ask Blas About This Page takes a row above Capture Full Page's, so the list is taller by that row and more.
+cra://debug?settingsHeight=760
 wait 1
 cra://debug?shortcutsPane=open
 expect-log shortcuts pane open: width=684 face=1 recording=- drawn= marked=-$
