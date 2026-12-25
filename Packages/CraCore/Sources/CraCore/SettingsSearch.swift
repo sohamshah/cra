@@ -55,7 +55,30 @@ public struct SettingsEntry: Hashable, Sendable {
 }
 
 /// The index Settings search looks through.
-public enum SettingsIndex {}
+public enum SettingsIndex {
+    /// The entries whose rows this copy shows: all of them in Cra.
+    public static let shown: [SettingsEntry] = ForkIdentity.wearsItsLook ? own(entries) : entries
+
+    /// Without the rows that would do nothing in the fork: it has no update feed and no iCloud container, it sends no counts
+    /// or crash reports, and it has one icon. Its shell command goes by its own name.
+    static func own(_ entries: [SettingsEntry]) -> [SettingsEntry] {
+        entries.filter { e in
+            switch (e.tab, e.page) {
+            case (.system, .about): e.section != "Updates" && e.title != "Updates"
+            case (.privacy, _): !["Send anonymous data to Cra", "Show What’s Sent", "Share anonymous usage stats", "Crash reports"].contains(e.title)
+            case (.sync, _): !["Sync through CloudKit", "iCloud Settings…"].contains(e.title)
+            case (.design, .appIcon): !["Background", "Ready-made"].contains(e.title)
+            default: true
+            }
+        }.map { e in
+            guard e.title == craCommand else { return e }
+            return SettingsEntry(tab: e.tab, page: e.page, section: e.section, title: ownCommand, detail: e.detail, marked: e.marked,
+                                 keywords: e.keywords, sheet: e.sheet)
+        }
+    }
+    static let craCommand = "The cra command"
+    public static let ownCommand = "The \(ForkIdentity.command) command"
+}
 
 /// Settings search (Discussion #1089, not in Arc: Arc's Settings has no search field). Every word typed has to
 /// start a word somewhere in the entry (its title, detail, section, tab or keywords), so "dark" finds "Dark Mode" and
@@ -64,7 +87,7 @@ public enum SettingsIndex {}
 /// tabs, which rank above details and keywords; a title the whole query starts ranks first. In another language
 /// (#240) an entry is found by its English words and by its translation's.
 public enum SettingsSearch {
-    public static func results(for query: String, in entries: [SettingsEntry] = SettingsIndex.entries,
+    public static func results(for query: String, in entries: [SettingsEntry] = SettingsIndex.shown,
                                limit: Int = 60) -> [SettingsEntry] {
         let terms = words(query)
         guard !terms.isEmpty else { return [] }

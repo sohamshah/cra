@@ -19,7 +19,7 @@ public enum AppMenu {
     public static let sections: [[String]] = [
         ["settings", "shareCra", "setDefaultBrowser", "clearBrowsingData"],
         ["importData", "connectAgent", "checkForUpdates"],
-    ]
+    ].map { $0.filter { !ForkIdentity.absentCommands.contains($0) } }
     /// The section Services ▸ ends.
     public static let servicesAfterSection = 1
     public static let servicesTitle = "Services"

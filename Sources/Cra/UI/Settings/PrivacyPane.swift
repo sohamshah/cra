@@ -119,6 +119,7 @@ struct PrivacyPane: View {
                 SettingsPlainRow("Clear browsing data",
                                    detail: "Delete history, cookies and cache for this space’s profile.",
                                    trailing: { Button(L10n.tr("Clear…")) { actions.openURL(BrowsingDataClear.pageURL) } })
+                if !ForkIdentity.wearsItsLook {
                 SettingsCardDivider()
                 // Discussion #1282: one switch that stops everything Cra itself sends.
                 SettingsToggleRow("Send anonymous data to Cra",
@@ -151,6 +152,13 @@ struct PrivacyPane: View {
                     .fixedSize()
                     .disabled(!store.settings.sendAnonymousData)
                 }
+                }
+            }
+            // SharingService.mayReport is false in the fork, so there is nothing to switch off.
+            if ForkIdentity.wearsItsLook {
+                SettingsFootnote("Cra sends no counts, no usage stats and no crash reports.")
+                Link(L10n.tr("How Cra handles your data"), destination: URL(string: SiteLinks.tagged("https://crabrowser.app/privacy", from: .privacy))!)
+                    .settingsLinkButton().font(.system(size: Design.TypeSize.caption)).padding(.leading, SettingsMetrics.cardRowInset).padding(.top, 6)
             }
         }
         .sheet(isPresented: $blockLists.isShown, onDismiss: { blockLists.draft = nil }) {

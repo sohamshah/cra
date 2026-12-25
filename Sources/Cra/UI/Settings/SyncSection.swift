@@ -36,6 +36,7 @@ struct SyncSection: View {
     @ViewBuilder private var content: some View {
         SettingsHeader("Sync")
         SettingsFeatureCard {
+            if offersICloud {
             SettingsPlainRow(SettingsTab.syncSwitch,
                                detail: sync.iCloudAvailable
                                    ? (sync.cloudAvailability ?? .documents).switchDetail
@@ -62,8 +63,9 @@ struct SyncSection: View {
                     Text(note).foregroundStyle(.settingsMuted).fixedSize(horizontal: false, vertical: true)
                 }
             }
+            }
             if case .folder(let path)? = sync.location {
-                SettingsCardDivider()
+                if offersICloud { SettingsCardDivider() }
                 SettingsCardRow {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(L10n.tr("Sync folder")).font(.system(size: 13))
@@ -74,9 +76,10 @@ struct SyncSection: View {
                     Button(L10n.tr("Stop Syncing")) { sync.disable() }
                 }
             } else if sync.location == nil {
-                SettingsCardDivider()
+                if offersICloud { SettingsCardDivider() }
                 SettingsCardRow {
-                    Text(L10n.tr("Or sync through a folder in Dropbox, OneDrive or a similar service")).font(.system(size: 13))
+                    Text(offersICloud ? L10n.tr("Or sync through a folder in Dropbox, OneDrive or a similar service")
+                         : L10n.tr("Sync through a folder in iCloud Drive, Dropbox, OneDrive or a similar service")).font(.system(size: 13))
                 } trailing: {
                     Button(L10n.tr("Use a Folder…")) { chooseFolder() }
                 }
@@ -107,6 +110,9 @@ struct SyncSection: View {
         }
         SettingsFootnote(notice ?? L10n.tr("Spaces, tabs, settings and shortcuts sync. Logins and history stay on each Mac."))
     }
+
+    /// The fork isn't signed for an iCloud container, so neither of Cra's two ways through iCloud can start in it.
+    private var offersICloud: Bool { !ForkIdentity.wearsItsLook || sync.cloudKitSwitch.signed || sync.location == .iCloud }
 
     static let appleAccountSettings = URL(string: "x-apple.systempreferences:com.apple.systempreferences.AppleIDSettings")!
 

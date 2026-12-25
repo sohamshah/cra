@@ -42,7 +42,9 @@ public enum PasskeyAccess: Equatable, Sendable {
     public var explanation: String {
         switch self {
         case .needsEntitlement:
-            return L10n.tr("This copy can’t use the Mac’s passkeys. Cra from crabrowser.app can.")
+            return ForkIdentity.wearsItsLook
+                ? L10n.tr("Cra can’t use the Mac’s passkeys. macOS keeps them for browsers that Apple has approved.")
+                : L10n.tr("This copy can’t use the Mac’s passkeys. Cra from crabrowser.app can.")
         case .notSetUp:
             return L10n.tr("Set up a passkey app in System Settings ▸ AutoFill & Passwords.")
         case .notAsked:

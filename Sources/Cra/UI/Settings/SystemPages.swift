@@ -33,13 +33,21 @@ struct SystemAboutPage: View {
                             .font(.system(size: 12)).foregroundStyle(.settingsMuted)
                         Text(AppPaths.supportDir.path).font(.system(size: 11)).foregroundStyle(.settingsMuted)
                             .textSelection(.enabled)
+                        if ForkIdentity.wearsItsLook {
+                            Text(verbatim: ForkIdentity.credit).font(.system(size: Design.TypeSize.caption)).foregroundStyle(.settingsMuted).textSelection(.enabled)
+                        }
                     }
                     Spacer(minLength: 0)
+                    if ForkIdentity.wearsItsLook, let source = URL(string: ForkIdentity.home) {
+                        Link(L10n.tr("Source on GitHub"), destination: source).settingsLinkButton().font(.system(size: Design.TypeSize.tooltip))
+                    }
                 }
                 .padding(14)
             }
             .settingsSearchTarget("About")
 
+            // The fork has no update feed: a new version is one you build (scripts/blas.sh).
+            if !ForkIdentity.wearsItsLook {
             SettingsHeader("Updates").padding(.top, 20)
             SettingsFeatureCard {
                 // Arc's General ▸ "Automatically update my Arc".
@@ -76,6 +84,7 @@ struct SystemAboutPage: View {
                     }
                 }
                 .onAppear { updater.lookUpStable() }
+            }
             }
 
             // Cra opening and quitting, past General's default browser, login and restored windows: Arc's General (Warn

@@ -38,10 +38,25 @@ public enum SiteLinks {
         guard var parts = URLComponents(string: url), parts.scheme == "https",
               let host = parts.host?.lowercased(), host == "crabrowser.app" || host == "www.crabrowser.app"
         else { return url }
+        if ForkIdentity.wearsItsLook { return own(parts.path) }
         let kept = (parts.queryItems ?? []).filter { $0.name != "utm_source" && $0.name != "utm_campaign" }
         parts.queryItems = kept + [URLQueryItem(name: "utm_source", value: source), URLQueryItem(name: "utm_campaign", value: origin.rawValue)]
         return parts.string ?? url
     }
+
+    /// What this fork opens in place of a page of Cra's site: its own docs and its own source. Nothing counts these visits.
+    static func own(_ path: String) -> String {
+        switch path {
+        case "/help": guide("blas.md", in: ForkIdentity.home)
+        case "/help/protected-media": guide("protected-media.md", in: ForkIdentity.home)
+        case "/privacy": guide("blas.md", in: ForkIdentity.home) + "#what-is-kept-and-what-leaves-the-mac"
+        case "/release-notes": ForkIdentity.home + "/commits/main"
+        default: ForkIdentity.home
+        }
+    }
+
+    /// A file of docs/ in this copy's repository.
+    public static func guide(_ file: String, in repository: String = ForkIdentity.repository) -> String { "\(repository)/blob/main/docs/\(file)" }
 }
 
 /// Help's links, in the order the menu shows them. A link with no URL is a command the app adds
@@ -56,7 +71,16 @@ public enum HelpMenuLinks {
     /// The Cra Discord server's permanent invite (lands in #general).
     public static let discord = "https://discord.gg/nQMSBTgFRy"
 
-    public static let all: [Link] = [
+    /// The fork has no Discord server, sponsors or issue list of its own, and Cra's aren't the place to ask about it.
+    public static let all: [Link] = ForkIdentity.wearsItsLook ? own : cras
+
+    static let own: [Link] = [
+        Link(title: L10n.tr("Cra Help"), url: SiteLinks.own("/help")),
+        Link(title: L10n.tr("Release Notes"), url: nil),
+        Link(title: L10n.tr("Source on GitHub"), url: ForkIdentity.home),
+    ]
+
+    static let cras: [Link] = [
         Link(title: L10n.tr("Cra Help"), url: SiteLinks.tagged("https://crabrowser.app/help", from: .helpMenu)),
         Link(title: L10n.tr("Release Notes"), url: nil),
         Link(title: L10n.tr("Report an Issue…"), url: "https://github.com/crabrowser/cra/issues"),

@@ -89,7 +89,7 @@ struct AirTrafficControlView: View {
                 }
                 .labelsHidden()
                 .frame(width: 110)
-                TextField(L10n.tr("URL"), text: binding(id, \.text), prompt: Text("crabrowser.app"))
+                TextField(L10n.tr("URL"), text: binding(id, \.text), prompt: Text(ForkIdentity.exampleHost))
                     .settingsField()
                     .focused($focusedRoute, equals: id)
                     .frame(width: 210)

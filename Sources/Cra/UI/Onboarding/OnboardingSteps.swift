@@ -105,7 +105,12 @@ extension PrivacyStep {
         let isOn: ReferenceWritableKeyPath<ImportFlowModel, Bool>
     }
 
+    /// Without the last where nothing is ever sent (SharingService.mayReport is false in the fork).
     static var rows: [Row] {
+        ForkIdentity.wearsItsLook ? allRows.filter { $0.id != "sharing" } : allRows
+    }
+
+    private static var allRows: [Row] {
         [Row(id: "adaway", symbol: "hand.raised.fill", title: L10n.tr("Enable AdAway"),
              caption: L10n.tr("Block ads and trackers with an offline list."), isOn: \.adAwayEnabled),
          Row(id: "anudeep", symbol: "hand.raised.fill", title: L10n.tr("Enable Anudeep’s Blacklist"),

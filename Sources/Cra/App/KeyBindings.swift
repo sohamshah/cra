@@ -493,7 +493,7 @@ extension KeyBindingRegistry {
                                  "custom filters"], symbol: "hand.raised"),
             // Arc's app menu: Share Arc, its "Share Arc with a friend" sheet (AppMenu, ShareCra).
             KeyAction(id: "shareCra", name: ShareCra.menuTitle, section: .app, shortcuts: [],
-                      triggers: ["share cra", "invite", "invite a friend", "gift", "tell a friend", "refer a friend", "share with a friend"],
+                      triggers: ["share \(ForkIdentity.appName.lowercased())", "invite", "invite a friend", "gift", "tell a friend", "refer a friend", "share with a friend"],
                       symbol: "gift"),
             // Arc's app menu shows ⌘♡ beside it, a glyph no key types (see buildMenus).
             KeyAction(id: "setDefaultBrowser", name: L10n.key("Set as Default Browser"), section: .app, shortcuts: [], triggers: ["default browser"]),
@@ -516,7 +516,7 @@ extension KeyBindingRegistry {
                       triggers: ["shortcuts", "keyboard shortcuts", "hotkeys"], symbol: "keyboard"),
             // Arc's Release Notes row and its command-bar keywords (MainMenu.nib, resourcesReleaseNotes, #1025).
             KeyAction(id: "releaseNotes", name: L10n.key("Release Notes"), section: .help, shortcuts: [],
-                      triggers: ["release notes", "changelog", "whats new", "what's new", "cra updates"], symbol: "clock"),
+                      triggers: ["release notes", "changelog", "whats new", "what's new", "\(ForkIdentity.appName.lowercased()) updates"], symbol: "clock"),
             // Arc: Help ▸ Troubleshooting ▸ Reveal Arc Data, Copy Arc Info.
             KeyAction(id: "revealData", name: L10n.key("Reveal Cra Data"), section: .help, shortcuts: [], triggers: ["data folder", "reveal data"]),
             KeyAction(id: "copyAppInfo", name: L10n.key("Copy Cra Info"), section: .help, shortcuts: [], triggers: ["version", "copy info"]),
@@ -539,7 +539,7 @@ extension KeyBindingRegistry {
             list.append(KeyAction(id: "moveTabToSpace\(n)", name: L10n.key("Move Tab to Space \(n)"), section: .spaces,
                                   shortcuts: [Shortcut("\(n)", [.command, .control])], inCommandBar: false))
         }
-        return list
+        return ForkIdentity.absentCommands.isEmpty ? list : list.filter { !ForkIdentity.absentCommands.contains($0.id) }
     }()
 }
 

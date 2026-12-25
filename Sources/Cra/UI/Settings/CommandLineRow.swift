@@ -9,20 +9,29 @@ struct CommandLineRow: View {
     @State private var report: MCPCommandLineSetup.Report?
 
     var body: some View {
-        SettingsPlainRow("The cra command",
-                         detail: "Lets agents without MCP drive Cra from the shell.") {
-            Button(word) { install() }
-                .disabled(state == .current)
-        } below: {
-            if let report {
-                Text(report.message)
-                    .font(.system(size: 11))
-                    .foregroundStyle(report.ok ? Color.settingsMuted : Color.settingsProblem)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .textSelection(.enabled)
+        Group {
+            if ForkIdentity.wearsItsLook {
+                SettingsPlainRow(SettingsIndex.ownCommand, detail: "Lets agents without MCP drive Cra from the shell.") { button } below: { answer }
+            } else {
+                SettingsPlainRow("The cra command", detail: "Lets agents without MCP drive Cra from the shell.") { button } below: { answer }
             }
         }
         .onAppear { state = MCPCommandLineSetup.state() }
+    }
+
+    private var button: some View {
+        Button(word) { install() }
+            .disabled(state == .current)
+    }
+
+    @ViewBuilder private var answer: some View {
+        if let report {
+            Text(report.message)
+                .font(.system(size: 11))
+                .foregroundStyle(report.ok ? Color.settingsMuted : Color.settingsProblem)
+                .fixedSize(horizontal: false, vertical: true)
+                .textSelection(.enabled)
+        }
     }
 
     private var word: String {
