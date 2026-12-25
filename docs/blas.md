@@ -113,6 +113,31 @@ The rest of the browser wears the same look: the command bar, the open tab, menu
 
 `BlasMarks` marks text with the CSS Custom Highlight API from Cra's isolated world. It adds no elements to the page. A selection and the document differ in spaces, line ends and capitals, so the search for a saved text ignores them. The words before a highlight are kept with it, to find the right one when a text stands on the page more than once.
 
+### The engine's pages
+
+History, settings, downloads, extensions, bookmarks, passwords, flags and the error pages belong to Chromium. The engine comes built, with Cra's name and icon in its resource packs. `scripts/blas-packs.py` rewrites those packs in the app's own copy of the framework. `scripts/build.sh` runs it before it signs the app, and only for Blas. A development copy keeps the engine's packs.
+
+The script does these things, in this order:
+
+- **Name.** It puts *Blas* in the texts of every language, with the endings that the language uses. The credit to the Chromium project stays. The copyright lines name Blas Labs and The Cra Authors.
+- **Icon.** It replaces Cra's icon at each size, and Chrome's sign at the top of a dark page. Small blue signs get the muted tone.
+- **Drawings.** Blue becomes clay, and the other colours become stone. Red stays, because it warns. The logos of Chromium and Google stay as they are.
+- **Look.** It adds `resources/blas/palette.css` and `pages.css` to the end of Chromium's `md_colors.css`, which the pages load first. The error pages can load no file, so each one gets `palette.css` and `errors.css` inside it. The page for a dangerous site keeps its red.
+- **Scripts.** Some corners and font weights are written inside the scripts of the pages, where a stylesheet cannot reach. `scripts/blas_page_scripts.py` has a table of exact texts, and how often each one occurs. It changes only CSS values, one sentence and one sign.
+
+Blas Slip needs an address that the pages may load, and a pack cannot get a new one. The font takes the place of `checkbox_black.png`, a picture that no page uses. The two fonts follow the weight of a text: from 500 it is Blas Slip, and below 500 it is the Mac's own font.
+
+The script stops the build when a page, a stylesheet or a text is not where it expects it. After a new engine, read its message, look at that page and correct the table or the list that it names. A second run changes nothing. This command lists what still says Cra or shows its icon:
+
+```sh
+scripts/blas-packs.py --check "build/Blas/Blas.app/Contents/Frameworks/Cra Framework.framework/Versions/Current/Resources"
+```
+
+Two names stay on these pages:
+
+- *Managed by Cra*, on an extension that you share between profiles. It is compiled into the framework, and the page compares it.
+- *Chrome*, where Chromium's own texts say it. Many of them name a store or a service of Google. Only the offer on the certificate page changes, because it means this browser.
+
 ## The name
 
 `ForkIdentity` (CraCore) has the name, the links and the credit. A new text needs no work, because `L10n` puts *Blas* where the text says *Cra*. A text that `L10n` does not look up must use `ForkIdentity.appName` or `ForkIdentity.named(…)`. `scripts/name-app.py` does the same for the texts in `Info.plist` and in the AppleScript dictionary when `scripts/build.sh` makes the app.
@@ -186,6 +211,7 @@ These choices keep the memory cheap on a library of tens of thousands of pages. 
 ```sh
 swift test --package-path Packages/BlasKit --scratch-path .build/blaskit
 scripts/test-blas-adopt.sh
+scripts/test-blas-packs.sh                       # the engine's pages, on made-up packs
 scripts/test-fork-names.sh                       # no text says Cra without a reason
 scripts/test-fork-names.sh build/Blas/Blas.app   # and nothing in a built app
 CRA_APP=$PWD/build/CraDev.app scripts/scenario.sh blas
