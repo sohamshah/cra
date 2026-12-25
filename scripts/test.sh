@@ -61,6 +61,7 @@ suite "Release entitlements (passkeys, sync)" scripts/test-entitlements.sh
 suite "SwiftPM bin folder, asked once" scripts/test-swift-bin-path.sh
 suite "Dev app (dev.sh on the engine)" scripts/test-dev-app.sh
 suite "Back-deployed Date operators (crash-date-compare-27-2-beta)" scripts/test-weak-imports.sh
+suite "This fork's own name (docs/blas.md)" scripts/test-fork-names.sh
 suite "Scenario files" scripts/test-scenario-files.sh
 suite "Scenario helpers, built once" scripts/test-scenario-helper.sh
 suite "Scenario runs stop when the Mac starts no Cra" scripts/test-scenario-wedge.sh

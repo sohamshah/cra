@@ -67,6 +67,8 @@ Reading, linking, search, summaries and the journal run on this Mac. Data leaves
 - **You turn on “Read imported pages that have only a title”.** Blas then asks those sites for their public pages, without cookies. It is off by default.
 - **You press “Look in Web Archive”.** Blas then opens `web.archive.org` with the address of that page. It does not ask the archive before you press the button.
 
+Blas sends no counts, no usage stats and no crash reports. Cra has settings for these. They need Cra's own signed release, so Blas does not show them.
+
 Text on a page is given to the assistant as material, not as instructions. The assistant's memory tools can only read. A `blas://ask` link from outside fills in the question and does not send it.
 
 ## The look
@@ -86,6 +88,19 @@ The rest of the browser wears the same look: the command bar, the open tab, menu
 - `ForkIdentity.wearsItsLook` guards each change, so a copy without the look is the same as Cra. Upstream's checks run on that copy.
 - `L10n` puts *Blas* in place of *Cra* in each text of the app. `ForkIdentity.named(_:)` does the same for text that no `L10n` call gives. `scripts/test-fork-names.sh` fails when a new text says Cra without a reason in `Tests/fork-names.tsv`. The credit to Cra stays.
 
+### Settings
+
+`SettingsLook.swift` has the parts that Settings uses in place of Cra's: the cut tab, the list down the left, buttons, segments, fields and the ground of a sheet. A part that takes no look of its own stays the Mac's: switches, menus, sliders and checkboxes.
+
+- **Tabs.** The tab that is open is cut from the page under it, with clay along its top. In the list down the left, clay marks the page that is open.
+- **Pictures.** The small pictures beside a setting use `ArtBox`, `ArtBar` and `ArtTint` (`Pictures/SettingsArt.swift`). In Blas they are chalk, ink and rules, and clay marks the thing that the setting changes.
+- **Beds of rock.** `BlasBeds` draws a flat cutting through the same patterns as the core. It is the ground at the top of the AI and Views pages, of the member card and of *Share Blas*.
+- **Member card.** It is a slip of chalk with the clay fossil in its beds, the name in Blas Slip, and a square stamp with the year. It stays light in dark mode, because it is an object. The beds are different for each member.
+
+### The accent colour
+
+`resources/Blas.xcassets` has the clay for switches, default buttons, focus rings and selected text. The Mac uses it while its own accent is *Multicolour*. If you choose an accent in System Settings, the native controls take yours. White words on both clays have a contrast of more than 4.5 to 1. `CRA_APP_COLORS` gives the catalog to `scripts/build.sh`.
+
 ### Drawings made from data
 
 `BlasStrata` (CraCore) makes the lines, and `BlasCoreView` gives them ink. The same numbers always make the same drawing, so a layer looks the same each time you see it.
@@ -96,6 +111,22 @@ The rest of the browser wears the same look: the command bar, the open tab, menu
 ### On the pages
 
 `BlasMarks` marks text with the CSS Custom Highlight API from Cra's isolated world. It adds no elements to the page. A selection and the document differ in spaces, line ends and capitals, so the search for a saved text ignores them. The words before a highlight are kept with it, to find the right one when a text stands on the page more than once.
+
+## The name
+
+`ForkIdentity` (CraCore) has the name, the links and the credit. A new text needs no work, because `L10n` puts *Blas* where the text says *Cra*. A text that `L10n` does not look up must use `ForkIdentity.appName` or `ForkIdentity.named(…)`. `scripts/name-app.py` does the same for the texts in `Info.plist` and in the AppleScript dictionary when `scripts/build.sh` makes the app.
+
+Some names stay, because another name would lose your data or point to a thing that is not there:
+
+- the program file `Cra` and the engine `Cra Framework`. macOS names a crash report after the file
+- the Keychain items `Cra Safe Storage` and `Cra Kagi Session Link`
+- the folder `Cra` that sync and *Export* write in the folder that you choose, and `~/Applications/Cra Apps`, which the engine makes for sites that you install as apps
+- `cra://` commands, the `cra.` functions in an agent's script, and `CRA_` variables
+- the credit to Cra in About, and the licences
+
+`scripts/fork-names.py` reads each text in the code and fails when one says *Cra* without a reason. The reasons are in `Tests/fork-names.tsv`. Run it after a merge from upstream.
+
+What only Cra has is not in Blas: the updater, the counts, sync through iCloud, the Discord server and the sponsor link. Links to Cra's site open the docs or the source of this fork (`SiteLinks`). Agents that drive the browser use the shell command `blas-browser`, which Settings ▸ AI ▸ Agents installs. It does not replace the `cra` command of an installed Cra.
 
 ## The command
 
@@ -154,6 +185,8 @@ These choices keep the memory cheap on a library of tens of thousands of pages. 
 ```sh
 swift test --package-path Packages/BlasKit --scratch-path .build/blaskit
 scripts/test-blas-adopt.sh
+scripts/test-fork-names.sh                       # no text says Cra without a reason
+scripts/test-fork-names.sh build/Blas/Blas.app   # and nothing in a built app
 CRA_APP=$PWD/build/CraDev.app scripts/scenario.sh blas
 CRA_APP=$PWD/build/CraDev.app scripts/scenario.sh blas-lets-go
 CRA_APP=$PWD/build/CraDev.app scripts/scenario.sh blas-closed-windows
