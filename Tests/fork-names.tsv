@@ -1,0 +1,39 @@
+# Text that keeps Cra's name in Blas (scripts/fork-names.py): file, text (or * for all of a file's), why, with tabs between.
+Sources/Cra/App/AppDelegate.swift	no app opened after its launcher started Cra	the log
+Sources/Cra/App/AppDelegate.swift	Cra	the module's name in a stack
+Sources/Cra/App/EngineFramework.swift	*	the engine's file name
+Sources/Cra/Services/BrowserManager.swift	*	the log
+Sources/Cra/Services/ChromiumFilterLists.swift	*	a native messaging manifest, which nobody opens
+Sources/Cra/Services/CraLog.swift	*	the log
+Sources/Cra/Services/InstalledApps.swift	Cra Apps.localized	the folder the engine writes web apps to
+Sources/Cra/Services/MCPCommandLineSetup.swift	*	named as one message in install(agentsEnabled:)
+Sources/Cra/Services/MCPServer.swift	*	named where it leaves (MCPProtocol.error, MCPProtocol.content)
+Sources/Cra/Services/MCPServer+Repl.swift	*	named where it leaves (MCPProtocol.content)
+Sources/Cra/Services/SafeStorage.swift	*	the Keychain item: another name would lose saved sign-ins
+Sources/Cra/Services/StagedUpdateFiles.swift	*	the engine's file name
+Sources/Cra/UI/BrandMark.swift	*	Cra's mark, which BrandMark.own replaces
+Sources/Cra/UI/PortraitCapturePopover.swift	cra-mark-mono	Cra's mark, where the look isn't worn
+Sources/Cra/UI/Overlays.swift	*	a scenario's readout
+Sources/Cra/UI/Design/DesignGalleryWindow.swift	*	upstream's gallery of its design system, a debug window
+Sources/Cra/UI/Settings/LinksPane.swift	crabrowser.app	Cra's picture, where the look isn't worn
+Sources/Cra/UI/Settings/MemberCardView.swift	CRA	Cra's card, where the look isn't worn
+Sources/Cra/UI/Windows/FloatingSidebar.swift	*	a scenario's readout
+Sources/Cra/UI/Windows/LittleLinkPreview.swift	*	a scenario's readout
+Sources/Cra/UI/Windows/MainWindowController+PageWindows.swift	*	a scenario's readout
+Sources/Cra/UI/Windows/MainWindowController+WindowDelegate.swift	*	the log
+Packages/CraCore/Sources/CraCore/BlocklistRules.swift	*	the first line of a cached file: another one would fetch every list again
+Packages/CraCore/Sources/CraCore/CustomBlocklists.swift	*	the first line of a cached file
+Packages/CraCore/Sources/CraCore/DiagnosticsRedaction.swift	*	macOS names a crash report after the program's file, which is Cra in both
+Packages/CraCore/Sources/CraCore/ForkIdentity.swift	*	the credit, and Cra's side of each pair
+Packages/CraCore/Sources/CraCore/KagiSessionLink.swift	*	the Keychain item: another name would lose the link
+Packages/CraCore/Sources/CraCore/MCPCommandLine.swift	*	named in Failure, Report, usage and skill; the client's name is what an approval is kept by
+Packages/CraCore/Sources/CraCore/MCPCommandLineInstall.swift	*	how it knows a script it wrote before
+Packages/CraCore/Sources/CraCore/MCPProtocol.swift	*	named in tool(), error() and content()
+Packages/CraCore/Sources/CraCore/MCPSession.swift	*	named in instructions(allowsRepl:replOnly:)
+Packages/CraCore/Sources/CraCore/MemberCard.swift	Crab	Fossil in Blas
+Packages/CraCore/Sources/CraCore/Sharing.swift	https://crabrowser.app	Cra's server: Blas sends it nothing (Sharing.mayReport)
+Packages/CraCore/Sources/CraCore/Sharing.swift	Cra-	macOS names a crash report after the program's file, which is Cra in both
+Packages/CraCore/Sources/CraCore/SiteLinks.swift	*	Cra's side of each pair (SiteLinks.own, HelpMenuLinks.own)
+Packages/CraCore/Sources/CraCore/UpdateChangelog.swift	*	the updater, which needs a feed that Blas doesn't have
+Packages/CraCore/Sources/CraCore/UpdatePrewarm.swift	*	the engine's file name
+Packages/CraCore/Sources/CraCore/UpdatedCardRows.swift	*	goes through SiteLinks.tagged
