@@ -219,6 +219,11 @@ private struct FilterTextEditor: NSViewRepresentable {
         view.string = text
         view.font = .monospacedSystemFont(ofSize: NSFont.systemFontSize, weight: .regular)
         view.isRichText = false
+        if ForkIdentity.wearsItsLook {
+            view.backgroundColor = .blas(.canvas)
+            view.textColor = .blas(.ink)
+            scroll.borderType = .lineBorder
+        }
         view.allowsUndo = true
         view.isAutomaticQuoteSubstitutionEnabled = false
         view.isAutomaticDashSubstitutionEnabled = false

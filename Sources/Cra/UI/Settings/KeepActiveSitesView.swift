@@ -35,7 +35,7 @@ struct KeepActiveSitesView: View {
         VStack(spacing: 0) {
             HStack(spacing: 0) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(copy.title).font(.system(size: 13, weight: .bold))
+                    Text(copy.title).font(.heading(13, .bold))
                     Text(copy.subtitle)
                         .font(.system(size: 11)).foregroundStyle(.settingsMuted)
                 }

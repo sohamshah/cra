@@ -69,13 +69,16 @@ public struct L10nCatalog: @unchecked Sendable {
 
     private func named(_ text: String) -> String { appName.map { Self.named(text, $0) } ?? text }
 
-    /// `text` with `appName` for each "Cra" that is a word of its own.
+    /// `text` with `appName` for each "Cra" that is a word of its own. A folder's name stays, or the text would send its
+    /// reader to one that isn't there: “Cra” in quotes and …/Cra (SettingsSync.folderName), and Cra Apps, which the engine makes.
     static func named(_ text: String, _ appName: String) -> String {
         guard text.contains("Cra") else { return text }
         var out = "", rest = Substring(text)
         while let found = rest.range(of: "Cra") {
-            let inWord = rest[found.upperBound...].first?.isLetter == true || (rest[..<found.lowerBound].last ?? out.last)?.isLetter == true
-            out += rest[..<found.lowerBound] + (inWord ? "Cra" : appName)
+            let before = rest[..<found.lowerBound].last ?? out.last, after = rest[found.upperBound...]
+            let inWord = after.first?.isLetter == true || before?.isLetter == true
+            let isFolder = before.map("“«「/".contains) == true || after.hasPrefix(" Apps")
+            out += rest[..<found.lowerBound] + (inWord || isFolder ? "Cra" : appName)
             rest = rest[found.upperBound...]
         }
         return out + rest

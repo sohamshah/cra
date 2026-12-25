@@ -533,6 +533,9 @@ struct L10nTests {
             #expect(L10n.plural("Cra froze %lld times", one: "Cra froze once", 1) == "Blas froze once")
             #expect(L10n.plural("Cra froze %lld times", one: "Cra froze once", 3) == "Blas froze 3 times")
             #expect(L10n.lookup("name.of.cra", english: "Cra is on") == "Blas is on")
+            #expect(L10n.lookup("Cra keeps its files in a “Cra” folder") == "Blas keeps its files in a “Cra” folder")
+            #expect(L10n.lookup("Exported to ~/Desktop/Cra.") == "Exported to ~/Desktop/Cra.")
+            #expect(L10n.lookup("Applications ▸ Cra Apps") == "Applications ▸ Cra Apps")
         }
         #expect(L10n.tr("Quit Cra?") == "Quit Cra?")
     }
