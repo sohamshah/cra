@@ -73,7 +73,7 @@ Text on a page is given to the assistant as material, not as instructions. The a
 
 ## The look
 
-The identity is *Fossil + Slip*: a terracotta mark, chalk and kiln grounds, and Blas Slip, a typeface made from the lettering of the name, for headings and buttons. The rules and the files are in [brand/blas](../brand/blas/README.md). The values are in `BlasLook` (CraCore), and the views that use them are in `Sources/Cra/UI/Blas/BlasStyle.swift`.
+The identity is *Fossil + Slip*: a terracotta mark, chalk and kiln grounds, and Blas Slip, a typeface made from the lettering of the name, for headings and buttons. The rules and the files are in [brand/blas](../brand/blas/README.md). The values are in `BlasLook` (CraCore), and the views that use them are in `Sources/Cra/UI/Blas`: `BlasColors.swift` has the tones as colours, `BlasStyle.swift` the parts.
 
 Outside the Memory pages, Blas puts its own mark in the places where Cra has one: the home page, a New Tab row, dialogs, the menu bar, the first launch and the icon settings. `scripts/build.sh` gives the helper apps that show web notifications the name and icon of Blas. `ForkIdentity.wearsItsLook` decides this. The space editor starts with a page of nine glaze colours, and a new space takes one of them. A development copy keeps Cra's marks, because upstream's checks look for them. Start it with `CRA_BLAS_LOOK=1` to see the look of Blas.
 

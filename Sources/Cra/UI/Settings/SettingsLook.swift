@@ -37,16 +37,6 @@ extension View {
     }
 }
 
-extension Color {
-    static let settingsMuted = Color.look(.muted, .secondary)
-    /// What went wrong. Clay is the fork's one colour, and the words say that it is a problem.
-    static let settingsProblem = Color.look(.accent, .red)
-}
-extension ShapeStyle where Self == AnyShapeStyle {
-    /// `.secondary`. A text's own `.secondary` is half of its first colour, too faint on chalk and never the fork's muted ink.
-    static var settingsMuted: AnyShapeStyle { ForkIdentity.wearsItsLook ? AnyShapeStyle(Color.blas(.muted)) : AnyShapeStyle(.secondary) }
-}
-
 /// `BlasButton` at the sizes of Settings' rows.
 struct SettingsCutButton: ButtonStyle {
     var isMain = false

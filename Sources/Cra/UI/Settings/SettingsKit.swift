@@ -73,6 +73,13 @@ extension Color {
     static let settingsAccent = Color.look(.accent, Color(nsColor: .controlAccentColor))
     static let settingsWindow = Color(nsColor: SettingsPalette.window)
     static let settingsHairline = Color(nsColor: SettingsPalette.hairline)
+    static let settingsMuted = Color.look(.muted, .secondary)
+    /// What went wrong. Clay is the fork's one colour, and the words say that it is a problem.
+    static let settingsProblem = Color.look(.accent, .red)
+}
+extension ShapeStyle where Self == AnyShapeStyle {
+    /// `.secondary`. A text's own `.secondary` is half of its first colour, too faint on chalk and never the fork's muted ink.
+    static var settingsMuted: AnyShapeStyle { ForkIdentity.wearsItsLook ? AnyShapeStyle(Color.blas(.muted)) : AnyShapeStyle(.secondary) }
 }
 
 /// The macOS switch, small, in the system's accent colour, as Arc 1.17x's Settings use (#1772). Cra drew its own 36 × 16 pt

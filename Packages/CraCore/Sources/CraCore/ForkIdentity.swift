@@ -37,16 +37,3 @@ public enum ForkIdentity {
     /// Commands that do nothing in this copy: the fork has no update feed, so it can't look for one.
     public static let absentCommands: Set<String> = wearsItsLook ? ["checkForUpdates"] : []
 }
-
-/// What agents read about this copy: Cra's words, with the fork's name and its command in them (ForkIdentity). The script
-/// API (`cra.<tool>()`), the `CRA_…` settings and the program's own file (`Cra --cli`) go by the same name in both.
-extension MCPCommandLine {
-    static func own(_ text: String) -> String {
-        ForkIdentity.wearsItsLook ? renamed(text, name: ForkIdentity.name, command: ForkIdentity.command) : text
-    }
-
-    static func renamed(_ text: String, name: String, command: String) -> String {
-        text.replacingOccurrences(of: #"(?<![\p{L}/])Cra(?!\p{L}| --)|(?<=/)Cra(?=\.app)"#, with: name, options: .regularExpression)
-            .replacingOccurrences(of: #"(?<![\w./~-])cra(?=[\s`,;)]|:(?!//)|\.(?:\s|$)|$)"#, with: command, options: .regularExpression)
-    }
-}
