@@ -1,9 +1,9 @@
 #!/usr/bin/env python3 -I
-"""Gives Chromium's own pages Blas's name (docs/blas.md, "The engine's pages"). The engine comes built,
+"""Gives Chromium's own pages Blas's name and icon (docs/blas.md, "The engine's pages"). The engine comes built,
 so this rewrites its resource packs inside the app: scripts/build.sh runs it before signing, for Blas only.
 
-    scripts/blas-packs.py <Resources>            rewrites the packs in <Resources>, the framework's own folder
-    scripts/blas-packs.py --check <Resources>    changes nothing, and fails on what still says Cra
+    scripts/blas-packs.py <Resources> <AppIcon.icns>    rewrites the packs in <Resources>, the framework's own folder
+    scripts/blas-packs.py --check <Resources>           changes nothing, and fails on what still says Cra or shows its icon
 
 A second run changes nothing. Only packs of version 5 are read; another version, or a pack that doesn't add up, stops it.
 Code, ids and addresses are not touched. The credit to the Chromium project stays, and a copyright line keeps its holders.
@@ -15,10 +15,16 @@ import gzip
 import os
 import re
 import struct
+import subprocess
 import sys
+import tempfile
+import zlib
 
 NAME = "Blas"
 COMPANY = "Blas Labs"
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+# Cra's own icon as upstream put it into the engine, a file for each size.
+CRA_ICONS = os.path.join(ROOT, "engine/chromium/branding/theme")
 
 
 class Problem(Exception):
@@ -224,6 +230,178 @@ def name_packs(resources):
     return f"{sum(n for n, _ in results)} texts in {len(packs)} language packs"
 
 
+# The icons. Cra's are found by their bytes, which are those of the files the engine was built from.
+PNG = b"\x89PNG\r\n\x1a\n"
+# The one colour of a small sign, such as the clock that stands for the history page in the sidebar. It reads on a light
+# and on a dark sidebar, and clay is only for what is selected: BlasLook's controlLine, between its light and dark values.
+SIGN = (0x86, 0x75, 0x65)
+
+
+def png_chunks(data):
+    at = len(PNG)
+    while at < len(data):
+        size, kind = struct.unpack_from(">I4s", data, at)
+        yield kind, data[at + 8:at + 8 + size]
+        at += 12 + size
+
+
+def png(chunks):
+    return PNG + b"".join(struct.pack(">I", len(body)) + kind + body + struct.pack(">I", zlib.crc32(kind + body))
+                          for kind, body in chunks)
+
+
+def png_size(data):
+    return struct.unpack_from(">II", data, 16)
+
+
+def plain_png(data):
+    """A PNG without what sips and iconutil write beside the picture."""
+    return png([c for c in png_chunks(data) if c[0] in (b"IHDR", b"PLTE", b"tRNS", b"IDAT", b"IEND")])
+
+
+# The passes of an interlaced picture: where each starts, and its steps, across and down.
+ADAM7 = ((0, 0, 8, 8), (4, 0, 8, 8), (0, 4, 4, 8), (2, 0, 4, 4), (0, 2, 2, 4), (1, 0, 2, 2), (0, 1, 1, 2))
+
+
+def unfiltered(raw, at, stride, rows, samples):
+    """The bytes of so many rows, each of which PNG stores as its difference from its neighbours in one of four ways."""
+    above, out = bytes(stride), []
+    for _ in range(rows):
+        how, line = raw[at], bytearray(raw[at + 1:at + 1 + stride])
+        for x in range(stride):
+            left, corner = (line[x - samples], above[x - samples]) if x >= samples else (0, 0)
+            up = above[x]
+            if how == 1:
+                line[x] = (line[x] + left) & 255
+            elif how == 2:
+                line[x] = (line[x] + up) & 255
+            elif how == 3:
+                line[x] = (line[x] + (left + up) // 2) & 255
+            elif how == 4:
+                guess = left + up - corner
+                line[x] = (line[x] + min((left, up, corner), key=lambda v: abs(guess - v))) & 255
+        above = bytes(line)
+        out.append(above)
+        at += stride + 1
+    return out, at
+
+
+def png_pixels(data):
+    """Width, height and the pixels, each four bytes of RGBA, of a PNG with eight bits to a sample; None for another kind."""
+    parts = list(png_chunks(data))
+    width, height, depth, kind, _, _, interlaced = struct.unpack(">IIBBBBB", parts[0][1])
+    samples = {3: 1, 4: 2, 6: 4}.get(kind)
+    if depth != 8 or samples is None:
+        return None
+    named = {k: body for k, body in parts if k in (b"PLTE", b"tRNS")}
+    palette, alpha = named.get(b"PLTE", b""), named.get(b"tRNS", b"")
+
+    def rgba(v):
+        if kind == 6:
+            return bytes(v)
+        if kind == 4:
+            return bytes([v[0], v[0], v[0], v[1]])
+        return palette[3 * v[0]:3 * v[0] + 3] + (alpha[v[0]:v[0] + 1] or b"\xff")
+
+    raw, at, pixels = zlib.decompress(b"".join(body for k, body in parts if k == b"IDAT")), 0, [b""] * (width * height)
+    for left, top, across, down in ADAM7 if interlaced else ((0, 0, 1, 1),):
+        columns, rows = range(left, width, across), range(top, height, down)
+        if not columns or not rows:
+            continue
+        lines, at = unfiltered(raw, at, len(columns) * samples, len(rows), samples)
+        for y, line in zip(rows, lines):
+            for i, x in enumerate(columns):
+                pixels[y * width + x] = rgba(line[i * samples:(i + 1) * samples])
+    return width, height, pixels
+
+
+def google_blue(r, g, b):
+    return b > 190 and b - r > 60 and g > 80
+
+
+def toned(data):
+    """A small sign drawn in Google's blue and nothing else, in Blas's tone; None for any other picture. A paler blue
+    becomes a thinner tone."""
+    width, height = png_size(data)
+    if max(width, height) > 64 or width != height:
+        return None
+    image = png_pixels(data)
+    if not image:
+        return None
+    pixels = image[2]
+    solid = [p for p in pixels if p[3] > 200]
+    if not solid or not all(google_blue(*p[:3]) for p in solid):
+        return None
+    ink = b"".join(bytes([*SIGN, p[3] * min(175, 255 - p[0]) // 175]) for p in pixels)
+    rows = b"".join(b"\0" + ink[4 * y * width:4 * (y + 1) * width] for y in range(height))
+    return png([(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 6, 0, 0, 0)), (b"IDAT", zlib.compress(rows, 9)), (b"IEND", b"")])
+
+
+def cra_icons():
+    """The bytes of each of Cra's icons, and its size in pixels."""
+    found = {}
+    for path in glob.glob(os.path.join(glob.escape(CRA_ICONS), "**", "*.png"), recursive=True):
+        with open(path, "rb") as f:
+            data = f.read()
+        found[data] = png_size(data)[0]
+    if not found:
+        raise Problem(f"{CRA_ICONS}: Cra's icons are not there")
+    return found
+
+
+def app_icons(icns, sizes):
+    """The app's icon at each size: iconutil's own drawing where the file has one, or else the largest made smaller."""
+    icons = {}
+    with tempfile.TemporaryDirectory() as folder:
+        iconset = os.path.join(folder, "a.iconset")
+        subprocess.run(["iconutil", "-c", "iconset", "-o", iconset, icns], check=True, stdout=subprocess.DEVNULL)
+        for path in glob.glob(os.path.join(iconset, "*.png")):
+            with open(path, "rb") as f:
+                data = f.read()
+            icons[png_size(data)[0]] = path
+        largest = icons[max(icons)]
+        for size in sizes:
+            if size not in icons:
+                icons[size] = os.path.join(folder, f"{size}.png")
+                subprocess.run(["sips", "-z", str(size), str(size), largest, "--out", icons[size]],
+                               check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        out = {}
+        for size in sizes:
+            with open(icons[size], "rb") as f:
+                out[size] = plain_png(f.read())
+        return out
+
+
+def draw_icons(resources, icns):
+    cra, count, signs = cra_icons(), 0, 0
+    blas = app_icons(icns, sorted(set(cra.values())))
+    for name in ("resources.pak", "chrome_100_percent.pak", "chrome_200_percent.pak"):
+        pack = Pack(os.path.join(resources, name))
+        drawn = 0
+        for id, value in pack.resources.items():
+            if value[:len(PNG)] != PNG:
+                continue
+            if value in cra or value in blas.values():
+                pack.resources[id] = blas[png_size(value)[0]]
+                drawn += 1
+            elif name != "resources.pak" and (sign := toned(value)):
+                pack.resources[id] = sign
+                signs += 1
+        if not drawn:
+            raise Problem(f"{pack.path}: none of the pictures is Cra's icon")
+        count += drawn
+        pack.save()
+    loose = os.path.join(resources, "product_logo_32.png")
+    with open(loose, "rb") as f:
+        old = f.read()
+    if old not in cra and old not in blas.values():
+        raise Problem(f"{loose}: not Cra's icon")
+    if old in cra:
+        with open(loose, "wb") as f:
+            f.write(blas[32])
+    return f"{count + 1} icons and {signs} signs"
+
+
 def left_in(path):
     """What in a language's pack still says Cra, but for the lines that name the copyright's holders."""
     found = []
@@ -235,25 +413,30 @@ def left_in(path):
 
 
 def check(resources):
-    return sum(in_parallel(left_in, language_packs(resources)[0]), [])
+    found, cra = sum(in_parallel(left_in, language_packs(resources)[0]), []), cra_icons()
+    for path in glob.glob(os.path.join(glob.escape(resources), "*.pak")):
+        found += [f"{os.path.basename(path)} {id}: Cra's icon" for id, value in Pack(path).resources.items() if value in cra]
+    with open(os.path.join(resources, "product_logo_32.png"), "rb") as f:
+        return found + (["product_logo_32.png: Cra's icon"] if f.read() in cra else [])
 
 
 def main(arguments):
     checks = "--check" in arguments
-    folders = [a for a in arguments if not a.startswith("--")]
-    if len(folders) != 1 or not os.path.isdir(folders[0]):
+    given = [a for a in arguments if not a.startswith("--")]
+    if len(given) != (1 if checks else 2) or not os.path.isdir(given[0]):
         print(__doc__, file=sys.stderr)
         return 2
-    resources = os.path.abspath(folders[0])
+    resources = os.path.abspath(given[0])
     try:
         if checks:
             found = check(resources)
             for line in found:
                 print("blas-packs:", line, file=sys.stderr)
             if not found:
-                print("blas-packs: nothing says Cra but the copyright lines")
+                print("blas-packs: nothing says Cra but the copyright lines, and no picture is its icon")
             return 1 if found else 0
         print("blas-packs: named", name_packs(resources))
+        print("blas-packs: drew", draw_icons(resources, given[1]))
     except Problem as problem:
         print("blas-packs:", problem, file=sys.stderr)
         return 1
