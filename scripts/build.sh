@@ -134,6 +134,7 @@ cp "$ICON_OUT/Assets.car" "$ICON_OUT/AppIcon.icns" "$APP/Contents/Resources/"
 [ -z "${CRA_APP_COLORS:-}" ] || /usr/libexec/PlistBuddy -c "Add :NSAccentColorName string AccentColor" "$APP/Contents/Info.plist"
 # The AppleScript dictionary (Arc's, same terms and codes: Info.plist OSAScriptingDefinition).
 cp resources/Cra.sdef "$APP/Contents/Resources/Cra.sdef"
+[ -z "${CRA_APP_NAME:-}" ] || scripts/name-app.py "$APP" "$CRA_APP_NAME"
 [ -d resources/web ] && cp -R resources/web "$APP/Contents/Resources/web"
 [ -d resources/brand ] && cp -R resources/brand "$APP/Contents/Resources/brand" &&
   rm -f "$APP/Contents/Resources/brand/cra-mark.png" "$APP/Contents/Resources/brand/cra-mark.svg"
@@ -223,6 +224,7 @@ sed -e "s/__VERSION__/$VERSION/" -e "s/__BUILD__/$BUILD_NUMBER/" resources/DockT
 # The app that takes pinches over Picture in Picture while another app is in front (#2400).
 PINCH_HELPER="$APP/Contents/Helpers/CraPinchHelper.app"
 scripts/pinch-helper.sh "$BIN/CraPinchHelper" "$APP" "$VERSION" "$BUILD_NUMBER"
+[ -z "${CRA_APP_NAME:-}" ] || plutil -replace CFBundleName -string "$CRA_APP_NAME" "$PINCH_HELPER/Contents/Info.plist"
 
 # Every executable must run on the CPU this build is for (Sparkle was thinned above).
 for exe in "$APP/Contents/MacOS/$EXE" "$APP/Contents/MacOS/CraPluginHost" "$APP/Contents/MacOS/blas" \
