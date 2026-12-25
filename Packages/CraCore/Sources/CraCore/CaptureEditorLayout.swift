@@ -8,7 +8,7 @@ import Foundation
 public enum CaptureEditorLayout {
     /// 255 → 57 under it.
     public static let veil: CGFloat = 0.776
-    public static let cornerRadius: CGFloat = 10.5
+    public static let cornerRadius: CGFloat = BlasLook.corner(10.5)
     /// The toolbar's distance from the card's left and bottom edges.
     public static let toolbarInset: CGFloat = 12
     /// Room kept round a capture too big for the page (not measured: Arc's capture was smaller than the page).

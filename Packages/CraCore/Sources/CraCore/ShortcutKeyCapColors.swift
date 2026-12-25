@@ -40,7 +40,7 @@ public struct ShortcutChipStyle: Equatable, Sendable {
 
     /// The keys' size and the chip's corner.
     public static let keysSize: CGFloat = 12
-    public static let corner: CGFloat = 5.5
+    public static let corner: CGFloat = BlasLook.corner(5.5)
 
     /// The chip that records: light in both appearances, under keys in the accent colour (#D2 on Arc's #1B).
     public static let recordingFill = Tone(1, 0.8)

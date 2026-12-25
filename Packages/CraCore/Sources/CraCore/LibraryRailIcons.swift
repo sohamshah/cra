@@ -582,7 +582,7 @@ public enum LibraryRailTile {
     /// The rail is 112 pt with 8 pt before the tiles and 7 after; a tile is at most 80 pt tall in a
     /// 100 pt slot.
     public static let size = CGSize(width: 97, height: 80)
-    public static let cornerRadius: CGFloat = 12
+    public static let cornerRadius: CGFloat = BlasLook.corner(12)
     /// Between one tile and the next.
     public static let spacing: CGFloat = 20
     /// Arc's icon is a 28 pt view over the 11 pt label's line, 4 pt apart, the pair centred in the tile.

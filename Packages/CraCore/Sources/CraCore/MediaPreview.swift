@@ -12,7 +12,7 @@ public enum MediaPreview {
     public static let topInset: CGFloat = 133.0 / 1084
     public static let headerHeight: CGFloat = 46
     public static let mediaInset: CGFloat = 15
-    public static let cornerRadius: CGFloat = 16
+    public static let cornerRadius: CGFloat = BlasLook.corner(16)
     public static let openDuration: TimeInterval = 0.21
     public static let closeDuration: TimeInterval = 0.16
     /// Ease-out with a long, soft landing (the panel's last 10 % takes half the time).

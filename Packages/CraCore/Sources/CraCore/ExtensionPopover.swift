@@ -20,7 +20,7 @@ public enum ExtensionPopover {
     public static let arrowWidth: CGFloat = 20
     public static let arrowHeight: CGFloat = 10
     /// The body's corners, and the page's in it.
-    public static let cornerRadius: CGFloat = 12
+    public static let cornerRadius: CGFloat = BlasLook.corner(12)
     /// How far a popover keeps from the screen's visible edges, as the titled window does.
     public static let screenMargin: CGFloat = 4
     /// Popups hang from the right edge of their button (Chrome anchors them that way); the toolbar's buttons are 32 pt

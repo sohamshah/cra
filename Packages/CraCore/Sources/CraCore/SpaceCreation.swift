@@ -67,10 +67,10 @@ public enum SpaceCreationLayout {
     /// The field to the Profile row, and that row to Choose a Theme.
     public static let fieldGap: CGFloat = 6
     public static let rowGap: CGFloat = 7
-    public static let cornerRadius: CGFloat = 6
+    public static let cornerRadius: CGFloat = BlasLook.corner(6)
     /// The dashed "+" in the field and the text after it.
     public static let iconSide: CGFloat = 18
-    public static let iconRadius: CGFloat = 3
+    public static let iconRadius: CGFloat = BlasLook.corner(3)
     /// Four dashes and four equal gaps per side, measured along the centre of the 1 pt stroke.
     public static let iconDash = (iconSide - 1 - 2 * iconRadius + .pi * iconRadius / 2) / 8
     public static let iconInset: CGFloat = 8
@@ -245,7 +245,7 @@ public enum SpaceCreationAnimation {
     public static let cardFade: Span = 1.7...2.1
     public static let done: Double = 2.35
     public static let cardSize = CGSize(width: 64, height: 80)
-    public static let cardRadius: CGFloat = 6
+    public static let cardRadius: CGFloat = BlasLook.corner(6)
     public static let cardIcon: CGFloat = 40
 
     /// How far through `span` the animation is at `t`, 0 to 1.

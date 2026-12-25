@@ -10,7 +10,7 @@ import CoreGraphics
 public struct LittleDownloadCard: Equatable, Sendable {
     public static let size = CGSize(width: 288, height: 56)
     public static let inset: CGFloat = 24
-    public static let corner: CGFloat = 12
+    public static let corner: CGFloat = BlasLook.corner(12)
     public static let badge: CGFloat = 36
     /// Narrower than this the card would hide the name: it isn't shown.
     public static let minimumWidth: CGFloat = 160

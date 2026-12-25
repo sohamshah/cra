@@ -18,7 +18,7 @@ import Foundation
 public enum PeekLayout {
     public static let widthFraction: CGFloat = 0.8
     public static let verticalInset: CGFloat = 12
-    public static let cornerRadius: CGFloat = 8
+    public static let cornerRadius: CGFloat = BlasLook.corner(8)
     /// The card's shadow, the card's own and the open and close pictures' (#2005): Arc's card has a soft shadow and no
     /// edge line. Measured from the reporter's Arc 1.178 crops at 1x, on a dark page and a light one: the page 14.5–16 %
     /// darker at the card's edge beside it and below it, then 11, 8, 6, 4, 2.5 and 1 % a point further out each, a

@@ -17,11 +17,11 @@ public struct CornerRoundness: Equatable, Sendable {
     /// One notch: 21 ticks, near Settings' other sliders.
     public static let percentStep: Double = 10
 
-    /// The share of Arc's corners, 0 to 2.
+    /// The share of Arc's corners, 0 to 2, or a fifth of it where Blas wears its look (BlasLook.Radius.share): its corners are cut.
     public let factor: CGFloat
 
     public init(percent: Double = CornerRoundness.arcPercent) {
-        factor = CGFloat(Self.clampedPercent(percent) / 100)
+        factor = CGFloat(Self.clampedPercent(percent) / 100) * (ForkIdentity.wearsItsLook ? BlasLook.Radius.share : 1)
     }
 
     /// A stored roundness as Cra draws it: whole steps within `percentRange`; anything unreadable is Arc's.

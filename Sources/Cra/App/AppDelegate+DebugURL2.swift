@@ -971,7 +971,11 @@ extension AppDelegate {
         // bar's own panel (#1812); target=sitecontrols: the Site Control Center (#1815); target=capture: Capture over the page (#2154);
         // target=dialog: the dialog sheet that is open; target=little: the newest Little Window; target=landing: the
         // Library button a download lands on over the page; target=preview: the Library's picture preview (#2320);
-        // target=theme: the theme editor.
+        // target=theme: the theme editor; target=all: the window with every panel that lies over it, each at its place.
+        if let out = dict["windowPicture"], dict["target"] == "all" {
+            CraLog.note("window picture: \(WindowPicture.writeAll(main.window, to: out))")
+            return true
+        }
         if let out = dict["windowPicture"] {
             let w = switch dict["target"] {
             case "import": main.debugImportWindow
@@ -1200,6 +1204,25 @@ enum WindowPicture {
               let fn = dlsym(cg, "CGWindowListCreateImage") else { return nil }
         // Just this window (kCGWindowListOptionIncludingWindow), at its best resolution without its shadow.
         return unsafeBitCast(fn, to: Capture.self)(.null, 8, UInt32(window.windowNumber), 1 | 8)?.takeRetainedValue()
+    }
+
+    /// The window and its panels, those of panels too, back to front as they are ordered. Without their shadows.
+    static func writeAll(_ window: NSWindow?, to path: String) -> String {
+        guard let window, let back = image(window), window.frame.width > 0 else { return "failed" }
+        func panels(_ w: NSWindow) -> [NSWindow] { (w.childWindows ?? []).filter(\.isVisible).flatMap { [$0] + panels($0) } }
+        let scale = CGFloat(back.width) / window.frame.width, order = NSWindow.windowNumbers(options: []) ?? []
+        let over = panels(window).sorted { (order.firstIndex(of: $0.windowNumber as NSNumber) ?? 0) > (order.firstIndex(of: $1.windowNumber as NSNumber) ?? 0) }
+        guard let context = CGContext(data: nil, width: back.width, height: back.height, bitsPerComponent: 8, bytesPerRow: 0,
+                                      space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return "failed" }
+        context.draw(back, in: CGRect(x: 0, y: 0, width: back.width, height: back.height))
+        for panel in over {
+            guard let top = image(panel) else { continue }
+            context.draw(top, in: CGRect(x: (panel.frame.minX - window.frame.minX) * scale, y: (panel.frame.minY - window.frame.minY) * scale,
+                                         width: panel.frame.width * scale, height: panel.frame.height * scale))
+        }
+        guard let whole = context.makeImage(), let png = NSBitmapImageRep(cgImage: whole).representation(using: .png, properties: [:]),
+              (try? png.write(to: URL(fileURLWithPath: path))) != nil else { return "failed" }
+        return "\(whole.width)x\(whole.height) panels=\(over.map { String(describing: type(of: $0)) }.joined(separator: ","))"
     }
 
     /// "<width>x<height>" in pixels, or "failed".

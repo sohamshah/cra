@@ -8,7 +8,7 @@ enum CraLocalization {
         var catalog = L10nLaunch.catalog(folder: folder, platform: "mac", preferred: Locale.preferredLanguages,
                                          environment: ProcessInfo.processInfo.environment,
                                          previewDefault: UserDefaults.standard.string(forKey: L10nLaunch.previewDefaultsKey))
-        if ForkIdentity.isRunning { catalog.appName = ForkIdentity.name }
+        if ForkIdentity.wearsItsLook { catalog.appName = ForkIdentity.name }
         L10n.install(catalog)
     }
 }

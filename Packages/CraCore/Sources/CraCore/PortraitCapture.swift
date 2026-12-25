@@ -114,7 +114,7 @@ public enum PortraitCapture {
         public static let size = CGSize(width: 260, height: 220)
         public static let button = CGRect(x: 10, y: 10, width: 240, height: 32)
         public static let preview = CGRect(x: 10, y: 50, width: 240, height: 128)
-        public static let previewRadius: CGFloat = 10
+        public static let previewRadius: CGFloat = BlasLook.corner(10)
         public static let watermarkSwitch = CGRect(x: 14, y: 142, width: 32, height: 32)
         /// The three choices' centre line, and the dots' and ring's sizes.
         public static let choiceMidY: CGFloat = 198

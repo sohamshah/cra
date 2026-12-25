@@ -309,7 +309,7 @@ public enum HomePageLayout {
     /// The ⌘T bar's field: the bar opens on the box with its field exactly over it (CommandBarView.fieldHeight).
     public static let boxHeight: CGFloat = 64
     /// The bar's corner (CommandBarView's 12 pt).
-    public static let boxRadius: CGFloat = 12
+    public static let boxRadius: CGFloat = BlasLook.corner(12)
     /// Narrower than the 766 pt bar: on a page with nothing else on it, a full-width bar reads as a banner.
     public static let maxBoxWidth: CGFloat = 640
     public static let sideMargin: CGFloat = 32

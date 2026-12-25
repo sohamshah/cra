@@ -23,7 +23,7 @@ public enum SidebarAddressPanel {
     /// From the input row to the first row, and from the last row to the panel's bottom.
     public static let rowsTop = 6.0
     public static let bottomPadding = 10.5
-    public static let cornerRadius = 10.0
+    public static let cornerRadius = Double(BlasLook.corner(10.0))
     /// The address and the rows' titles.
     public static let fontSize = 13.0
 

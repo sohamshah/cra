@@ -120,7 +120,13 @@ public enum BlasLook {
     /// The edges are square, as a plate's and a slip's are. Only what a finger's width is round: a chip's focus, an icon.
     public enum Radius {
         public static let icon: CGFloat = 2
+        /// What a corner of Arc's becomes: cut, with only the burr taken off.
+        public static let cut: CGFloat = 2
+        /// What Settings' Corners slider starts from, as a share of Arc's: a tab, a tile and the page card then come out as `cut`.
+        public static let share: CGFloat = 0.2
     }
+    /// A corner measured from Arc, as this app draws it: Arc's own, or cut where it wears its look.
+    public static func corner(_ arc: CGFloat) -> CGFloat { ForkIdentity.wearsItsLook ? min(arc, Radius.cut) : arc }
     /// How strongly the engraved lines lie under a view.
     public enum Ink {
         public static let engraving = 0.8

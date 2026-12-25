@@ -83,9 +83,9 @@ public enum RiseLayout {
     public static let barHeight: CGFloat = 117
     /// 12 pt, as Cra's other panels over a page have them (the floating sidebar, popovers, menus, the tab hover card), not
     /// 20 (ikoshura's tighter corners, Discord #ideas 12 Dec 2026, in Cra's own measures).
-    public static let barRadius: CGFloat = 12
+    public static let barRadius: CGFloat = BlasLook.corner(12)
     /// The bar's buttons (the chip, the mic, Go): 8 pt, as rows and buttons inside Cra's 12 pt panels have them.
-    public static let buttonRadius: CGFloat = 8
+    public static let buttonRadius: CGFloat = BlasLook.corner(8)
     public static let markSize: CGFloat = 100
     /// How much of the mark shows above the bar (its bottom is clipped by the bar).
     public static let markAboveBar: CGFloat = 84
@@ -144,7 +144,7 @@ public enum HomeMark {
         (CGPoint(x: 25.26, y: 15.31), CGPoint(x: 14.01, y: 32.63)),
         (CGPoint(x: 43.08, y: 17.82), CGPoint(x: 23.55, y: 16.11)),
     ]
-    public static let radius: CGFloat = 18
+    public static let radius: CGFloat = BlasLook.corner(18)
     /// The stroke's width on the canvas.
     public static let stroke: CGFloat = 12
     /// The white border's width on the canvas: a wider white stroke under each segment, as the brand file draws it.

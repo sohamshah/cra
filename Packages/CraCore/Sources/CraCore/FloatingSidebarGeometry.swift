@@ -16,7 +16,7 @@ public enum FloatingSidebarGeometry {
     /// (10 Nov, #315). Cra's rested 8 pt in, so the reveal's swing uncovered the page left of it.
     public static let margin: CGFloat = 5
     /// The floating sidebar's corner radius, Arc's.
-    public static let cornerRadius: CGFloat = 12
+    public static let cornerRadius: CGFloat = BlasLook.corner(12)
 
     /// How far inside the window the floating sidebar rests at a page margin (Settings ▸ General ▸ Pages ▸
     /// Margin, Ideas #366; not in Arc): Arc's `margin`, or the page card's own inset where that is nearer the

@@ -14,7 +14,7 @@ import Foundation
 public enum LittleExtensionsMenu {
     public static let symbol = "puzzlepiece.extension"
     public static let width: CGFloat = 250
-    public static let cornerRadius: CGFloat = 12
+    public static let cornerRadius: CGFloat = BlasLook.corner(12)
     public static let arrowHeight: CGFloat = 5.5
     /// From the strip's bottom edge down to the arrow's tip.
     public static let arrowGap: CGFloat = 2.5
@@ -22,7 +22,7 @@ public enum LittleExtensionsMenu {
     public static let listBottom: CGFloat = 8
     public static let rowInset: CGFloat = 8
     public static let rowHeight: CGFloat = 40
-    public static let rowRadius: CGFloat = 8
+    public static let rowRadius: CGFloat = BlasLook.corner(8)
     public static let maxListHeight: CGFloat = 300
     public static let iconX: CGFloat = 8
     public static let iconSize: CGFloat = 24

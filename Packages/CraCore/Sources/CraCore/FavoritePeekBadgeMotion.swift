@@ -27,7 +27,7 @@ public enum FavoritePeekBadgeMotion {
     /// Arc's badge before the peeked page has an icon (#1767): the 16 pt place the icon takes, a rounded square in the
     /// badge's opposite colour at 13 % (#222222 on the dark badge's black, measured), 4 pt corners, where Cra drew a globe.
     public static let placeholderSide: CGFloat = 16
-    public static let placeholderCorner: CGFloat = 4
+    public static let placeholderCorner: CGFloat = BlasLook.corner(4)
     public static let placeholderOpacity: CGFloat = 0.13
 }
 

@@ -14,13 +14,13 @@ import Foundation
 public enum LittleMoveMenu {
     public static let width: CGFloat = 244
     public static let border: CGFloat = 0.5
-    public static let cornerRadius: CGFloat = 12
+    public static let cornerRadius: CGFloat = BlasLook.corner(12)
     public static let headerHeight: CGFloat = 46
     public static let rowHeight: CGFloat = 46
     public static let maxListHeight: CGFloat = 350
     public static let noResultsHeight: CGFloat = 64
     public static let tileSize: CGFloat = 26
-    public static let tileRadius: CGFloat = 6
+    public static let tileRadius: CGFloat = BlasLook.corner(6)
     public static let tileX: CGFloat = 10
     /// Where the names and the search text start.
     public static let textX: CGFloat = 46

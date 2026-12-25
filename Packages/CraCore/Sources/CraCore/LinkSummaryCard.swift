@@ -38,7 +38,7 @@ public struct LinkSummaryResult: Equatable, Sendable {
 public enum LinkSummaryCardLayout {
     public static let width: CGFloat = 300
     public static let bannerHeight: CGFloat = 100
-    public static let cornerRadius: CGFloat = 12
+    public static let cornerRadius: CGFloat = BlasLook.corner(12)
     public static let margin: CGFloat = 15
     public static let rowIndent: CGFloat = 39
     public static let rowGap: CGFloat = 6

@@ -17,30 +17,30 @@ public enum Design {
     /// default, a CALayer needs `cornerCurve = .continuous`). A shape inside another takes `concentric`.
     public enum Radius {
         /// The page card in its 10 pt inset (Arc 1.170; CraMetrics.contentCornerRadius).
-        public static let pageCard: CGFloat = 6
+        public static let pageCard: CGFloat = BlasLook.corner(6)
         /// Arc's menus: back/forward, the sidebar's + and … menus, Little Arc's menus (Arc 1.172).
-        public static let menu: CGFloat = 12
+        public static let menu: CGFloat = BlasLook.corner(12)
         /// A highlighted row in one of those menus (Arc 1.172, measured: not concentric with the menu's 8 pt inset).
-        public static let menuRow: CGFloat = 7
+        public static let menuRow: CGFloat = BlasLook.corner(7)
         /// A popover anchored to a button: the permission prompt (Arc 1.172.2), the capture menu.
-        public static let popover: CGFloat = 10
+        public static let popover: CGFloat = BlasLook.corner(10)
         /// A card that opens over a link or a tab under the pointer (LinkSummaryCardLayout, TabHoverCardMetrics).
         public static let hoverCard: CGFloat = LinkSummaryCardLayout.cornerRadius
         /// A toast at the bottom of the window (ShinyToast, Arc 1.177).
-        public static let toast: CGFloat = 12
+        public static let toast: CGFloat = BlasLook.corner(12)
         /// A favorite tile and the sidebar's URL pill (Arc 1.177).
-        public static let tile: CGFloat = 12
+        public static let tile: CGFloat = BlasLook.corner(12)
         /// The fill under a glyph button the pointer is over: the toolbar's and a sidebar row's. Not
         /// measured. The sidebar's header, Library, Space icons and + are 6 (Arc 1.177), their own role.
-        public static let glyphButton: CGFloat = 7
+        public static let glyphButton: CGFloat = BlasLook.corner(7)
         /// A push button in a dialog (DialogButton). Not measured.
-        public static let dialogButton: CGFloat = 8
+        public static let dialogButton: CGFloat = BlasLook.corner(8)
         /// A text field in a dialog (Arc 1.171's Edit Pinned URL, 37 pt tall).
-        public static let dialogField: CGFloat = 5.5
+        public static let dialogField: CGFloat = BlasLook.corner(5.5)
         /// A grouped card in Settings (Arc 1.172.2; SettingsMetrics.cardCorner).
-        public static let settingsCard: CGFloat = 5.5
+        public static let settingsCard: CGFloat = BlasLook.corner(5.5)
         /// A state badge (the permission prompt's, Arc 1.172.2).
-        public static let badge: CGFloat = 4
+        public static let badge: CGFloat = BlasLook.corner(4)
 
         /// The corner of a shape `inset` points inside one whose corner is `outer`, so the two curves stay parallel.
         public static func concentric(outer: CGFloat, inset: CGFloat) -> CGFloat {

@@ -161,7 +161,7 @@ public enum TabHoverCardMetrics {
     public static let minWidth: CGFloat = 168
     public static let maxWidth: CGFloat = 198
     public static let height: CGFloat = 91
-    public static let corner: CGFloat = 12
+    public static let corner: CGFloat = BlasLook.corner(12)
     public static let ring: CGFloat = 1
     public static let titleInset: CGFloat = 14
     public static let titleTop: CGFloat = 15

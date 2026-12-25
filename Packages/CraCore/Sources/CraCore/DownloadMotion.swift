@@ -74,7 +74,7 @@ public struct DownloadFlightPath: Sendable {
 /// Arc in it, so how long the button stays and how it moves are Cra's own.
 public enum DownloadLandingButton {
     public static let size: CGFloat = 46
-    public static let corner: CGFloat = 11
+    public static let corner: CGFloat = BlasLook.corner(11)
     /// From the page's side and bottom.
     public static let inset: CGFloat = 20
     public static let fill = RGB(0x0B / 255.0, 0x06 / 255.0, 0x50 / 255.0)

@@ -18,7 +18,7 @@ public enum CommandBarSpaceRow {
 
     public static let pillGap: CGFloat = 10
     public static let pillHeight: CGFloat = 24
-    public static let pillCorner: CGFloat = 4
+    public static let pillCorner: CGFloat = BlasLook.corner(4)
     public static let iconInset: CGFloat = 6.5
     public static let iconToName: CGFloat = 10
     public static let nameInset: CGFloat = 9

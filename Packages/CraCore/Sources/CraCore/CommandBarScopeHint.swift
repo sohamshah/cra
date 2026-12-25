@@ -26,7 +26,7 @@ public struct CommandBarScopeHint: Equatable, Sendable {
     /// 10 pt after the hint and 14 pt before the text field; the #2048 Arc capture shows equal gaps around "or"
     /// matching `hintToKeycapGap`.
     public static let keycapHeight: CGFloat = 23
-    public static let keycapCornerRadius: CGFloat = 6
+    public static let keycapCornerRadius: CGFloat = BlasLook.corner(6)
     public static let keycapPaddingX: CGFloat = 4
     public static let hintToKeycapGap: CGFloat = 10
     public static let leadingGap: CGFloat = 14

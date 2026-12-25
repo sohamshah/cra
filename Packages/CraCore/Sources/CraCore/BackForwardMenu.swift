@@ -122,9 +122,9 @@ public enum BackForwardMenu {
         public static let width: CGFloat = 220
         public static let rowHeight: CGFloat = 40
         public static let padding: CGFloat = 8
-        public static let cornerRadius: CGFloat = 12
+        public static let cornerRadius: CGFloat = BlasLook.corner(12)
         public static let rowInset: CGFloat = 8
-        public static let rowCornerRadius: CGFloat = 7
+        public static let rowCornerRadius: CGFloat = BlasLook.corner(7)
         public static let faviconX: CGFloat = 16
         public static let faviconSize: CGFloat = 16
         /// Arc's stand-in for a page with no favicon.

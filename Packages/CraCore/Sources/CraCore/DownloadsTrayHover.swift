@@ -43,7 +43,7 @@ public enum DownloadsTrayRow {
     /// stands this far in from the column's sides: 4 pt round the thumbnail, which is 8 pt in.
     public static let pad: CGFloat = 4
     /// Library ▸ Downloads' card corners.
-    public static let corner: CGFloat = 10
+    public static let corner: CGFloat = BlasLook.corner(10)
 
     public static func height(thumbnail: CGFloat) -> CGFloat { thumbnail + 2 * pad }
 
@@ -70,7 +70,7 @@ public enum DownloadsTrayRow {
     public static let cancelBox: CGFloat = 24
     public static let cancelGlyph: CGFloat = 10
     public static let cancelInset: CGFloat = 5
-    public static let cancelCorner: CGFloat = 6
+    public static let cancelCorner: CGFloat = BlasLook.corner(6)
 }
 
 /// Where Arc's Library button list stands, and what it covers (GitHub #1747). Cra listed five downloads

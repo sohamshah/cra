@@ -13,7 +13,7 @@ public enum DeveloperBarPanel {
     public static let rowHeight: Double = 46
     public static let rowGap: Double = 4
     public static let bottomPadding: Double = 11.5
-    public static let bottomRadius: Double = 10
+    public static let bottomRadius: Double = Double(BlasLook.corner(10))
 
     /// The panel's height with `rows` suggestions: the field row alone when there are none.
     public static func height(rows: Int) -> Double {

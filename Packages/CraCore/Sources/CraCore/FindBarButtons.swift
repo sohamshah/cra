@@ -11,7 +11,7 @@ public enum FindBarButtons {
     /// From the bar's trailing edge to the ✕'s square.
     public static let trailingInset: CGFloat = 3
     /// The hover square's corner (continuous).
-    public static let cornerRadius: CGFloat = 6
+    public static let cornerRadius: CGFloat = BlasLook.corner(6)
 
     /// The hover square's fill, white or black by the bar's appearance: Arc's dark bar shows white at 10 %.
     public static func hoverFill(dark: Bool) -> (white: CGFloat, alpha: CGFloat) {

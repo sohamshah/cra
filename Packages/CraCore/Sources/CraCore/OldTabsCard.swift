@@ -177,7 +177,7 @@ public enum OldTabsCard {
     }
 
     /// The corner of a button on the card, from the same mockup.
-    public static let buttonCorner: CGFloat = 7
+    public static let buttonCorner: CGFloat = BlasLook.corner(7)
 
     /// How many of `count` icons a row of `width` shows, each `step` wide with its gap: all when they fit, otherwise as
     /// many as leave room for the "+N" label of `moreWidth` after them.

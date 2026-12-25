@@ -18,7 +18,7 @@ public enum LittleCard {
     public static let margin: CGFloat = 20
     /// The ✕ tile at the end of the field row: 24 pt with 6 pt corners, 22.5 pt from the card's edge.
     public static let closeSize: CGFloat = 24
-    public static let closeRadius: CGFloat = 6
+    public static let closeRadius: CGFloat = BlasLook.corner(6)
     public static let closeTrailing: CGFloat = 22.5
 
     /// Whether the command bar's field row ends in the ✕ tile: on this card, and on the bar a Little Window opens to edit
@@ -30,7 +30,7 @@ public enum LittleCard {
     /// The hairline under the field row, in from either side of the card.
     public static let dividerInset: CGFloat = 12
     /// The bar's lower corners while it is shorter than the card.
-    public static let barBottomRadius: CGFloat = 9
+    public static let barBottomRadius: CGFloat = BlasLook.corner(9)
     /// Esc, ⌘W and losing focus fade the card out over this long.
     public static let fadeDuration: TimeInterval = 0.19
 
