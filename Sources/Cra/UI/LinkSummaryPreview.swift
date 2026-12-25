@@ -415,6 +415,7 @@ final class LinkSummaryCardView: NSView {
             let bar = CALayer()
             bar.backgroundColor = LinkSummaryInk.text.withAlphaComponent(0.14).cgColor
             bar.cornerRadius = BlasLook.corner(L.barThickness / 2)
+            bar.cornerCurve = ForkIdentity.wearsItsLook ? .continuous : .circular
             layer?.addSublayer(bar)
             bars.append(bar)
         }
