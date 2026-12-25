@@ -32,7 +32,7 @@ struct BlasPanelView: View {
     private var memory: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack {
-                BlasLabel(summary).lineLimit(1)
+                BlasFacts(summary).lineLimit(1)
                 Spacer()
                 if let known {
                     Button { let id = known.id, on = !known.starred; service.perform { try await $0.star(on, page: id) } } label: { Image(systemName: known.starred ? "star.fill" : "star").foregroundStyle(known.starred ? .blas(.ink) : .blas(.muted)) }

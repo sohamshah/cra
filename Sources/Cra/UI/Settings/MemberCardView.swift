@@ -294,7 +294,7 @@ struct MemberCardFace: View {
         VStack(alignment: .leading, spacing: 0) {
             art
             Text(card.name)
-                .font(.system(size: 24, weight: .heavy))
+                .font(.heading(24, .heavy))
                 .foregroundStyle(theme.deep)
                 .lineLimit(1).minimumScaleFactor(0.5)
                 .padding(.top, 18)
@@ -568,7 +568,7 @@ struct ShareCraSheet: View {
             }
             BrandMark(size: 64).padding(.top, 4)
             Text(L10n.tr("Share Cra\nwith a friend"))
-                .font(.system(size: 44, weight: .black, design: .rounded))
+                .font(.heading(44, .black, design: .rounded))
                 .multilineTextAlignment(.center).lineSpacing(-6)
                 .foregroundStyle(.white)
                 .padding(.top, 14)

@@ -65,7 +65,7 @@ private struct EssentialShortcutsView: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .center) {
                 Text(L10n.tr("Essential Keyboard Shortcuts"))
-                    .font(.system(size: 20.5, weight: .heavy))
+                    .font(.heading(20.5, .heavy))
                     .kerning(-0.3)
                     .foregroundStyle(.white)
                 Spacer(minLength: 8)
@@ -106,7 +106,7 @@ private struct ViewAllButton: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 8) {
-                Text(L10n.tr("View All")).font(.system(size: 14))
+                Text(L10n.tr("View All")).font(.heading(14))
                 Image(systemName: "arrow.up.right").font(.system(size: 12, weight: .medium))
             }
             .foregroundStyle(.white.opacity(0.92))

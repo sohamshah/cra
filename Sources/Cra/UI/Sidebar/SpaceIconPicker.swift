@@ -538,7 +538,7 @@ private struct AppleIntelligenceSymbolsHeader: View {
     var body: some View {
         HStack(spacing: 4) {
             Image(systemName: "sparkles").font(.system(size: 10, weight: .semibold)).foregroundStyle(.purple)
-            Text(L10n.tr("Apple Intelligence")).font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary)
+            Text(L10n.tr("Apple Intelligence")).font(.heading(11, .semibold)).foregroundStyle(.secondary)
             if asking { ProgressView().controlSize(.mini) }
             Spacer(minLength: 0)
         }

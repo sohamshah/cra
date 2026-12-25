@@ -97,14 +97,14 @@ struct BlasPageRow: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
-            if let lead { Text(lead).font(BlasType.mono(BlasLook.Size.time, .medium)).foregroundStyle(.blas(.muted)).frame(minWidth: lead.count > 3 ? 62 : 14, alignment: .leading).padding(.top, 1) }
+            if let lead { Text(lead).font(.system(size: BlasLook.Size.facts)).monospacedDigit().foregroundStyle(.blas(.muted)).frame(minWidth: lead.count > 3 ? 62 : 14, alignment: .leading).padding(.top, 1) }
             BlasIcon(page: page).padding(.leading, inset)
             VStack(alignment: .leading, spacing: 3) {
                 Text(page.displayTitle).font(.system(size: dense ? BlasLook.Size.note : BlasLook.Size.lead, weight: .semibold)).lineLimit(dense ? 1 : 2).truncationMode(.tail)
                     .underline(hovered, color: .blas(.controlLine))
                 if let snippet, !snippet.characters.isEmpty { Text(snippet).font(.system(size: BlasLook.Size.note)).foregroundStyle(.blas(.muted)).lineLimit(2) }
                 else if !note.isEmpty { Text(note).font(.system(size: BlasLook.Size.note)).foregroundStyle(.blas(.muted)).lineLimit(2) }
-                BlasLabel(detail ?? BlasText.meta(page)).lineLimit(1).padding(.top, 1)
+                BlasFacts(detail ?? BlasText.meta(page)).lineLimit(1).padding(.top, 1)
             }
             Spacer(minLength: 0)
             if page.starred { Image(systemName: "star.fill").font(.system(size: BlasLook.Size.label)).foregroundStyle(.blas(.muted)).padding(.top, 3).accessibilityLabel("Starred") }
@@ -170,8 +170,8 @@ struct BlasChip: View {
             HStack(spacing: 6) {
                 BlasGlyph(shape: BlasShape(entity.kind), size: BlasLook.Size.smallGlyph)
                 Text(entity.name).lineLimit(1)
-                if entity.pages > 1 { Text("\(entity.pages)").font(BlasType.mono(BlasLook.Size.label, .medium)).foregroundStyle(.blas(.muted)) }
-            }.font(.system(size: BlasLook.Size.note))
+                if entity.pages > 1 { Text("\(entity.pages)").font(.system(size: BlasLook.Size.facts)).monospacedDigit().foregroundStyle(.blas(.muted)) }
+            }
         }.buttonStyle(BlasChipStyle()).help(BlasText.one(.entity(entity.kind)))
     }
 }
@@ -206,7 +206,7 @@ struct BlasSection<Content: View>: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
                 BlasLabel(title, tone: .ink)
-                if !note.isEmpty { BlasLabel(note) }
+                if !note.isEmpty { BlasFacts(note) }
             }.accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
             content
         }.frame(maxWidth: .infinity, alignment: .leading)
@@ -219,7 +219,7 @@ struct BlasEmpty: View {
     let detail: String
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
-            Text(title).font(.system(size: BlasLook.Size.lead, weight: .semibold))
+            Text(title).font(BlasType.slip(BlasLook.Size.field))
             Text(detail).foregroundStyle(.blas(.muted)).fixedSize(horizontal: false, vertical: true)
         }.font(.system(size: BlasLook.Size.body)).padding(.vertical, 16).frame(maxWidth: 460, alignment: .leading)
     }
@@ -243,7 +243,7 @@ struct BlasEmptyPlate: View {
             HStack(spacing: 28) {
                 if width >= 560 { BlasDrawing(art: BlasPicture.slip, tone: .controlLine).frame(maxWidth: 420) }
                 VStack(alignment: .leading, spacing: 11) {
-                    Text(title).blasDisplay(BlasLook.Size.empty).fixedSize(horizontal: false, vertical: true)
+                    Text(title).font(BlasType.slip(BlasLook.Size.empty)).fixedSize(horizontal: false, vertical: true)
                     Text(detail).font(.system(size: BlasLook.Size.intro)).foregroundStyle(.blas(.muted)).fixedSize(horizontal: false, vertical: true)
                     if let action { Button(action.name, action: action.run).buttonStyle(BlasButton()).padding(.top, 8) }
                 }.frame(maxWidth: 340, alignment: .leading)

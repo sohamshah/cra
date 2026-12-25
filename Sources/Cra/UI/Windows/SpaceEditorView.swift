@@ -52,7 +52,7 @@ struct SpaceEditorView: View {
 
     var body: some View {
         VStack(spacing: 16) {
-            Text(L10n.tr("New Space")).font(.system(size: 16, weight: .semibold))
+            Text(L10n.tr("New Space")).font(.heading(16, .semibold))
             HStack(alignment: .top, spacing: 16) {
                 VStack(alignment: .leading, spacing: 12) {
                     preview

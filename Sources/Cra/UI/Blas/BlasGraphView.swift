@@ -56,11 +56,12 @@ struct BlasGraphView: View {
         BlasPlate {
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 8) { BlasLabel("Fig. 01", tone: .ink); BlasLabel("/"); BlasLabel(centre?.name ?? "Names read about most") }.lineLimit(1).fixedSize()
-                BlasLabel("Fig. 01", tone: .ink)
+                BlasLabel("Fig. 01", tone: .ink).lineLimit(1).fixedSize()
+                Color.clear.frame(width: 0, height: 0)
             }
             Spacer(minLength: 0)
-            if entity == nil { spanChips } else { Button { open(BlasAddress(.graph)) } label: { Text("Whole Graph").font(BlasType.mono(BlasLook.Size.label, .medium)) }.buttonStyle(BlasChipStyle()) }
-            Button { asList.toggle() } label: { Text("List").font(BlasType.mono(BlasLook.Size.label, .medium)).lineLimit(1).fixedSize() }.buttonStyle(BlasChipStyle(on: asList))
+            if entity == nil { spanChips } else { Button { open(BlasAddress(.graph)) } label: { Text("Whole Graph") }.buttonStyle(BlasChipStyle()) }
+            Button { asList.toggle() } label: { Text("List").lineLimit(1).fixedSize() }.buttonStyle(BlasChipStyle(on: asList))
                 .help(asList ? "Show the graph" : "Read the graph as a list").accessibilityAddTraits(asList ? .isSelected : [])
         } content: {
             if asList { BlasGraphList(graph: graph, picked: picked) { picked = $0 } } else {
@@ -87,7 +88,7 @@ struct BlasGraphView: View {
             HStack(spacing: 6) { line(dashed: false); Text("Related") }
             if graph.edges.contains(where: \.isTrail) { HStack(spacing: 6) { line(dashed: true); Text("Visit trail") } }
         }
-        .font(BlasType.mono(BlasLook.Size.mark, .medium)).foregroundStyle(.blas(.muted)).lineLimit(1)
+        .font(BlasType.slip(BlasLook.Size.label)).foregroundStyle(.blas(.muted)).lineLimit(1)
         .padding(.horizontal, 15).padding(.vertical, 11)
     }
     private func line(dashed: Bool) -> some View {
@@ -100,7 +101,7 @@ struct BlasGraphView: View {
             HStack {
                 BlasLabel("Selected entry")
                 Spacer()
-                if let place = graph.nodes.firstIndex(where: { $0.id == picked }) { BlasLabel(String(format: "%02d / %02d", place + 1, graph.nodes.count)) }
+                if let place = graph.nodes.firstIndex(where: { $0.id == picked }) { BlasFacts("\(place + 1) of \(graph.nodes.count)") }
             }.lineLimit(1).padding(.horizontal, 15).frame(height: 40)
             BlasRule()
             if let node = graph.nodes.first(where: { $0.id == picked }) {
@@ -162,7 +163,7 @@ private struct BlasGraphEntry: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: 7) { BlasGlyph(shape: BlasShape(node.kind), picked: true); BlasLabel(BlasText.one(node.kind), tone: .accent) }
-                Text(node.name).blasDisplay(BlasLook.Size.entry).lineLimit(5).fixedSize(horizontal: false, vertical: true).textSelection(.enabled).padding(.top, 8)
+                Text(node.name).font(BlasType.slip(BlasLook.Size.entry)).lineLimit(5).fixedSize(horizontal: false, vertical: true).textSelection(.enabled).padding(.top, 8)
                 if !about.isEmpty { Text(about).font(.system(size: BlasLook.Size.body)).foregroundStyle(.blas(.muted)).lineSpacing(2).fixedSize(horizontal: false, vertical: true).padding(.top, 9) }
                 BlasFlow(spacing: 8) {
                     if let page = node.pageID {
@@ -182,7 +183,7 @@ private struct BlasGraphEntry: View {
                             Text(link.node.name).font(.system(size: BlasLook.Size.body)).lineLimit(2).multilineTextAlignment(.leading)
                             Spacer(minLength: 4)
                             // A relation in a page's own words can be long; the name goes first.
-                            BlasLabel(link.how.count > 14 ? link.how.prefix(13) + "…" : link.how).lineLimit(1).fixedSize()
+                            BlasFacts(link.how.count > 14 ? link.how.prefix(13) + "…" : link.how).lineLimit(1).fixedSize()
                         }.padding(.vertical, 8).frame(minHeight: 38).contentShape(Rectangle())
                     }.buttonStyle(BlasRowButton())
                 }
@@ -218,7 +219,7 @@ private struct BlasGraphList: View {
                                 BlasGlyph(shape: BlasShape(node.kind), size: BlasLook.Size.smallGlyph, picked: node.id == picked)
                                 Text(node.name).lineLimit(1).fontWeight(node.id == picked ? .semibold : .regular).foregroundStyle(node.id == picked ? .blas(.accent) : .blas(.ink))
                                 Spacer(minLength: 4)
-                                BlasLabel(BlasText.one(node.kind))
+                                BlasFacts(BlasText.one(node.kind))
                             }.frame(height: 34).contentShape(Rectangle())
                         }.buttonStyle(BlasRowButton()).accessibilityAddTraits(node.id == picked ? .isSelected : [])
                     }
@@ -341,7 +342,7 @@ private struct BlasPlot: View {
             let node = graph.nodes[i], isPicked = i == chosen, isFront = isPicked || near.contains(i)
             guard hovered == nil || isFront else { continue }
             let short = node.name.count > 34 ? node.name.prefix(32) + "…" : Substring(node.name)
-            let label = context.resolve(Text(short).font(BlasType.mono(BlasLook.Size.mark, isPicked ? .semibold : node.pageID == nil ? .medium : .regular)).foregroundColor(isPicked ? .blas(.accent) : node.pageID == nil ? .blas(.ink) : .blas(.muted)))
+            let label = context.resolve(Text(short).font(node.pageID == nil || isPicked ? BlasType.slip(BlasLook.Size.label) : .system(size: BlasLook.Size.facts)).foregroundColor(isPicked ? .blas(.accent) : node.pageID == nil ? .blas(.ink) : .blas(.muted)))
             let measured = label.measure(in: CGSize(width: 260, height: 40))
             let box = CGRect(x: pins[i].midX - measured.width / 2, y: pins[i].maxY + 4, width: measured.width, height: measured.height), room = box.insetBy(dx: -4, dy: -1)
             guard isFront || (!taken.contains { $0.intersects(room) } && !pins.indices.contains { $0 != i && pins[$0].intersects(room) }) else { continue }

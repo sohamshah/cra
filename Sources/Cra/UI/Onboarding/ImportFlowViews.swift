@@ -368,7 +368,7 @@ private struct BrowserCard: View {
             VStack(alignment: .leading, spacing: 2) {
                 // One line, a little smaller if it must: 80 pt beside the dot broke "Bookmarks File" mid-word, and
                 // "Bookmarks" alone ran into the dot (#928).
-                Text(isBookmarksFile ? L10n.tr("Bookmarks") : source.rawValue).font(.system(size: 16, weight: .medium)).foregroundStyle(c.title)
+                Text(isBookmarksFile ? L10n.tr("Bookmarks") : source.rawValue).font(.heading(16, .medium)).foregroundStyle(c.title)
                     .lineLimit(1).minimumScaleFactor(0.85)
                     .frame(maxWidth: isBookmarksFile ? 72 : nil, alignment: .leading)
                     .opacity(available ? 1 : 0.45)
@@ -478,7 +478,7 @@ struct RowTitle: View {
     var captionLines = 1
     var body: some View {
         VStack(alignment: .leading, spacing: 1) {
-            Text(title).font(.system(size: 14, weight: .medium)).foregroundStyle(c.title).lineLimit(1)
+            Text(title).font(.heading(14, .medium)).foregroundStyle(c.title).lineLimit(1)
             Text(caption).font(.system(size: 12)).foregroundStyle(c.caption).lineLimit(captionLines)
         }
     }
@@ -519,7 +519,7 @@ struct CategoryTile: View {
         HStack(spacing: 12) {
             Image(systemName: category.symbol).font(.system(size: 15)).foregroundStyle(c.body).frame(width: 22)
             VStack(alignment: .leading, spacing: 1) {
-                Text(category.title).font(.system(size: 14, weight: .medium)).foregroundStyle(c.title)
+                Text(category.title).font(.heading(14, .medium)).foregroundStyle(c.title)
                 if let report {
                     ViewThatFits(in: .horizontal) {
                         Text("\(category.detail) ›")
@@ -582,7 +582,7 @@ struct PrimaryButton: View {
     var body: some View {
         Button { if enabled { action() } } label: {
             HStack(spacing: 8) {
-                Text(title).font(.system(size: 13, weight: .semibold))
+                Text(title).font(.heading(13, .semibold))
                 Image(systemName: "return").font(.system(size: 12, weight: .medium)).opacity(0.75)
             }
             .foregroundStyle(enabled ? c.primaryText : c.primaryTextDisabled)
@@ -607,7 +607,7 @@ struct SecondaryButton: View {
 
     var body: some View {
         Button(action: action) {
-            Text(title).font(.system(size: 13, weight: .semibold)).foregroundStyle(c.body)
+            Text(title).font(.heading(13, .semibold)).foregroundStyle(c.body)
                 .frame(maxWidth: .infinity)
                 .frame(height: ImportMetrics.buttonHeight)
                 .background(RoundedRectangle(cornerRadius: ImportMetrics.corner(16), style: .continuous).fill(hover ? c.secondaryFillHover : c.secondaryFill))
@@ -627,7 +627,7 @@ struct BackLink: View {
         Button(action: action) {
             HStack(spacing: 4) {
                 Image(systemName: "chevron.left").font(.system(size: 11, weight: .semibold))
-                Text(L10n.tr("Back")).font(.system(size: 13, weight: .medium))
+                Text(L10n.tr("Back")).font(.heading(13, .medium))
             }
             .foregroundStyle(hover ? c.title : c.body)
             .contentShape(Rectangle())

@@ -54,7 +54,7 @@ struct BlasAskView: View {
     private var opening: some View {
         VStack(alignment: .leading, spacing: 14) {
             if compact {
-                Text("Ask about this page").blasDisplay(BlasLook.Size.panelTitle).accessibilityAddTraits(.isHeader)
+                Text("Ask about this page").font(BlasType.slip(BlasLook.Size.panelTitle)).accessibilityAddTraits(.isHeader)
                 Text("Or about anything else you have read.").font(.system(size: BlasLook.Size.body)).foregroundStyle(.blas(.muted))
             } else {
                 BlasHeader(number: "03", kind: "Questions and answers", title: "Ask", intro: "Answers come from the pages you visited, and each one lists them.")
@@ -69,7 +69,7 @@ struct BlasAskView: View {
                             HStack(spacing: 14) {
                                 Text(talk.title).font(.system(size: BlasLook.Size.body)).lineLimit(1)
                                 Spacer(minLength: 0)
-                                BlasLabel(talk.at.formatted(.relative(presentation: .named))).lineLimit(1).fixedSize()
+                                BlasFacts(talk.at.formatted(.relative(presentation: .named))).lineLimit(1).fixedSize()
                             }.frame(height: 38).contentShape(Rectangle())
                         }
                         .buttonStyle(BlasRowButton())
@@ -83,7 +83,7 @@ struct BlasAskView: View {
     private func row(_ command: Prompts.Command) -> some View {
         Button { conversation.ask("/\(command.name)") } label: {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
-                Text("/\(command.name)").font(BlasType.mono(BlasLook.Size.time, .medium))
+                Text("/\(command.name)").font(BlasType.slip(BlasLook.Size.button))
                 Text(command.about).font(.system(size: BlasLook.Size.note)).foregroundStyle(.blas(.muted)).lineLimit(1)
                 Spacer(minLength: 0)
             }.padding(.horizontal, 6).frame(minHeight: 32).contentShape(Rectangle())
@@ -142,7 +142,7 @@ private struct BlasTurnView: View {
     var body: some View {
         if turn.role == .user {
             VStack(alignment: .leading, spacing: 3) {
-                Text(turn.text).font(.system(size: BlasLook.Size.lead, weight: .semibold)).textSelection(.enabled)
+                Text(turn.text).font(BlasType.slip(BlasLook.Size.field)).textSelection(.enabled)
                 if !turn.about.isEmpty { Text("With \(turn.about)").font(.system(size: BlasLook.Size.caption)).foregroundStyle(.blas(.muted)) }
             }.padding(.top, 4)
         } else {
@@ -194,7 +194,7 @@ struct BlasToggleChip: View {
                 if let shape { BlasGlyph(shape: shape, size: BlasLook.Size.smallGlyph, tone: on ? .accent : .ink) }
                 else { BlasFossilShape().frame(width: BlasLook.Size.smallGlyph, height: BlasLook.Size.smallGlyph) }
                 Text(title)
-            }.lineLimit(1).fixedSize().font(.system(size: BlasLook.Size.note, weight: .medium))
+            }.lineLimit(1).fixedSize()
         }.buttonStyle(BlasChipStyle(on: on)).accessibilityAddTraits(on ? .isSelected : [])
     }
 }

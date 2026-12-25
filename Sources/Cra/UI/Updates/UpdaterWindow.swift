@@ -74,7 +74,7 @@ struct UpdaterWindowView: View {
                 .padding(10)
                 .padding(.top, 53)
             Text(L10n.tr("Cra"))
-                .font(.system(size: 24, weight: .bold))
+                .font(.heading(24, .bold))
                 .frame(height: 30)
                 .padding(.top, 10)
             Text(subtitle)
@@ -185,7 +185,7 @@ private struct UpdaterButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         let shape = RoundedRectangle(cornerRadius: 6, style: .continuous)
         configuration.label
-            .font(.system(size: 13, weight: .bold))
+            .font(.heading(13, .bold))
             .foregroundStyle(.primary.opacity(enabled ? 0.94 : 0.4))
             .frame(width: 170, height: 48)
             .background(shape.fill(Color(nsColor: .updaterButton)).shadow(color: .black.opacity(0.1), radius: 5))
@@ -202,7 +202,7 @@ private struct LaterButton: View {
     var body: some View {
         Button(title, action: action)
             .buttonStyle(.plain)
-            .font(.system(size: 13))
+            .font(.heading(13))
             .foregroundStyle(Color(nsColor: .updaterSecondary))
             .keyboardShortcut(.cancelAction)
             .padding(.top, 12)
@@ -219,7 +219,7 @@ private struct ReleaseNotesView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 22) {
-            Text(L10n.tr("New Version Available")).font(.system(size: 15, weight: .bold))
+            Text(L10n.tr("New Version Available")).font(.heading(15, .bold))
             ScrollView {
                 VStack(alignment: .leading, spacing: 7) {
                     if let html = release.notesHTML, !html.isEmpty {

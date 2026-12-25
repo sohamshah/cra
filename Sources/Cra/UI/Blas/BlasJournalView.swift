@@ -99,7 +99,7 @@ struct BlasTodayView: View {
         HStack(alignment: .center, spacing: 18) {
             VStack(alignment: .leading, spacing: 9) {
                 BlasLabel(date.formatted(.dateTime.weekday(.wide).day().month(.wide).year()))
-                Text(dayTitle).blasDisplay(BlasLook.Size.day).lineLimit(3).fixedSize(horizontal: false, vertical: true).textSelection(.enabled).accessibilityAddTraits(.isHeader)
+                Text(dayTitle).font(BlasType.slip(BlasLook.Size.day)).lineLimit(3).fixedSize(horizontal: false, vertical: true).textSelection(.enabled).accessibilityAddTraits(.isHeader)
                 if let journal {
                     BlasMarkdown(text: journal).foregroundStyle(.blas(.muted))
                         .environment(\.openURL, OpenURLAction { url in if let address = BlasAddress(url.absoluteString) { open(address) }; return .handled })
@@ -184,10 +184,10 @@ private struct BlasDays: View {
         let isPicked = day == selected, count = pages[day] ?? 0
         return Button { selected = day } label: {
             HStack(spacing: 10) {
-                Text(day.formatted(.dateTime.day(.twoDigits))).font(BlasType.display(BlasLook.Size.numeral)).foregroundStyle(isPicked ? .blas(.accent) : .blas(count == 0 ? .muted : .ink)).frame(width: 34, alignment: .leading)
+                Text(day.formatted(.dateTime.day(.twoDigits))).font(BlasType.slip(BlasLook.Size.numeral)).foregroundStyle(isPicked ? .blas(.accent) : .blas(count == 0 ? .muted : .ink)).frame(width: 34, alignment: .leading)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(day == today ? "Today" : day.formatted(.dateTime.weekday(.wide))).font(.system(size: BlasLook.Size.body, weight: isPicked ? .semibold : .regular))
-                    Text(count == 0 ? "No pages" : "\(count) page\(count == 1 ? "" : "s")").font(BlasType.mono(BlasLook.Size.label, .medium)).foregroundStyle(.blas(.muted))
+                    Text(day == today ? "Today" : day.formatted(.dateTime.weekday(.wide))).font(BlasType.slip(BlasLook.Size.button))
+                    Text(count == 0 ? "No pages" : "\(count) page\(count == 1 ? "" : "s")").font(.system(size: BlasLook.Size.facts)).foregroundStyle(.blas(.muted))
                 }
                 Spacer(minLength: 0)
             }
@@ -245,8 +245,8 @@ struct BlasTrailView: View {
     var body: some View {
         let steps = trail.steps.filter { !$0.page.kind.isPassing || trail.steps.count == 1 }
         VStack(alignment: .leading, spacing: 0) {
-            BlasLabel((number.map { "Trail \($0) · " } ?? "") + "\(steps.count) page\(steps.count == 1 ? "" : "s") · \(BlasText.time(trail.seconds))")
-            if number != nil { Text(trail.heading).font(.system(size: BlasLook.Size.lead, weight: .semibold)).lineLimit(2).padding(.top, 5) }
+            BlasFacts((number.map { "Trail \($0) · " } ?? "") + "\(steps.count) page\(steps.count == 1 ? "" : "s") · \(BlasText.time(trail.seconds))")
+            if number != nil { Text(trail.heading).font(BlasType.slip(BlasLook.Size.field)).lineLimit(2).padding(.top, 5) }
             if trail.searches.count > 1 || trail.searches.first != trail.title, !trail.searches.isEmpty {
                 Text("Searched for " + trail.searches.prefix(5).map { "“\($0)”" }.joined(separator: ", ")).font(.system(size: BlasLook.Size.note)).foregroundStyle(.blas(.muted)).lineLimit(2).padding(.top, 4)
             }

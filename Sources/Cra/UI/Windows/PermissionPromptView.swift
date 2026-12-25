@@ -96,7 +96,7 @@ final class PermissionPromptView: NSView {
             self.prominent = prominent
             super.init(frame: .zero)
             label.stringValue = title
-            label.font = .systemFont(ofSize: 13, weight: .semibold)
+            label.font = .heading(13, .semibold)
             label.textColor = .labelColor
             label.alignment = .center
             addSubview(label)

@@ -14,7 +14,7 @@ struct AirTrafficControlView: View {
         @Bindable var store = store
         VStack(spacing: 0) {
             HStack(spacing: 0) {
-                Text(L10n.tr("Air Traffic Control")).font(.system(size: 13, weight: .bold))
+                Text(L10n.tr("Air Traffic Control")).font(.heading(13, .bold))
                 Spacer(minLength: 8)
                 Button { addRoute() } label: { Text(L10n.tr("New Route")).frame(width: 94) }
                     .controlSize(.large)

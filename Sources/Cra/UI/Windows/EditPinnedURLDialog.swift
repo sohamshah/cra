@@ -21,7 +21,7 @@ struct EditPinnedURLDialog: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(L10n.tr("Edit Pinned URL"))
-                .font(.system(size: 17.5, weight: .semibold))
+                .font(.heading(17.5, .semibold))
                 .foregroundStyle(.white)
                 .frame(height: 21, alignment: .top)
                 .padding(.top, 55)

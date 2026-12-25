@@ -134,7 +134,7 @@ struct DialogButton: View {
             HStack(spacing: bareKey ? 6 : 9) {
                 HStack(spacing: 6) {
                     if let symbol { Image(systemName: symbol).font(.system(size: 10, weight: .medium)) }
-                    if !title.isEmpty { Text(title).font(.system(size: 13, weight: .medium)) }
+                    if !title.isEmpty { Text(title).font(.heading(13, .medium)) }
                 }
                 .foregroundStyle(labelColor)
                 if !key.isEmpty {

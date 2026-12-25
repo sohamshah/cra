@@ -763,7 +763,7 @@ final class LittleHandoffBannerView: NSView {
 
         returnButton.bezelStyle = .rounded
         returnButton.controlSize = .small
-        returnButton.font = .systemFont(ofSize: 11, weight: .semibold)
+        returnButton.font = .heading(11, .semibold)
         returnButton.target = self
         returnButton.action = #selector(returnPressed)
         addSubview(returnButton)
@@ -867,7 +867,7 @@ final class LittleHandoffBannerView: NSView {
             label.attributedStringValue = text
             if presentation.buttonVisible {
                 if presentation.buttonProminent {
-                    returnButton.font = .systemFont(ofSize: 11, weight: .semibold)
+                    returnButton.font = .heading(11, .semibold)
                     returnButton.title = presentation.buttonTitle ?? L10n.tr("Return to Agent")
                 } else {
                     returnButton.attributedTitle = NSAttributedString(

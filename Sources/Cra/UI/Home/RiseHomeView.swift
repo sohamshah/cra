@@ -117,7 +117,7 @@ final class RiseHomeView: HomeDesignView {
         scopePill.wantsLayer = true
         scopePill.layer?.cornerCurve = .continuous
         scopePill.layer?.cornerRadius = 11.5
-        scopePillLabel.font = .systemFont(ofSize: 13, weight: .semibold)
+        scopePillLabel.font = .heading(13, .semibold)
         scopePillLabel.textColor = .white
         scopePill.addSubview(scopePillLabel)
         scopeHint.font = .systemFont(ofSize: 13, weight: .semibold)
@@ -933,7 +933,7 @@ final class RiseCapsule: NSView {
         layer?.borderWidth = 0
         switch kind {
         case .chip:
-            label.font = .systemFont(ofSize: textSize ?? 13)
+            label.font = .heading(textSize ?? 13)
             label.textColor = ink.withAlphaComponent(raised ? 0.78 : 0.6)
             glyph.contentTintColor = ink.withAlphaComponent(raised ? 0.7 : 0.6)
             layer?.borderWidth = 1
@@ -959,7 +959,7 @@ final class RiseCapsule: NSView {
                 layer?.backgroundColor = fill.cgColor
             }
         case .go:
-            label.font = .systemFont(ofSize: textSize ?? 15, weight: .semibold)
+            label.font = .heading(textSize ?? 15, .semibold)
             if enabled {
                 // Dia's grey on both appearances: #4C4C4C on light, #D5D5D5 on dark.
                 let fill = light ? NSColor(srgbRed: 76 / 255, green: 76 / 255, blue: 76 / 255, alpha: 1) : NSColor(srgbRed: 213 / 255, green: 213 / 255, blue: 213 / 255, alpha: 1)
@@ -1331,9 +1331,9 @@ final class RiseSiteTile: HomeSiteControl, HomeIconRefreshing {
 
 extension RiseHomeView {
     fileprivate func installExtras() {
-        greetingLabel.font = .systemFont(ofSize: 26, weight: .semibold)
+        greetingLabel.font = .heading(26, .semibold)
         greetingLabel.alignment = .center
-        spaceLabel.font = .systemFont(ofSize: 13, weight: .medium)
+        spaceLabel.font = .heading(13, .medium)
         spaceLabel.alignment = .center
         whatsNewLine.onOpen = { [weak self] in self?.host?.designExtra(.whatsNew) }
         whatsNewLine.onClose = { [weak self] in self?.dismissWhatsNew() }

@@ -43,7 +43,7 @@ struct ProfilesPane: View {
     private func list(current: UUID?) -> some View {
         let name = store.profileName(current)
         return VStack(spacing: 0) {
-            Text(L10n.tr("Your Profiles")).font(.system(size: 13, weight: .semibold)).foregroundStyle(.secondary)
+            Text(L10n.tr("Your Profiles")).font(.heading(13, .semibold)).foregroundStyle(.secondary)
                 .padding(.leading, 12)
                 .frame(maxWidth: .infinity, minHeight: 28, alignment: .leading)
             Rectangle().fill(Color.settingsHairline).frame(height: 1)

@@ -98,7 +98,7 @@ final class NotifyMePopoverView: NSView, NSTextFieldDelegate {
         fieldBox.layer?.cornerRadius = 4
         fieldBox.layer?.cornerCurve = .continuous
 
-        title.font = .systemFont(ofSize: 14, weight: .semibold)
+        title.font = .heading(14, .semibold)
         page.font = .systemFont(ofSize: 12)
         page.lineBreakMode = .byTruncatingTail
         for label in [hint, error, notificationsNote] {

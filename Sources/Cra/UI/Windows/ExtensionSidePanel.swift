@@ -78,7 +78,7 @@ final class ExtensionSidePanelCard: NSView {
         pageArea.layer?.cornerRadius = above ? cornerRadius : 0
         pageArea.layer?.masksToBounds = above
         hairline.isHidden = above
-        title.font = .systemFont(ofSize: look.titleSize, weight: look.titleIsMedium ? .medium : .regular)
+        title.font = .heading(look.titleSize, look.titleIsMedium ? .medium : .regular)
         applyCornerRadii()
         syncShadow()
     }

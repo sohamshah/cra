@@ -1,4 +1,5 @@
 import CoreGraphics
+import CoreText
 import Foundation
 import Testing
 @testable import CraCore
@@ -30,9 +31,9 @@ import Testing
     }
 
     @Test func aViewsNameFitsItsWidth() {
-        #expect(BlasLook.Size.title(width: 400) == 36)
-        #expect(BlasLook.Size.title(width: 900) == 50)
-        #expect(BlasLook.Size.title(width: 3000) == 60)
+        #expect(BlasLook.Size.title(width: 400) == 34)
+        #expect(BlasLook.Size.title(width: 900) == 45)
+        #expect(BlasLook.Size.title(width: 3000) == 52)
     }
 
     @Test func eachKindHasAShapeOfItsOwnInItsSquare() {
@@ -62,7 +63,7 @@ import Testing
 
 @Suite struct BlasArtTests {
     private static let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../../../resources/brand/blas")
-    private func art(_ name: String) throws -> BlasArt { try #require(BlasArt(svg: Data(contentsOf: Self.folder.appendingPathComponent(name + ".svg")))) }
+    func art(_ name: String) throws -> BlasArt { try #require(BlasArt(svg: Data(contentsOf: Self.folder.appendingPathComponent(name + ".svg")))) }
 
     @Test func aPathReadsAsSVGDoes() {
         func box(_ d: String) -> CGRect { BlasPath.path(d).boundingBoxOfPath }
@@ -93,6 +94,60 @@ import Testing
         let mark = try #require(art.parts.first).path.boundingBoxOfPath
         #expect(art.parts.dropFirst().allSatisfy { $0.path.boundingBoxOfPath.minX > mark.midX })
         #expect(art.box.insetBy(dx: -1, dy: -1).contains(mark))
+    }
+}
+
+/// Blas Slip, as brand/blas/type/build.py saved it.
+@Suite struct BlasSlipTests {
+    private func font(_ cut: BlasLook.Cut, _ size: CGFloat = 1000) throws -> CTFont {
+        let root = (0..<5).reduce(URL(fileURLWithPath: #filePath)) { url, _ in url.deletingLastPathComponent() }
+        let faces = CTFontManagerCreateFontDescriptorsFromURL(root.appendingPathComponent("resources/fonts/\(cut.file).ttf") as CFURL) as? [CTFontDescriptor]
+        return CTFontCreateWithFontDescriptor(try #require(faces?.first), size, nil)
+    }
+    private func glyph(_ letter: Character, _ font: CTFont) -> CGGlyph {
+        var glyphs = [CGGlyph](repeating: 0, count: letter.utf16.count)
+        CTFontGetGlyphsForCharacters(font, Array(letter.utf16), &glyphs, glyphs.count)
+        return glyphs[0]
+    }
+
+    @Test func smallWordsGetTheOpenCut() {
+        #expect(BlasLook.Cut(size: BlasLook.Size.title(width: 400)) == .display)
+        for size in [BlasLook.Size.day, BlasLook.Size.entry, BlasLook.Size.numeral, BlasLook.Size.empty] { #expect(BlasLook.Cut(size: size) == .display) }
+        for size in [BlasLook.Size.label, BlasLook.Size.chip, BlasLook.Size.button, BlasLook.Size.place, BlasLook.Size.panelTitle] { #expect(BlasLook.Cut(size: size) == .text) }
+    }
+
+    @Test(arguments: BlasLook.Cut.allCases) func itHasTheLettersOfWesternAndCentralEurope(cut: BlasLook.Cut) throws {
+        let font = try font(cut)
+        let letters = (0x21...0x7E).filter { $0 != 0x60 }.map { Character(Unicode.Scalar($0)!) } + "ÀÁÂÃÄÅÆÇÈÉÊËÌÍÎÏÐÑÒÓÔÕÖØÙÚÛÜÝÞßàáâãäåæçèéêëìíîïðñòóôõöøùúûüýþÿĄąĆćČčĎďĐđĘęĚěĞğİıŁłŃńŇňŐőŒœŘřŚśŞşŠšŤťŮůŰűŹźŻżŽž‘’“”–—…•·→←€£"
+        for letter in letters {
+            let glyph = glyph(letter, font)
+            #expect(glyph != 0, "\(letter)")
+            #expect(CTFontCreatePathForGlyph(font, glyph, nil).map { !$0.isEmpty } == true, "\(letter)")
+        }
+    }
+
+    /// The heavy cut's b, l, a and s are the logo's own.
+    @Test func itsNameIsTheLogos() throws {
+        let font = try font(.display), logo = try BlasArtTests().art("lockup").parts.dropFirst().map { $0.path.boundingBoxOfPath }
+        let drawn = try "blas".map { try #require(CTFontCreatePathForGlyph(font, glyph($0, font), nil)).boundingBoxOfPath }
+        #expect(logo.count == 4)
+        let scale = drawn[0].height / logo[0].height
+        for (a, b) in zip(logo, drawn) { #expect(abs(a.width * scale - b.width) < 6 && abs(a.height * scale - b.height) < 6) }
+    }
+
+    @Test(arguments: BlasLook.Cut.allCases) func lettersKeepApart(cut: BlasLook.Cut) throws {
+        let font = try font(cut)
+        for word in ["illicit", "Journal", "People", "Settings", "Today", "AVATAR", "Type", "you’d", "“fjord”"] {
+            let line = CTLineCreateWithAttributedString(NSAttributedString(string: word, attributes: [.init(kCTFontAttributeName as String): font]))
+            let run = try #require((CTLineGetGlyphRuns(line) as? [CTRun])?.first), count = CTRunGetGlyphCount(run)
+            var glyphs = [CGGlyph](repeating: 0, count: count), places = [CGPoint](repeating: .zero, count: count)
+            CTRunGetGlyphs(run, CFRange(), &glyphs); CTRunGetPositions(run, CFRange(), &places)
+            let shapes = try zip(glyphs, places).map { glyph, place in
+                var move = CGAffineTransform(translationX: place.x, y: 0)
+                return try #require(CTFontCreatePathForGlyph(font, glyph, &move))
+            }
+            for (a, b) in zip(shapes, shapes.dropFirst()) { #expect(!a.intersects(b), "\(word)") }
+        }
     }
 }
 

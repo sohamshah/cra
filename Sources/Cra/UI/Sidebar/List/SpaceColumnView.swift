@@ -250,6 +250,7 @@ final class SpaceHeaderView: NSView, NSTextFieldDelegate {
         moveToPill.wantsLayer = true
         moveToPill.layer?.cornerRadius = 8
         moveToPill.isHidden = true
+        title.font = .heading(13, .semibold)
         for v in [emoji, symbol, title, chevronBox, more, done, moveToPill, moveTo] { addSubview(v) }
         dropBand.actions = ["bounds": NSNull(), "position": NSNull(), "backgroundColor": NSNull(), "hidden": NSNull()]
         dropBand.isHidden = true
@@ -383,7 +384,7 @@ final class SpaceHeaderView: NSView, NSTextFieldDelegate {
         super.layout()
         // Text size past Arc's grows the name with the titles (TabSize.spaceNameSize, #1919).
         let nameSize = SidebarDensitySetting.current.spaceNameSize
-        if title.font?.pointSize != nameSize { title.font = .systemFont(ofSize: nameSize, weight: .semibold) }
+        if title.font?.pointSize != nameSize { title.font = .heading(nameSize, .semibold) }
         let h = bounds.height, w = bounds.width
         let es = emoji.intrinsicContentSize
         let ew = emoji.attributedStringValue.size().width
@@ -1840,6 +1841,7 @@ final class FavoritesEmptyCard: FavoritesDropTarget {
         badge.wantsLayer = true
         badge.shadow = NSShadow()
         title.stringValue = L10n.tr("Drag to add Favorites")
+        title.font = .heading(13, .semibold)
         title.alignment = .center
         subtitle.font = .systemFont(ofSize: 11)
         subtitle.maximumNumberOfLines = 2

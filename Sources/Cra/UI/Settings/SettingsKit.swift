@@ -128,7 +128,7 @@ struct SettingsHeader: View {
     let text: String
     init(_ text: String) { self.text = text }
     var body: some View {
-        Text(L10n.lookup(text)).font(.system(size: 11)).foregroundStyle(.secondary)
+        Text(L10n.lookup(text)).font(.heading(11)).foregroundStyle(.secondary)
             .padding(.leading, SettingsMetrics.cardRowInset)
             .padding(.bottom, 6)
             .settingsSearchTarget(text)

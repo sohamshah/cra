@@ -77,7 +77,7 @@ final class EaselTile: NSView {
             .withSymbolConfiguration(.init(pointSize: 14, weight: .bold))
         mark.contentTintColor = NSColor(srgbRed: 0.88, green: 0.40, blue: 0.45, alpha: 1)
         addSubview(mark)
-        title.font = .systemFont(ofSize: 13, weight: .bold)
+        title.font = .heading(13, .bold)
         title.textColor = NSColor(white: 0.12, alpha: 1)
         title.lineBreakMode = .byTruncatingTail
         addSubview(title)

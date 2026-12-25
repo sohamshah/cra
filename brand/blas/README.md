@@ -13,7 +13,8 @@ The identity has two parts. **Fossil** is the mark: a clay relief with a rounded
 | `fossil-tab-*.svg` | The mark, drawn again for 16 to 24 px. |
 | `../../resources/Blas.icon` | The app icon. Do not redraw it or put it on another background. |
 | `../../resources/brand/blas` | The lockup, the engravings and the clay picture that the app loads. |
-| `../../resources/fonts` | Fraunces Display and Geist Mono. Their licences are in `../../resources/licenses`. |
+| `../../resources/fonts` | Blas Slip, the typeface made from the name. |
+| `type` | The strokes of each letter and the script that builds the typeface. |
 
 *Ink* is for light grounds and *bone* is for dark grounds. *Clay* is an option on light grounds. Keep a clear space of one quarter of the mark's height on each side. Do not stretch, turn or outline the mark.
 
@@ -35,9 +36,27 @@ Clay is the only hue. It marks what is selected, or a link to follow. It never s
 
 ## Type
 
-- **Fraunces Display** is for large names: the name of a view, a day, a person. Use its default spacing.
-- **Geist Mono** is for times and short labels, in capitals with wide spacing.
-- **The system font** is for reading and for controls.
+There are two fonts, and one rule decides between them.
+
+- **Blas Slip** is for what names a part of the app and for what is pressed: titles, headings, labels, buttons and filters.
+- **The system font** is for what is read: page titles in lists, the names of browser tabs, summaries, dates, addresses, settings text and what the user types.
+
+Do not add a third font, and do not set labels in capitals with wide spacing. Commands and code use the system's monospaced font.
+
+Blas Slip is the lettering of the name as a typeface. In its heavy cut, *b*, *l*, *a* and *s* are the outlines of the logo. The other letters are drawn to match: round ends, stems with a waist, small tilted holes, and flat feet that stand on the line.
+
+| Cut | Use |
+| --- | --- |
+| `BlasSlip-Display.ttf` | From 22 pt. It has the weight of the logo. |
+| `BlasSlip-Text.ttf` | Below 22 pt. The holes are larger and the letters stand further apart, because the logo's weight fills in at small sizes. |
+
+`BlasLook.Cut` selects the cut from the size. Both cuts have the letters of the Western and Central European languages, figures and common signs. For another script, macOS uses the system font.
+
+To change a letter, edit its strokes in `type/letters.py` and build the fonts again. The script needs Python with numpy, scikit-image and fontTools.
+
+```sh
+python3 brand/blas/type/build.py resources/fonts
+```
 
 ## Where it goes
 

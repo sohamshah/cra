@@ -13,7 +13,7 @@ struct ProfileSpacesStep: View {
         VStack(alignment: .leading, spacing: 0) {
             ProfileAvatar().padding(.top, 38.5)
             Text(L10n.tr("Which Spaces should use this Profile?"))
-                .font(.system(size: 17.5, weight: .semibold))
+                .font(.heading(17.5, .semibold))
                 .foregroundStyle(.white)
                 .padding(.top, 19)
             Text(L10n.tr("These Spaces will start fresh in your brand new Profile — so you’ll have to log back in to websites, re-save your passwords, add extensions, etc. You can always switch back to your previous Profile though if you forgot something!"))
@@ -169,7 +169,7 @@ struct ChangeProfileDialog: View {
         VStack(alignment: .leading, spacing: 0) {
             SpaceProfileIcon(space: space).padding(.top, 38)
             Text(L10n.tr("Change \(L10nSlots.at(0)) Profile"), slots: [Text(L10n.tr("\(space.title)’s")).bold()])
-                .font(.system(size: 17.5))
+                .font(.heading(17.5))
                 .foregroundStyle(.white)
                 .padding(.top, 17)
             Text(L10n.tr("Each Profile has different browser data, so you might get logged out of some websites, see different Favorites up top, or need to re-install extensions."))

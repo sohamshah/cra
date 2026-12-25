@@ -25,7 +25,7 @@ struct FolderIconPicker: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 14) {
-                Text(L10n.tr("Icon")).font(.system(size: 13, weight: .bold))
+                Text(L10n.tr("Icon")).font(.heading(13, .bold))
                 if current != nil {
                     Button { onPick(nil) } label: {
                         Image(nsImage: Self.removeIcon)

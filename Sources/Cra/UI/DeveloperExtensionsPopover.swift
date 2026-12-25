@@ -376,7 +376,7 @@ private class DeveloperMenuRow: SiteHoverView {
 
     func configure(title: String, colors: SiteControlCenterColors, x: CGFloat, end: CGFloat) {
         let label = NSTextField(labelWithString: title)
-        label.font = .systemFont(ofSize: Design.TypeSize.body, weight: .semibold)
+        label.font = .heading(Design.TypeSize.body, .semibold)
         label.textColor = colors.text
         label.lineBreakMode = .byTruncatingTail
         label.sizeToFit()

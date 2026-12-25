@@ -39,7 +39,7 @@ struct BlockListsSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(L10n.tr("Block lists")).font(.system(size: 13, weight: .semibold))
+            Text(L10n.tr("Block lists")).font(.heading(13, .semibold))
                 .padding(.horizontal, 24).padding(.top, 18).padding(.bottom, 10)
             Divider()
             SettingsScrollView { BlockListRows(state: state).padding(24) }

@@ -88,7 +88,7 @@ struct BlasSettingsView: View {
             BlasSection(title: "Other assistants") {
                 note("Any assistant that speaks MCP can look things up in your memory, whether or not the browser is open. For Claude Code, run this in Terminal:")
                 HStack(alignment: .top) {
-                    Text(mcpCommand).font(BlasType.mono(BlasLook.Size.code)).textSelection(.enabled).padding(10).background(.blas(.surface)).overlay { Rectangle().strokeBorder(.blas(.rule), lineWidth: 1) }
+                    Text(mcpCommand).font(BlasType.code(BlasLook.Size.code)).textSelection(.enabled).padding(10).background(.blas(.surface)).overlay { Rectangle().strokeBorder(.blas(.rule), lineWidth: 1) }
                     Button { NSPasteboard.general.clearContents(); NSPasteboard.general.setString(mcpCommand, forType: .string) } label: { Image(systemName: "doc.on.doc") }.help("Copy").accessibilityLabel("Copy Command")
                 }
             }
@@ -120,8 +120,8 @@ struct BlasSettingsView: View {
     private func line(_ name: String, _ value: String) -> some View { GridRow { Text(name).foregroundStyle(.blas(.muted)); Text(value).monospacedDigit() } }
     private func sites(_ title: String, _ text: Binding<String>) -> some View {
         VStack(alignment: .leading, spacing: 5) {
-            Text(title).font(.system(size: BlasLook.Size.note, weight: .medium))
-            TextEditor(text: text).font(BlasType.mono(BlasLook.Size.code)).frame(height: 130).scrollContentBackground(.hidden).padding(6).blasField().accessibilityLabel(title)
+            BlasLabel(title, tone: .ink)
+            TextEditor(text: text).font(BlasType.code(BlasLook.Size.code)).frame(height: 130).scrollContentBackground(.hidden).padding(6).blasField().accessibilityLabel(title)
         }
     }
 

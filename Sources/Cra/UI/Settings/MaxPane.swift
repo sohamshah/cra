@@ -503,7 +503,7 @@ private struct MaxBanner: View {
             }
             HStack(spacing: 10) {
                 BrandMark(size: 64)
-                Text(L10n.tr("Max")).font(.system(size: 52, weight: .black, design: .rounded)).foregroundStyle(.white)
+                Text(L10n.tr("Max")).font(.heading(52, .black, design: .rounded)).foregroundStyle(.white)
                     .shadow(color: .black.opacity(0.18), radius: 0, x: 2, y: 2)
             }
             .offset(y: -3)

@@ -522,7 +522,7 @@ private struct MeetingReminderView: View {
                     Text(when).font(.system(size: 11)).foregroundStyle(CardStyle.secondary).lineLimit(1)
                 }
                 Spacer(minLength: 0)
-                Text(L10n.tr("Join")).font(.system(size: 12, weight: .semibold))
+                Text(L10n.tr("Join")).font(.heading(12, .semibold))
                     .padding(.horizontal, 12).padding(.vertical, 5)
                     .background(Capsule().fill(CalendarPreviewView.nowColor))
                     .foregroundStyle(.black.opacity(0.85))

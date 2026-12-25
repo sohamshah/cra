@@ -11,7 +11,7 @@ struct InstalledAppsView: View {
         VStack(spacing: 0) {
             HStack(spacing: 0) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(L10n.tr("Apps")).font(.system(size: 13, weight: .bold))
+                    Text(L10n.tr("Apps")).font(.heading(13, .bold))
                     Text(L10n.tr("Sites you installed as apps, each with its own window and Dock icon."))
                         .font(.system(size: 11)).foregroundStyle(.secondary)
                 }

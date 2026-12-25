@@ -24,7 +24,7 @@ struct AgentsPane: View {
                     .offset(x: 2, y: 1)
             }
             VStack(alignment: .leading, spacing: 3) {
-                Text(on ? L10n.tr("Agents can use Cra") : L10n.tr("Agents can’t use Cra yet")).font(.system(size: 17, weight: .semibold))
+                Text(on ? L10n.tr("Agents can use Cra") : L10n.tr("Agents can’t use Cra yet")).font(.heading(17, .semibold))
                 if let failure = server.listening.failure {
                     // Why the server couldn't listen, as the switch row used to show it.
                     Text(failure).font(.system(size: 12)).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)

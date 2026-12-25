@@ -15,7 +15,7 @@ struct QuickActionsView: View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(L10n.tr("Quick Actions")).font(.system(size: 13, weight: .bold))
+                    Text(L10n.tr("Quick Actions")).font(.heading(13, .bold))
                     Text(L10n.tr("Type an alias and any arguments in the command bar, then press Return."))
                         .font(.system(size: 11)).foregroundStyle(.secondary)
                 }

@@ -342,7 +342,7 @@ private struct AppDialogView: View {
                 .accessibilityHidden(true)
             }
             Text(Self.marked(dialog.title, strong: dialog.strong, .bold))
-                .font(.system(size: 17.5, weight: .semibold))
+                .font(.heading(17.5, .semibold))
                 .foregroundStyle(Color(dialog.palette.title))
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, titleSpacing)

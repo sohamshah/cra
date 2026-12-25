@@ -13,7 +13,7 @@ struct SiteEnginesView: View {
         VStack(spacing: 0) {
             HStack(spacing: 0) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(L10n.tr("Sites with their own engine")).font(.system(size: 13, weight: .bold))
+                    Text(L10n.tr("Sites with their own engine")).font(.heading(13, .bold))
                     Text(L10n.tr("Set with Safari’s Engine in a site’s controls, or Open in Safari’s Engine in the command bar."))
                         .font(.system(size: 11)).foregroundStyle(.secondary)
                 }

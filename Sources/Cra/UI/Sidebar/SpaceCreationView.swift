@@ -41,7 +41,7 @@ final class SpaceCreationView: NSView, NSTextFieldDelegate, NSPopoverDelegate {
         self.palette = palette
         super.init(frame: .zero)
         wantsLayer = true
-        title.font = .systemFont(ofSize: SpaceCreationLayout.titleFont, weight: .semibold)
+        title.font = .heading(SpaceCreationLayout.titleFont, .semibold)
         title.alignment = .center
         subtitle.font = .systemFont(ofSize: SpaceCreationLayout.subtitleFont)
         subtitle.alignment = .center
@@ -624,7 +624,7 @@ final class SpaceCreationRow: NSView {
         layer?.cornerRadius = SpaceCreationLayout.cornerRadius
         layer?.cornerCurve = .continuous
         glyph.image = image
-        label.font = .systemFont(ofSize: SpaceCreationLayout.textFont, weight: .semibold)
+        label.font = .heading(SpaceCreationLayout.textFont, .semibold)
         label.lineBreakMode = .byTruncatingTail
         addSubview(glyph)
         addSubview(label)
@@ -693,7 +693,7 @@ final class SpaceCreationPill: NSView {
     override init(frame: NSRect) {
         super.init(frame: frame)
         wantsLayer = true
-        label.font = .systemFont(ofSize: 11, weight: .semibold)
+        label.font = .heading(11, .semibold)
         label.lineBreakMode = .byTruncatingTail
         chevron.image = NSImage(systemSymbolName: "chevron.down", accessibilityDescription: nil)
         chevron.symbolConfiguration = .init(pointSize: SpaceCreationLayout.pillChevron, weight: .semibold)
@@ -751,7 +751,7 @@ final class SpaceCreationButton: NSView {
         wantsLayer = true
         layer?.cornerRadius = 8
         layer?.cornerCurve = .continuous
-        label.font = .systemFont(ofSize: SpaceCreationLayout.actionFont, weight: .semibold)
+        label.font = .heading(SpaceCreationLayout.actionFont, .semibold)
         label.alignment = .center
         addSubview(label)
         setAccessibilityElement(true)

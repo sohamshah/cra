@@ -346,7 +346,7 @@ final class PermissionCardButton: NSView {
             addSubview(v)
         }
         label.stringValue = title
-        label.font = .systemFont(ofSize: 13, weight: .semibold)
+        label.font = .heading(13, .semibold)
         label.textColor = .white
         label.alignment = .center
         addSubview(label)

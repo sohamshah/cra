@@ -190,7 +190,7 @@ private struct PictureChoiceTile<Picture: View>: View {
                 .overlay(RoundedRectangle(cornerRadius: 8 + Self.ringGap + Self.ringWidth, style: .continuous)
                     .strokeBorder(Color.settingsAccent, lineWidth: Self.ringWidth)
                     .opacity(selected ? 1 : 0))
-            Text(title).font(.system(size: 13, weight: selected ? .semibold : .regular))
+            Text(title).font(.heading(13, selected ? .semibold : .regular))
             Text(detail).font(.system(size: 11)).foregroundStyle(.secondary)
         }
         .contentShape(Rectangle())

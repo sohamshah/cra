@@ -48,34 +48,40 @@ public enum BlasLook {
     }
 
     public enum Size {
-        /// Fraunces: a view's name, smaller where the view is narrow.
-        public static func title(width: CGFloat) -> CGFloat { min(60, max(36, (width * 0.056).rounded())) }
-        /// Fraunces: a page's or a person's own name, which may be long.
-        public static func name(_ text: String) -> CGFloat { text.count > 80 ? 26 : text.count > 40 ? 32 : 42 }
-        public static let day: CGFloat = 34
-        public static let entry: CGFloat = 27
-        public static let numeral: CGFloat = 25
-        public static let empty: CGFloat = 32
-        public static let panelTitle: CGFloat = 21
-        /// Geist Mono: times and short labels, in capitals and spaced.
-        public static let label: CGFloat = 10
-        public static let time: CGFloat = 11.5
-        public static let mark: CGFloat = 11
-        public static let code: CGFloat = 11.5
-        /// The system's font: what is read and what is pressed.
+        /// Blas Slip: a view's name, smaller where the view is narrow.
+        public static func title(width: CGFloat) -> CGFloat { min(52, max(34, (width * 0.05).rounded())) }
+        /// Blas Slip: a page's or a person's own name, which may be long.
+        public static func name(_ text: String) -> CGFloat { text.count > 80 ? 24 : text.count > 40 ? 28 : 38 }
+        public static let day: CGFloat = 30
+        public static let entry: CGFloat = 25
+        public static let numeral: CGFloat = 24
+        public static let empty: CGFloat = 28
+        public static let panelTitle: CGFloat = 20
+        /// Blas Slip: what is pressed, and what names a part of a view.
+        public static let place: CGFloat = 14
+        public static let button: CGFloat = 13
+        public static let chip: CGFloat = 12.5
+        public static let label: CGFloat = 12
+        /// The Mac's font: what is read.
         public static let field: CGFloat = 16
         public static let intro: CGFloat = 15
         public static let lead: CGFloat = Design.TypeSize.rowTitle
         public static let body: CGFloat = Design.TypeSize.body
         public static let note: CGFloat = Design.TypeSize.tooltip
         public static let caption: CGFloat = Design.TypeSize.caption
+        public static let facts: CGFloat = 11.5
+        public static let code: CGFloat = 11.5
         public static let glyph: CGFloat = 18
         public static let smallGlyph: CGFloat = 15
         /// From this size the mark shows its clay; below it is flat.
         public static let clayFrom: CGFloat = 100
     }
-    /// Between a label's capitals, as a share of its size.
-    public static let labelTracking = 0.11
+    /// The two cuts of Blas Slip. The logo's own weight fills in at small sizes, so there it is drawn lighter and more open.
+    public enum Cut: String, CaseIterable, Sendable {
+        case display = "Display", text = "Text"
+        public init(size: CGFloat) { self = size >= 22 ? .display : .text }
+        public var file: String { "BlasSlip-" + rawValue }
+    }
     /// The rail beside the pages.
     public static let rail: CGFloat = 202
     /// The kit's least width for the lockup is 100.

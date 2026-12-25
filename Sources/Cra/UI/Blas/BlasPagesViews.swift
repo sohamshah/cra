@@ -24,7 +24,7 @@ struct BlasSearchView: View {
                 ForEach(["kind:paper", "kind:code", "kind:video", "since:1w", "since:1m", "is:starred", "is:noted", "is:unread"], id: \.self) { filter in
                     let on = query.contains(filter)
                     Button { query = on ? query.replacingOccurrences(of: filter, with: "").trimmingCharacters(in: .whitespaces) : (query + " " + filter).trimmingCharacters(in: .whitespaces) } label: {
-                        Text(filter).font(BlasType.mono(BlasLook.Size.mark))
+                        Text(filter)
                     }.buttonStyle(BlasChipStyle(on: on)).accessibilityAddTraits(on ? .isSelected : [])
                 }
             }.padding(.top, 10).padding(.bottom, 26)
@@ -37,7 +37,7 @@ struct BlasSearchView: View {
             } else if !searches.isEmpty {
                 BlasSection(title: "Your web searches") {
                     BlasFlow { ForEach(searches, id: \.query) { search in
-                        Button { query = search.query } label: { Text(search.query).font(.system(size: BlasLook.Size.note)).lineLimit(1) }.buttonStyle(BlasChipStyle())
+                        Button { query = search.query } label: { Text(search.query).lineLimit(1) }.buttonStyle(BlasChipStyle())
                     } }
                 }
             }
@@ -83,7 +83,7 @@ struct BlasNamesView: View {
                             BlasGlyph(shape: BlasShape(name.kind))
                             Text(name.name).lineLimit(1)
                             Spacer(minLength: 0)
-                            Text("\(name.pages)").font(BlasType.mono(BlasLook.Size.mark)).foregroundStyle(.blas(.muted))
+                            Text("\(name.pages)").font(.system(size: BlasLook.Size.facts)).monospacedDigit().foregroundStyle(.blas(.muted))
                         }.font(.system(size: BlasLook.Size.body)).frame(height: 38).contentShape(Rectangle()).overlay(alignment: .top) { BlasRule() }
                     }.buttonStyle(BlasRowButton()).help(BlasText.one(.entity(name.kind)))
                 }
@@ -100,7 +100,7 @@ struct BlasNamesView: View {
         Button { kind = value } label: {
             HStack(spacing: 5) {
                 if let value { BlasGlyph(shape: BlasShape(value), size: BlasLook.Size.smallGlyph) }
-                Text(name).font(.system(size: BlasLook.Size.note))
+                Text(name)
             }
         }.buttonStyle(BlasChipStyle(on: kind == value)).accessibilityAddTraits(kind == value ? .isSelected : [])
     }
@@ -120,7 +120,7 @@ struct BlasNameView: View {
             if let entity {
                 VStack(alignment: .leading, spacing: 9) {
                     HStack(spacing: 7) { BlasGlyph(shape: BlasShape(entity.kind)); BlasLabel(BlasText.one(.entity(entity.kind))) }
-                    Text(entity.name).blasDisplay(BlasLook.Size.name(entity.name)).fixedSize(horizontal: false, vertical: true).textSelection(.enabled).accessibilityAddTraits(.isHeader)
+                    Text(entity.name).font(BlasType.slip(BlasLook.Size.name(entity.name))).fixedSize(horizontal: false, vertical: true).textSelection(.enabled).accessibilityAddTraits(.isHeader)
                     if !entity.about.isEmpty { Text(entity.about).font(.system(size: BlasLook.Size.intro)).foregroundStyle(.blas(.muted)).fixedSize(horizontal: false, vertical: true) }
                     HStack(spacing: 8) {
                         Button("Show in Graph") { navigator.go(BlasAddress(.graph, id: id)) }
@@ -178,9 +178,9 @@ struct BlasPageView: View {
             if let page {
                 VStack(alignment: .leading, spacing: 9) {
                     HStack(spacing: 7) { BlasGlyph(shape: BlasShape(.page(page.kind))); BlasLabel(BlasText.one(.page(page.kind))) }
-                    Text(page.displayTitle).blasDisplay(BlasLook.Size.name(page.displayTitle)).fixedSize(horizontal: false, vertical: true).textSelection(.enabled).accessibilityAddTraits(.isHeader)
+                    Text(page.displayTitle).font(BlasType.slip(BlasLook.Size.name(page.displayTitle))).fixedSize(horizontal: false, vertical: true).textSelection(.enabled).accessibilityAddTraits(.isHeader)
                     HStack(spacing: 7) { BlasIcon(page: page, size: 14); Text(page.address).lineLimit(1).truncationMode(.middle).textSelection(.enabled) }.font(.system(size: BlasLook.Size.note)).foregroundStyle(.blas(.muted))
-                    BlasLabel(facts(page))
+                    BlasFacts(facts(page))
                     HStack(spacing: 8) {
                         Button("Open Page") { service.open(page: page.address) }.buttonStyle(BlasButton(isMain: true)).keyboardShortcut(.defaultAction)
                         Button(page.starred ? "Remove Star" : "Star") { let id = id, on = !page.starred; service.perform { try await $0.star(on, page: id) } }.buttonStyle(BlasButton())
@@ -206,10 +206,10 @@ struct BlasPageView: View {
                             ForEach(visits.prefix(12)) { visit in
                                 BlasRule()
                                 HStack(spacing: 14) {
-                                    Text(visit.at.formatted(date: .abbreviated, time: .shortened)).font(BlasType.mono(BlasLook.Size.time)).frame(width: 178, alignment: .leading)
+                                    Text(visit.at.formatted(date: .abbreviated, time: .shortened)).monospacedDigit().frame(width: 178, alignment: .leading)
                                     Text(arrival(visit.arrival)).foregroundStyle(.blas(.muted))
                                     Spacer()
-                                    Text(BlasText.time(visit.seconds)).font(BlasType.mono(BlasLook.Size.time)).foregroundStyle(.blas(.muted))
+                                    Text(BlasText.time(visit.seconds)).monospacedDigit().foregroundStyle(.blas(.muted))
                                 }.font(.system(size: BlasLook.Size.note)).frame(height: 32)
                             }
                         }

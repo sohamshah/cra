@@ -304,11 +304,12 @@ struct SettingsRoot: View {
             .clipped()
         }
         .background(Color.settingsWindow)
+        .headingButtons()
         .environment(\.settingsHighlight, nav.highlight)
         // Arc's title, the tab's name, centred and dimmed in the title bar (the system's would sit beside the buttons).
         .overlay(alignment: .top) {
             Text(nav.searching ? L10n.tr("Search Settings") : nav.tab.title(fullName: store.memberFullName))
-                .font(.system(size: 13, weight: .bold)).foregroundStyle(.secondary)
+                .font(.heading(13, .bold)).foregroundStyle(.secondary)
                 .frame(height: 28)
                 .allowsHitTesting(false)
         }
@@ -394,7 +395,7 @@ private struct SettingsPageButton: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 6) {
-                Text(page.title).font(.system(size: 13))
+                Text(page.title).font(.heading(13))
                     .foregroundStyle(selected ? Color.primary : Color.secondary)
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.right").font(.system(size: 10, weight: .semibold))
@@ -448,7 +449,7 @@ private struct SettingsTabButton: View {
                 Image(systemName: tab.symbol)
                     .font(.system(size: 19))
                     .frame(height: 24)
-                Text(tab.title(fullName: store.memberFullName)).font(.system(size: 12))
+                Text(tab.title(fullName: store.memberFullName)).font(.heading(12))
             }
             .foregroundStyle(selected ? Color.settingsAccent : Color.secondary)
             .padding(.horizontal, 5.5)

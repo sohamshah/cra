@@ -1,6 +1,5 @@
 import AppKit
 import BlasKit
-import CoreText
 import CraCore
 import SwiftUI
 
@@ -21,35 +20,6 @@ extension Color {
 }
 extension ShapeStyle where Self == Color {
     static func blas(_ tone: BlasLook.Tone) -> Color { Color.blas(tone) }
-}
-
-/// Fraunces for names, Geist Mono for times and short labels. The Mac's own font does the rest.
-enum BlasType {
-    enum Weight: String { case regular = "Regular", medium = "Medium", semibold = "SemiBold" }
-
-    static func display(_ size: CGFloat) -> Font { Font(nsDisplay(size) as CTFont) }
-    static func mono(_ size: CGFloat, _ weight: Weight = .regular) -> Font { Font(nsMono(size, weight) as CTFont) }
-
-    static func nsDisplay(_ size: CGFloat) -> NSFont {
-        displayFace.map { CTFontCreateWithFontDescriptor($0, size, nil) as NSFont } ?? NSFont(descriptor: NSFont.systemFont(ofSize: size, weight: .semibold).fontDescriptor.withDesign(.serif)!, size: size)!
-    }
-    static func nsMono(_ size: CGFloat, _ weight: Weight = .regular) -> NSFont {
-        monoFaces[weight.rawValue].map { CTFontCreateWithFontDescriptor($0, size, nil) as NSFont }
-            ?? .monospacedSystemFont(ofSize: size, weight: weight == .regular ? .regular : weight == .medium ? .medium : .semibold)
-    }
-
-    /// Read from the app's own files and never registered, so a copy the Mac has under the same name changes nothing.
-    private static func faces(_ file: String, _ type: String) -> [CTFontDescriptor] {
-        guard let url = Bundle.main.url(forResource: file, withExtension: type, subdirectory: "fonts") else { return [] }
-        return CTFontManagerCreateFontDescriptorsFromURL(url as CFURL) as? [CTFontDescriptor] ?? []
-    }
-    private static let displayFace = faces("Fraunces-Display", "ttf").first
-    private static let monoFaces: [String: CTFontDescriptor] = Dictionary(faces("GeistMono", "woff2").compactMap { face in
-        (CTFontDescriptorCopyAttribute(face, kCTFontNameAttribute) as? String).map { (String($0.split(separator: "-").last ?? ""), face) }
-    }, uniquingKeysWith: { first, _ in first })
-
-    /// `cra://debug?blas=look`: whether both came from the app's files.
-    static var readout: String { "title=\(displayFace == nil ? "system" : nsDisplay(10).familyName ?? "none") label=\(monoFaces["Medium"] == nil ? "system" : nsMono(10, .medium).familyName ?? "none")" }
 }
 
 /// The kit's flat drawings, read once.
@@ -133,14 +103,19 @@ extension BlasShape {
 
 // MARK: Words
 
-/// A short label: Geist Mono, in capitals, spaced.
+/// A short label, over what it names or beside it.
 struct BlasLabel: View {
     let text: String
     var tone = BlasLook.Tone.muted
     init(_ text: String, tone: BlasLook.Tone = .muted) { (self.text, self.tone) = (text, tone) }
-    var body: some View {
-        Text(text).font(BlasType.mono(BlasLook.Size.label, .medium)).tracking(BlasLook.Size.label * BlasLook.labelTracking).textCase(.uppercase).foregroundStyle(.blas(tone))
-    }
+    var body: some View { Text(text).font(BlasType.slip(BlasLook.Size.label)).foregroundStyle(.blas(tone)) }
+}
+
+/// What is known about something, to read: where, when, how many.
+struct BlasFacts: View {
+    let text: String
+    init(_ text: String) { self.text = text }
+    var body: some View { Text(text).font(.system(size: BlasLook.Size.facts)).monospacedDigit().foregroundStyle(.blas(.muted)) }
 }
 
 /// A line that only divides.
@@ -194,7 +169,7 @@ struct BlasHeader: View {
                 Rectangle().fill(.blas(.controlLine)).frame(width: 1, height: 11)
                 BlasLabel(kind)
             }
-            Text(title).blasDisplay(BlasLook.Size.title(width: width)).foregroundStyle(.blas(.ink)).fixedSize(horizontal: false, vertical: true)
+            Text(title).font(BlasType.slip(BlasLook.Size.title(width: width))).foregroundStyle(.blas(.ink)).fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
             if !intro.isEmpty { Text(intro).font(.system(size: BlasLook.Size.intro)).foregroundStyle(.blas(.muted)).fixedSize(horizontal: false, vertical: true) }
         }
@@ -254,7 +229,7 @@ struct BlasButton: ButtonStyle {
     @State private var hovered = false
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(size: BlasLook.Size.body, weight: isMain ? .medium : .regular))
+            .font(BlasType.slip(BlasLook.Size.button))
             .lineLimit(1)
             .foregroundStyle(isMain ? .blas(.canvas) : .blas(.ink))
             .padding(.horizontal, 12).frame(minHeight: 28)
@@ -283,6 +258,7 @@ struct BlasChipStyle: ButtonStyle {
     @State private var hovered = false
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
+            .font(BlasType.slip(BlasLook.Size.chip))
             .foregroundStyle(on ? .blas(.accent) : .blas(.ink))
             .padding(.horizontal, 9).frame(minHeight: 25)
             .background(hovered || configuration.isPressed ? Color.blas(.hover) : on ? .blas(.paper) : .clear)
@@ -301,7 +277,7 @@ struct BlasChoice<Value: Hashable>: View {
         HStack(spacing: -1) {
             ForEach(options, id: \.value) { option in
                 let isPicked = option.value == picked
-                Button { picked = option.value } label: { Text(option.title).font(BlasType.mono(BlasLook.Size.label, .medium)).lineLimit(1).fixedSize() }
+                Button { picked = option.value } label: { Text(option.title).lineLimit(1).fixedSize() }
                     .buttonStyle(BlasChipStyle(on: isPicked)).zIndex(isPicked ? 1 : 0)
                     .accessibilityAddTraits(isPicked ? .isSelected : [])
             }
@@ -310,9 +286,6 @@ struct BlasChoice<Value: Hashable>: View {
 }
 
 extension View {
-    /// A name in Fraunces, spaced as it is drawn: this cut is close already, and any closer the words of a title run together.
-    func blasDisplay(_ size: CGFloat) -> some View { font(BlasType.display(size)) }
-
     /// Where something is typed: paper with a square edge, in ink while it has the keyboard.
     func blasField(focused: Bool = false) -> some View {
         background(.blas(.paper)).overlay { Rectangle().strokeBorder(focused ? .blas(.ink) : .blas(.controlLine), lineWidth: 1) }

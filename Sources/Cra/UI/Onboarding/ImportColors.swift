@@ -43,6 +43,6 @@ struct ImportColors {
 extension View {
     /// A step's title: Dia's serif, or this fork's own letters, a little smaller as they are wider and heavier.
     @ViewBuilder func importTitle(_ size: CGFloat, tracking: CGFloat = -0.6) -> some View {
-        if ForkIdentity.wearsItsLook { blasDisplay(size * 0.93) } else { font(.system(size: size, weight: .regular, design: .serif)).tracking(tracking) }
+        if ForkIdentity.wearsItsLook { font(BlasType.slip(size * 0.9)) } else { font(.system(size: size, weight: .regular, design: .serif)).tracking(tracking) }
     }
 }

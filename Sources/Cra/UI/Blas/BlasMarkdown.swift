@@ -20,7 +20,7 @@ struct BlasMarkdown: View {
         VStack(alignment: .leading, spacing: 9) {
             ForEach(Array(Self.blocks(text).enumerated()), id: \.offset) { _, block in
                 switch block {
-                case .heading(let level, let line): Text(inline(line)).font(.system(size: level == 1 ? BlasLook.Size.field : BlasLook.Size.lead, weight: .semibold)).padding(.top, 4)
+                case .heading(let level, let line): Text(inline(line)).font(BlasType.slip(level == 1 ? BlasLook.Size.field : BlasLook.Size.place)).padding(.top, 4)
                 case .paragraph(let line): Text(inline(line))
                 case .item(let line, let marker, let level):
                     HStack(alignment: .firstTextBaseline, spacing: 7) {
@@ -31,7 +31,7 @@ struct BlasMarkdown: View {
                     Text(inline(line)).foregroundStyle(.blas(.muted)).padding(.leading, 12)
                         .overlay(alignment: .leading) { Rectangle().fill(.blas(.controlLine)).frame(width: 2) }
                 case .code(let source):
-                    ScrollView(.horizontal, showsIndicators: false) { Text(source).font(BlasType.mono(BlasLook.Size.code)).padding(11) }
+                    ScrollView(.horizontal, showsIndicators: false) { Text(source).font(BlasType.code(BlasLook.Size.code)).padding(11) }
                         .background(.blas(.surface)).overlay { Rectangle().strokeBorder(.blas(.rule), lineWidth: 1) }
                 case .table(let rows) where narrow && (rows.first?.count ?? 0) > 1:
                     VStack(alignment: .leading, spacing: 10) {

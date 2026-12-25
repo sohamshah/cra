@@ -31,10 +31,10 @@ struct LibraryFilterPanel: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack {
-                Text(title).font(.system(size: 15, weight: .semibold)).foregroundStyle(ink.opacity(0.78))
+                Text(title).font(.heading(15, .semibold)).foregroundStyle(ink.opacity(0.78))
                 Spacer()
                 Button(action: done) {
-                    Text(L10n.tr("Done")).font(.system(size: 14, weight: .medium)).foregroundStyle(ink.opacity(0.78))
+                    Text(L10n.tr("Done")).font(.heading(14, .medium)).foregroundStyle(ink.opacity(0.78))
                         .frame(width: 59, height: 36)
                         .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(ink.opacity(0.06)))
                 }

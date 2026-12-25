@@ -182,7 +182,7 @@ final class TranslatePopoverButton: NSView {
         layer?.cornerRadius = prominent ? 5.5 : 4
         layer?.cornerCurve = .continuous
         label.stringValue = title
-        label.font = .systemFont(ofSize: 14, weight: .semibold)
+        label.font = .heading(14, .semibold)
         label.alignment = .center
         addSubview(label)
         setAccessibilityElement(true)

@@ -23,7 +23,7 @@ struct LinkHandlersView: View {
         VStack(spacing: 0) {
             HStack(spacing: 0) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(L10n.tr("Websites that open links")).font(.system(size: 13, weight: .bold))
+                    Text(L10n.tr("Websites that open links")).font(.heading(13, .bold))
                     Text(L10n.tr("Sites you let open email and other links, instead of an app on your Mac."))
                         .font(.system(size: 11)).foregroundStyle(.secondary)
                 }

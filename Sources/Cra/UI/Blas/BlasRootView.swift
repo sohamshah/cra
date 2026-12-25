@@ -62,9 +62,9 @@ struct BlasRootView: View {
     private func row(_ place: BlasPlace) -> some View {
         let isHere = BlasPlace.of(navigator.address.page).page == place.page
         return Button { navigator.go(BlasAddress(place.page)) } label: {
-            HStack(spacing: 11) {
-                Text(place.number).font(BlasType.mono(BlasLook.Size.mark)).foregroundStyle(isHere ? .blas(.accent) : .blas(.muted))
-                Text(place.name).font(.system(size: BlasLook.Size.body, weight: isHere ? .semibold : .regular)).lineLimit(1)
+            HStack(spacing: 8) {
+                Text(place.number).font(BlasType.slip(BlasLook.Size.label)).frame(width: 18, alignment: .leading).foregroundStyle(isHere ? .blas(.accent) : .blas(.muted))
+                Text(place.name).font(BlasType.slip(BlasLook.Size.place)).lineLimit(1)
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, 10).frame(height: 38).contentShape(Rectangle())

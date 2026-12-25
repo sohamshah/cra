@@ -54,7 +54,7 @@ struct ZapShelfView: View {
             HStack {
                 Spacer()
                 Button { model.toggleZap() } label: {
-                    Text(L10n.tr("Done")).font(.system(size: 14, weight: .semibold)).foregroundStyle(colors.ink)
+                    Text(L10n.tr("Done")).font(.heading(14, .semibold)).foregroundStyle(colors.ink)
                         .frame(width: CGFloat(BoostZap.doneSize.width), height: CGFloat(BoostZap.doneSize.height))
                         .background(RoundedRectangle(cornerRadius: CGFloat(BoostZap.cellCornerRadius), style: .continuous).fill(colors.cream))
                 }
@@ -82,7 +82,7 @@ struct ZapShelfView: View {
         case .clickToUnzap:
             HStack(spacing: 4) {
                 Image(systemName: "arrow.left").font(.system(size: 11, weight: .semibold))
-                Text(L10n.tr("Click to unzap")).font(.system(size: 13, weight: .semibold))
+                Text(L10n.tr("Click to unzap")).font(.heading(13, .semibold))
             }
             .foregroundStyle(colors.text)
             .padding(.leading, CGFloat(BoostZap.hintX(cells: cells, pill: false) - BoostZap.inset))

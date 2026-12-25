@@ -45,7 +45,7 @@ struct NewProfileDialog: View {
         VStack(alignment: .leading, spacing: 0) {
             ProfileAvatar().padding(.top, 38.5)
             Text(L10n.tr("Create a new Profile"))
-                .font(.system(size: 17.5, weight: .semibold))
+                .font(.heading(17.5, .semibold))
                 .foregroundStyle(.white)
                 .padding(.top, 19)
             Text(L10n.tr("Profiles make your Spaces truly separate — with their own history, saved passwords, extensions, and other browsing data. No more flipping between work and personal accounts!"))

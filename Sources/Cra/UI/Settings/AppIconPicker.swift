@@ -106,8 +106,8 @@ struct IconPane: View {
         }
         return VStack(spacing: 2) {
             IconArt(image: icons.dockLook(for: current), canvas: previewCanvas)
-            Text(L10n.tr("CURRENT ICON")).font(.system(size: 10, weight: .semibold)).foregroundStyle(Color.settingsAccent)
-            Text(name).font(.system(size: 14, weight: .semibold))
+            Text(L10n.tr("CURRENT ICON")).font(.heading(10, .semibold)).foregroundStyle(Color.settingsAccent)
+            Text(name).font(.heading(14, .semibold))
             Text(detail).font(.system(size: 11)).foregroundStyle(.secondary)
         }
         .multilineTextAlignment(.center)
@@ -262,7 +262,7 @@ private struct IconTile: View {
             VStack(spacing: 4) {
                 PickableIconArt(image: image, selected: selected)
                 Text(name)
-                    .font(.system(size: 11, weight: selected ? .semibold : .regular))
+                    .font(.heading(11, selected ? .semibold : .regular))
                     .foregroundStyle(selected ? Color.settingsAccent : Color.primary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.85)
@@ -297,9 +297,9 @@ private struct IconRow<Trailing: View>: View {
                     // IconTileRow's inset, and a tile's art centred in its width.
                     PickableIconArt(image: image, selected: selected).padding(.leading, 8 + (tileWidth - tileCanvas) / 2)
                     VStack(alignment: .leading, spacing: 3) {
-                        Text(name).font(.system(size: 14, weight: .semibold))
+                        Text(name).font(.heading(14, .semibold))
                         if selected {
-                            Text(L10n.tr("CURRENT ICON")).font(.system(size: 11, weight: .semibold)).foregroundStyle(Color.settingsAccent)
+                            Text(L10n.tr("CURRENT ICON")).font(.heading(11, .semibold)).foregroundStyle(Color.settingsAccent)
                         }
                     }
                     .padding(.leading, 8)

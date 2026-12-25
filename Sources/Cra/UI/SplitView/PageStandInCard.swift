@@ -13,11 +13,11 @@ struct PageStandInCard<Buttons: View>: View {
     var body: some View {
         VStack(spacing: 14) {
             Image(systemName: symbol)
-                .font(.system(size: 26, weight: .medium))
+                .font(.heading(26, .medium))
                 .foregroundStyle(Color(DialogPalette.dark.label))
             VStack(spacing: 4) {
                 Text(title)
-                    .font(.system(size: 15, weight: .semibold))
+                    .font(.heading(15, .semibold))
                     .foregroundStyle(Color(DialogPalette.dark.title))
                 Text(message)
                     .font(.system(size: 12))

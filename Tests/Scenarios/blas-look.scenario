@@ -11,7 +11,7 @@ expect-log first launch intro: on screen$
 wait 2
 expect-log first launch intro: ended$
 cra://debug?blas=look&label=type
-expect-log blas type look: worn=1 title=Fraunces.* label=Geist Mono.* art=5$
+expect-log blas type look: worn=1 title=BlasSlip-Display label=BlasSlip-Text art=5$
 cra://action/openBlas
 wait 1
 cra://debug?blas=tabs&label=home
