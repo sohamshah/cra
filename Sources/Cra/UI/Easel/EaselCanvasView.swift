@@ -2015,7 +2015,7 @@ final class EaselToolbar: NSView {
 
     override func draw(_ dirtyRect: NSRect) {
         Self.bar.setFill()
-        NSBezierPath(roundedRect: bounds, xRadius: 12, yRadius: 12).fill()
+        NSBezierPath(roundedRect: bounds, xRadius: BlasLook.corner(12), yRadius: BlasLook.corner(12)).fill()
         if showsDuplicate {
             Self.line.setFill()
             EaselToolbarLayout.divider.fill()
@@ -2026,7 +2026,7 @@ final class EaselToolbar: NSView {
             let look = EaselToolbarLayout.look(of: item, picked: tool, hovered: hovered)
             if look.fill != .none {
                 (look.fill == .picked ? Self.picked : Self.hover).setFill()
-                NSBezierPath(roundedRect: r, xRadius: 8, yRadius: 8).fill()
+                NSBezierPath(roundedRect: r, xRadius: BlasLook.corner(8), yRadius: BlasLook.corner(8)).fill()
             }
             let symbol: String, name: String?
             switch item {

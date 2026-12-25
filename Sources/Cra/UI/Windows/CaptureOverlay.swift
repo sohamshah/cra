@@ -185,7 +185,7 @@ final class CapturePanel: NSPanel {
 /// Arc's colours for Capture (ARC_Capture.bundle's asset catalog, dark appearance where it has one).
 enum CaptureStyle {
     /// The ring around what is being captured (measured #161C2F).
-    static let ring = NSColor(srgbRed: 22 / 255, green: 28 / 255, blue: 47 / 255, alpha: 1)
+    static let ring = ForkIdentity.wearsItsLook ? NSColor(BlasLook.rgb(.canvas, dark: true)) : NSColor(srgbRed: 22 / 255, green: 28 / 255, blue: 47 / 255, alpha: 1)
     /// Greyscale (Rec. 601 luma) under a 25 % black veil: 243 → 181, 255 → 191 (measured).
     static let dim: CGFloat = 0.75
     /// Arc's OverlayBubbleText, which reads at ~78 % on the white card (measured 93,55,169 at its darkest).
@@ -974,7 +974,7 @@ final class CaptureView: NSView {
 final class CaptureBubble: NSView {
     static let size = CGSize(width: 354, height: 65)
     static let bottomInset: CGFloat = 36.5
-    static let cornerRadius: CGFloat = 17
+    static let cornerRadius: CGFloat = BlasLook.corner(17)
     static let clickText = L10n.tr("Click or drag to capture a portion of this page")
     static let dragText = L10n.tr("Drag to capture a portion of this page")
 
@@ -1018,6 +1018,12 @@ final class CaptureBubble: NSView {
         label.alignment = .center
         addSubview(label)
         alphaValue = 0
+        guard ForkIdentity.wearsItsLook else { return }
+        for glow in [glowPink, glowBlue] { glow.isHidden = true }
+        let dark = SystemAppearance.shared.isDark
+        card.backgroundColor = NSColor.blas(.paper, dark: dark).cgColor
+        rim.colors = [NSColor.blas(.controlLine, dark: dark).cgColor, NSColor.blas(.controlLine, dark: dark).cgColor]
+        (label.font, label.textColor) = (.heading(14, .semibold), .blas(.ink, dark: dark))
     }
 
     required init?(coder: NSCoder) { fatalError() }
@@ -1070,7 +1076,7 @@ final class CaptureBubble: NSView {
 /// (CraCore CaptureMenuLayout). Edit opens Arc's image editor (#851); Save to Library, first, has a circle that fills
 /// with a check once the capture is there (#2154).
 final class CaptureMenu: NSView, NSTextFieldDelegate {
-    static let cornerRadius: CGFloat = 10
+    static let cornerRadius: CGFloat = BlasLook.corner(10)
 
     private let easels: [CaptureMenuLayout.Destination]
     /// The page's height inside its margins: the menu lists only the easels that fit.
@@ -1120,6 +1126,10 @@ final class CaptureMenu: NSView, NSTextFieldDelegate {
         fieldBox.layer?.cornerCurve = .continuous
         fieldBox.frame = NSRect(x: m.fieldInset, y: m.fieldTop, width: m.width - 2 * m.fieldInset, height: m.fieldHeight)
         addSubview(fieldBox)
+        if ForkIdentity.wearsItsLook {
+            layer?.borderWidth = 1
+            layer?.borderColor = NSColor.blas(.controlLine, dark: SystemAppearance.shared.isDark).cgColor
+        }
         let font = NSFont.systemFont(ofSize: 14, weight: .medium)
         field.isBordered = false
         field.drawsBackground = false
@@ -1316,7 +1326,7 @@ final class CaptureMenuRow: NSView {
         icon.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)?
             .withSymbolConfiguration(.init(pointSize: 13, weight: .medium))
         icon.imageScaling = .scaleNone
-        label.font = .systemFont(ofSize: 14, weight: .medium)
+        label.font = .heading(14, .medium)
         addSubview(icon)
         addSubview(label)
         setAccessibilityRole(.button)

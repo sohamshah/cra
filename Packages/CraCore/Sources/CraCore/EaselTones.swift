@@ -61,5 +61,9 @@ public struct EaselTones: Equatable, Sendable {
             pillText = Ink(0, 0, 0, 0.85)
             pillStep = Ink(0, 0, 0, 0.23)
         }
+        guard ForkIdentity.wearsItsLook else { return }
+        func tone(_ t: BlasLook.Tone) -> Ink { let c = BlasLook.rgb(t, dark: dark); return Ink(c.r, c.g, c.b) }
+        (toolBar, toolGlyph, toolPicked, toolHover, toolLine) = (tone(.paper), tone(.ink), tone(.surface), tone(.hover), tone(.rule))
+        (pillFill, pillText, pillStep) = (tone(.paper), tone(.ink), tone(.muted))
     }
 }

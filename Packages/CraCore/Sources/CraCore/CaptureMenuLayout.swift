@@ -120,5 +120,9 @@ public struct CaptureMenuTones: Equatable, Sendable {
         prompt = Ink(ink, 0.45)
         hover = Ink(RGB(0.161, 0.18, 0.757))
         hoverText = Ink(.white, 0.95)
+        guard ForkIdentity.wearsItsLook else { return }
+        func tone(_ t: BlasLook.Tone) -> Ink { Ink(BlasLook.rgb(t, dark: dark)) }
+        (fill, text, icon, divider) = (tone(.paper), tone(.ink), tone(.muted), tone(.rule))
+        (field, prompt, hover, hoverText) = (tone(.surface), tone(.muted), tone(.focalFill), tone(.onFocal))
     }
 }

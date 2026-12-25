@@ -81,5 +81,11 @@ public struct FavoritePreviewTones: Equatable, Sendable {
             glyph = Ink(RGB(35 / 255, 35 / 255, 35 / 255))
             buttonShadow = 0.08
         }
+        guard ForkIdentity.wearsItsLook else { return }
+        func tone(_ t: BlasLook.Tone) -> Ink { Ink(BlasLook.rgb(t, dark: dark)) }
+        (fill, edge, line, text, secondary) = (tone(.paper), tone(.controlLine), tone(.rule), tone(.ink), tone(.muted))
+        (hover, now, muted, event, eventHover, eventTime) = (tone(.hover), tone(.accent), tone(.muted), tone(.surface), tone(.hover), tone(.muted))
+        (gear, gearHover, gearRing) = (tone(.surface), tone(.hover), tone(.controlLine))
+        (plus, plusHover, plusRing, glyph) = (tone(.paper), tone(.hover), tone(.controlLine), tone(.ink))
     }
 }

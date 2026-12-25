@@ -989,7 +989,7 @@ final class RiseCapsule: NSView {
 
     override func layout() {
         super.layout()
-        layer?.cornerRadius = squared ? RiseLayout.buttonRadius : kind == .mic && !raised ? 7 : bounds.height / 2
+        layer?.cornerRadius = squared ? RiseLayout.buttonRadius : BlasLook.corner(kind == .mic && !raised ? 7 : bounds.height / 2)
         let h = bounds.height
         let lh = ceil(label.intrinsicContentSize.height)
         let lw = ceil(label.attributedStringValue.size().width) + 4

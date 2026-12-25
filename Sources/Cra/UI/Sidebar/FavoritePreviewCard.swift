@@ -524,9 +524,9 @@ private struct MeetingReminderView: View {
                 Spacer(minLength: 0)
                 Text(L10n.tr("Join")).font(.heading(12, .semibold))
                     .padding(.horizontal, 12).padding(.vertical, 5)
-                    .background(Capsule().fill(CalendarPreviewView.nowColor))
-                    .foregroundStyle(.black.opacity(0.85))
-                    .contentShape(Capsule())
+                    .background(CalendarPreviewView.joinShape.fill(CalendarPreviewView.joinFill))
+                    .foregroundStyle(CalendarPreviewView.joinInk)
+                    .contentShape(CalendarPreviewView.joinShape)
                     .onTapGesture(perform: join)
                     .accessibilityAddTraits(.isButton)
                 Image(systemName: "xmark").font(.system(size: 10, weight: .bold)).foregroundStyle(CardStyle.secondary)
@@ -848,6 +848,10 @@ struct CalendarPreviewView: View {
     let actions: Actions
 
     static let nowColor = Color(red: 1, green: 0.94, blue: 0.78)
+    /// The Join button: Arc's pale yellow pill, or a slip of clay.
+    static var joinFill: Color { ForkIdentity.wearsItsLook ? .blas(.focalFill) : nowColor }
+    static var joinInk: Color { ForkIdentity.wearsItsLook ? .blas(.onFocal) : .black.opacity(0.85) }
+    static var joinShape: AnyShape { ForkIdentity.wearsItsLook ? AnyShape(Rectangle()) : AnyShape(Capsule()) }
 
     var body: some View {
         if state.signedOut { signIn } else { timeline }
@@ -960,9 +964,9 @@ private struct EventBlock: View {
             if let url = event.meetingURL, !past {
                 Text(L10n.tr("Join")).font(.system(size: 10, weight: .semibold))
                     .padding(.horizontal, 6).padding(.vertical, compact ? 0 : 2)
-                    .background(Capsule().fill(CalendarPreviewView.nowColor))
-                    .foregroundStyle(.black.opacity(0.85))
-                    .contentShape(Capsule())
+                    .background(CalendarPreviewView.joinShape.fill(CalendarPreviewView.joinFill))
+                    .foregroundStyle(CalendarPreviewView.joinInk)
+                    .contentShape(CalendarPreviewView.joinShape)
                     .onTapGesture { join(url) }
                     .accessibilityAddTraits(.isButton)
             }
