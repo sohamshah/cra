@@ -47,6 +47,11 @@ public enum BlasLook {
         }
     }
 
+    /// A tone as Cra's own palettes hold their colours.
+    public static func rgb(_ tone: Tone, dark: Bool) -> RGB { rgb(tone.hex(dark: dark)) }
+    public static func rgb(_ glaze: Glaze) -> RGB { rgb(glaze.hex) }
+    private static func rgb(_ hex: String) -> RGB { HexColor.components(hex).map { RGB($0.r, $0.g, $0.b) } ?? .black }
+
     public enum Size {
         /// Blas Slip: a view's name, smaller where the view is narrow.
         public static func title(width: CGFloat) -> CGFloat { min(52, max(34, (width * 0.05).rounded())) }
@@ -129,12 +134,23 @@ public enum BlasLook {
     }
     /// A corner measured from Arc, as this app draws it: Arc's own, or cut where it wears its look.
     public static func corner(_ arc: CGFloat) -> CGFloat { ForkIdentity.wearsItsLook ? min(arc, Radius.cut) : arc }
+    /// The bar of clay down the leading edge of what is open.
+    public enum Rail {
+        public static let bar: CGFloat = 3
+    }
     /// How strongly the engraved lines lie under a view.
     public enum Ink {
         public static let engraving = 0.8
         /// An edge or a node while another one is looked at.
         public static let faded = 0.28
         public static let edge = 0.42
+        /// Words on clay that say less than the ones beside them; an outline on a stamp; a tile under the pointer on clay.
+        public static let quiet = 0.85
+        public static let outline = 0.55
+        public static let pressed = 0.2
+        /// Clay under selected text, and the paper of a bar the user has set to glass.
+        public static let selection = 0.32
+        public static let glass = 0.78
         public static let edgeWeight = 0.5
     }
 }

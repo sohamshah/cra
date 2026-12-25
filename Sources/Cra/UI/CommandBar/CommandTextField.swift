@@ -76,7 +76,7 @@ final class CommandTextField {
         field.focusRingType = .none
         field.font = .systemFont(ofSize: CommandBarType.fieldSize, weight: NSFont.Weight(CommandBarType.fieldWeight))
         // Arc's typed text is (230,231,233) on its dark bar.
-        field.textColor = NSColor(name: nil) { $0.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? NSColor(white: 0.9, alpha: 1) : .labelColor }
+        field.textColor = .look(.ink, NSColor(name: nil) { $0.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? NSColor(white: 0.9, alpha: 1) : .labelColor })
         field.placeholderAttributedString = placeholder(controller.placeholder)
         field.delegate = coordinator
         field.lineBreakMode = .byTruncatingTail
@@ -90,9 +90,9 @@ final class CommandTextField {
 
     private static func placeholder(_ text: String, size: CGFloat = CommandBarType.fieldSize) -> NSAttributedString {
         NSAttributedString(string: text, attributes: [
-            .font: NSFont.systemFont(ofSize: size, weight: NSFont.Weight(CommandBarType.fieldWeight)),
+            .font: NSFont.heading(size, NSFont.Weight(CommandBarType.fieldWeight)),
             // Arc 1.172.1 live: the placeholder's ink peaks at (163,162,162).
-            .foregroundColor: NSColor(white: 0.64, alpha: 1),
+            .foregroundColor: NSColor.look(.muted, NSColor(white: 0.64, alpha: 1)),
         ])
     }
 

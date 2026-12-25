@@ -36,6 +36,9 @@ final class CommandBarView: NSView {
     private let spaceKeycap = NSView()
     private let spaceKeycapLabel = NSTextField.sidebarLabel(size: 13, weight: .semibold)
     private let divider = NSView()
+    /// In the look of Blas (CommandBarSlip): the rule beside the signs, and the slip's foot.
+    private let column = NSView()
+    private let foot = CommandBarSlip.Foot()
     private var rows: [CommandBarRowView] = []
     /// The rows' clip: five in view (four over the banner), the rest scroll behind them (#805).
     private let list = CommandBarList()
@@ -162,7 +165,7 @@ final class CommandBarView: NSView {
         leadingIcon.layer?.cornerCurve = .continuous
         info.image = SidebarSymbols.image("info.circle", size: 15, weight: .medium)
         info.wantsLayer = true
-        info.layer?.cornerRadius = 12
+        info.layer?.cornerRadius = BlasLook.corner(12)
         info.imageScaling = .scaleNone
         info.contentTintColor = .secondaryLabelColor
         info.onPress = { [weak controller] in controller?.showNotice() }
@@ -199,6 +202,7 @@ final class CommandBarView: NSView {
         list.wantsLayer = true
         list.layer?.masksToBounds = true
         for v in [material, tint, leadingIcon, text.field, info, closeTile, pill, hint, keycap, orLabel, spaceKeycap, divider, list, notice] as [NSView] { addSubview(v) }
+        if CommandBarSlip.isOn { dressAsSlip() }
         layer?.addSublayer(border)
         border.zPosition = 10
         shadowLayer.shadowColor = NSColor.black.cgColor
@@ -206,7 +210,34 @@ final class CommandBarView: NSView {
         shadowLayer.shadowRadius = CGFloat(CommandBarShadow.layerRadius)
         shadowLayer.shadowOffset = CGSize(width: 0, height: -CGFloat(CommandBarShadow.drop))
         shadowCut.fillRule = .evenOdd
+        if CommandBarSlip.isOn {
+            let shadow = CommandBarSlip.shadow
+            (shadowLayer.shadowOpacity, shadowLayer.shadowRadius, shadowLayer.shadowOffset) = (shadow.opacity, shadow.radius, CGSize(width: 0, height: -shadow.drop))
+        }
         sync()
+    }
+
+    /// What of the slip never changes: its lettering, its cut corners and its lines.
+    private func dressAsSlip() {
+        column.wantsLayer = true
+        for v in [column, foot] as [NSView] { addSubview(v, positioned: .below, relativeTo: leadingIcon) }
+        for l in [pillLabel, hint, keycapLabel, orLabel, spaceKeycapLabel] { l.font = BlasType.nsSlip(BlasLook.Size.button) }
+        for v in [info, closeTile, pill] as [NSView] { v.layer?.cornerRadius = BlasLook.Radius.cut; v.layer?.cornerCurve = .continuous }
+        pill.layer?.shadowOpacity = 0
+    }
+
+    /// Its colours, in the place of Arc's glass and the space's tints.
+    private func colourSlip(glassy: Bool) {
+        material.isHidden = true
+        tint.layer?.backgroundColor = NSColor.blas(.paper).withAlphaComponent(glassy ? BlasLook.Ink.glass : 1).cgColor
+        border.strokeColor = NSColor.blas(.controlLine).cgColor
+        for v in [divider, column] { v.layer?.backgroundColor = NSColor.blas(.rule).cgColor }
+        for v in [info, closeTile] {
+            v.layer?.backgroundColor = nil
+            v.contentTintColor = .blas(.muted)
+            CommandBarSlip.line(1, .controlLine, of: v)
+        }
+        foot.needsDisplay = true
     }
 
     required init?(coder: NSCoder) { fatalError() }
@@ -302,7 +333,8 @@ final class CommandBarView: NSView {
     private func layoutRows() {
         let w = list.bounds.width
         for (i, r) in rows.enumerated() {
-            r.frame = NSRect(x: 10, y: CGFloat(i) * Self.pitch - offset, width: w - 20, height: Self.rowHeight)
+            r.frame = CommandBarSlip.isOn ? NSRect(x: 0, y: CGFloat(i) * Self.pitch - offset, width: w, height: Self.pitch)
+                : NSRect(x: 10, y: CGFloat(i) * Self.pitch - offset, width: w - 20, height: Self.rowHeight)
         }
     }
 
@@ -383,6 +415,7 @@ final class CommandBarView: NSView {
             closeTile.layer?.backgroundColor = LittlePalette.cardClose.cgColor
             closeTile.contentTintColor = LittlePalette.cardCloseGlyph
         }
+        if CommandBarSlip.isOn { colourSlip(glassy: glassy) }
         let scope = c.scope
         if c.isOpen, (scope == nil) != (shownScope == nil) {
             let site: SiteSearch? = if case .site(let site) = scope { site } else { nil }
@@ -393,7 +426,11 @@ final class CommandBarView: NSView {
         // colour of its rows (Arc's rows take theirs from the theme's palette, CommandBar.SuggestionsView).
         let highlight: NSColor
         let fieldFill: NSColor
-        if case .site(let site) = scope, let hex = site.color {
+        if CommandBarSlip.isOn {
+            // One hue, for the row Return opens. A site keeps its own on its name before the field.
+            highlight = .blas(.focalFill)
+            fieldFill = .blas(.focalFill).withAlphaComponent(BlasLook.Ink.selection)
+        } else if case .site(let site) = scope, let hex = site.color {
             highlight = NSColor(hex: hex)
             fieldFill = highlight
         } else {
@@ -420,6 +457,11 @@ final class CommandBarView: NSView {
             pill.layer?.backgroundColor = color.cgColor
             pill.layer?.shadowColor = color.cgColor
             pillLabel.stringValue = scope.name
+            if CommandBarSlip.isOn {
+                let site: SiteSearch? = if case .site(let site) = scope { site } else { nil }
+                pill.layer?.backgroundColor = (site?.color.map { NSColor(hex: $0) } ?? color).cgColor
+                pillLabel.textColor = site?.color == nil ? .blas(.onFocal) : .white
+            }
         }
         // Arc shows no hint for the actions Tab offers on the empty field.
         let offered = c.offeredScopeHint
@@ -448,6 +490,11 @@ final class CommandBarView: NSView {
                 spaceKeycapLabel.textColor = capTextColor
                 spaceKeycap.layer?.backgroundColor = capFill
             }
+            if CommandBarSlip.isOn {
+                for l in [hint, orLabel] { l.textColor = .blas(.muted) }
+                for l in [keycapLabel, spaceKeycapLabel] { l.textColor = .blas(.ink) }
+                for v in [keycap, spaceKeycap] { v.layer?.backgroundColor = nil; CommandBarSlip.line(1, .controlLine, of: v) }
+            }
         }
 
         // Follows the row the arrows moved to; otherwise the top one.
@@ -470,13 +517,18 @@ final class CommandBarView: NSView {
             leadingIcon.imageScaling = .scaleProportionallyUpOrDown
             leadingIcon.image = img
             leadingIcon.contentTintColor = nil
-            leadingIcon.layer?.cornerRadius = 5
+            leadingIcon.layer?.cornerRadius = BlasLook.corner(5)
             leadingIcon.layer?.masksToBounds = true
             leadingIcon.frame.size = NSSize(width: 20, height: 20)
         } else {
             leadingIcon.imageScaling = .scaleNone
             if case .symbol(let name) = glyph { leadingIcon.image = SidebarSymbols.addressImage(name, size: 12) }
-            leadingIcon.contentTintColor = NSColor.labelColor.withAlphaComponent(0.85)
+            leadingIcon.contentTintColor = NSColor.look(.ink, .labelColor.withAlphaComponent(0.85))
+            // Nothing typed and no site chosen: the mark heads the column.
+            if CommandBarSlip.isOn, scope == nil, !previewing, typed.isEmpty {
+                leadingIcon.image = CommandBarSlip.mark
+                leadingIcon.contentTintColor = .blas(.accent)
+            }
             leadingIcon.layer?.masksToBounds = false
             leadingIcon.frame.size = NSSize(width: 22, height: 22)
         }
@@ -536,6 +588,7 @@ final class CommandBarView: NSView {
             default: space = nil
             }
             r.onGlass = glassy
+            r.isFirst = i == 0
             r.show(s, icon: icon, selected: i == c.selectedIndex, highlight: highlight,
                    space: space,
                    dark: dark, compact: compact, deletable: c.canDelete(row: i))
@@ -560,8 +613,8 @@ final class CommandBarView: NSView {
         glass.fit(to: b)
         defer { syncShadow() }
         let radius = CGFloat(SidebarAddressPanel.cornerRadius)
-        let top: CGFloat = card?.top ?? developer?.topRadius ?? (compact ? radius : attached ? 10 : 12)
-        let path = Self.path(b, top: top, bottom: card?.bottom ?? (developer != nil ? CGFloat(DeveloperBarPanel.bottomRadius) : compact ? radius : 12))
+        let top: CGFloat = card?.top ?? developer?.topRadius ?? (compact ? radius : BlasLook.corner(attached ? 10 : 12))
+        let path = Self.path(b, top: top, bottom: card?.bottom ?? (developer != nil ? CGFloat(DeveloperBarPanel.bottomRadius) : compact ? radius : BlasLook.corner(12)))
         shape.frame = b
         shape.path = path
         border.frame = b
@@ -571,7 +624,8 @@ final class CommandBarView: NSView {
         // Arc's panel centres its glyph, address and ⓘ 24 pt down its 45 pt row (#663).
         let mid = compact ? 24 : fh / 2
         let icon = leadingIcon.frame.size
-        let iconX = developer.map { $0.glyphCenterX - icon.width / 2 } ?? 21 + (22 - icon.width) / 2
+        let slip = CommandBarSlip.isOn, signs = CommandBarSlip.column(compact: compact)
+        let iconX = developer.map { $0.glyphCenterX - icon.width / 2 } ?? (slip ? (signs - icon.width) / 2 : 21 + (22 - icon.width) / 2)
         leadingIcon.frame = NSRect(x: iconX, y: mid - icon.height / 2, width: icon.width, height: icon.height)
         var right = b.width - 22
         var end = b.width
@@ -610,12 +664,12 @@ final class CommandBarView: NSView {
             hint.frame = frames.hint.insetBy(dx: -SidebarText.inset, dy: 0)
             right = frames.fieldMaxX
         }
-        var x: CGFloat = 10 + 10 + 24 + 8
+        var x: CGFloat = slip ? CommandBarSlip.words(compact: compact) : 10 + 10 + 24 + 8
         if !pill.isHidden {
             // 23 tall, fully round, 10.5 pt around the name; the field starts 11 pt after it.
             let lw = ceil(pillLabel.attributedStringValue.size().width), lh = pillLabel.intrinsicContentSize.height
             pill.frame = NSRect(x: x, y: (fh - 23) / 2, width: lw + 21, height: 23)
-            pill.layer?.cornerRadius = 11.5
+            pill.layer?.cornerRadius = BlasLook.corner(11.5)
             pillLabel.frame = NSRect(x: 10.5 - SidebarText.inset, y: (23 - lh) / 2, width: lw + 2 * SidebarText.inset, height: lh)
             x = pill.frame.maxX + 11
         }
@@ -647,6 +701,18 @@ final class CommandBarView: NSView {
         // first one in view. A step that scrolls moves them a whole row at once, as Arc's list does (#1236): a
         // slide left the selected row below the clip while it ran, and ↓ held kept it there.
         list.frame = NSRect(x: 0, y: fh + 6, width: b.width, height: CGFloat(shownRows) * Self.pitch)
+        if slip {
+            // The rows from edge to edge under the field's line, and what is left of Arc's margins at the foot.
+            if card == nil, developer == nil { divider.frame = NSRect(x: 0, y: fh, width: b.width, height: 1) }
+            list.frame.origin.y = fh + (compact ? 0 : 1)
+            let room = b.height - list.frame.maxY
+            column.isHidden = developer != nil
+            foot.isHidden = shownRows == 0 || !notice.isHidden || room < 9
+            column.frame = NSRect(x: signs, y: 0, width: 1, height: foot.isHidden ? (notice.isHidden ? b.height : list.frame.maxY) : list.frame.maxY)
+            foot.frame = NSRect(x: signs, y: b.height - 8, width: b.width - signs, height: 7)
+            let all = CGFloat(controller.result.items.count) * Self.pitch, seen = list.frame.height
+            foot.part = all > seen + 1 ? (offset / all)...((offset + seen) / all) : nil
+        }
         layoutRows()
         // Arc: 60 pt at the bottom, edge to edge under the outline, in the last row's place.
         let nh = CGFloat(SearchSuggestionsNotice.bannerHeight)
@@ -711,7 +777,7 @@ final class CommandBarView: NSView {
         let bounds = CGRect(origin: .zero, size: frame.size)
         let bar = CGRect(x: m, y: m, width: window.frame.width, height: window.frame.height)
         // The bar's own shape: its 12 pt corners (the plain bar's, top and bottom).
-        let shape = CGPath(roundedRect: bar, cornerWidth: 12, cornerHeight: 12, transform: nil)
+        let corner = BlasLook.corner(12), shape = CGPath(roundedRect: bar, cornerWidth: corner, cornerHeight: corner, transform: nil)
         shadowLayer.frame = bounds
         shadowLayer.shadowPath = shape
         let cut = CGMutablePath()
@@ -750,7 +816,8 @@ final class CommandBarView: NSView {
         splash = nil
         innerSplash?.removeFromSuperview()
         innerSplash = nil
-        if let color { showSplash(color) }
+        // The glow is Arc's glass lit from behind; paper has the site's colour on its name.
+        if let color, !CommandBarSlip.isOn { showSplash(color) }
     }
 
     /// A spring toward 0.95 (damping ratio 0.9, response 0.7) cut off after 0.1 s and played
@@ -904,7 +971,7 @@ private struct CommandBarSplash: View {
 
     var body: some View {
         color
-            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: BlasLook.corner(12), style: .continuous))
             .padding(margin)
             .blur(radius: blurRadius, opaque: false)
             .opacity(opacity)
@@ -974,6 +1041,9 @@ final class CommandBarRowView: NSView {
     private let spaceIcon = NSImageView()
     private let pillName = NSTextField.sidebarLabel(size: 14, weight: .semibold)
     private let pillTail = NSTextField.sidebarLabel(size: 14, weight: .semibold)
+    /// Between this row and the one over it, in the look of Blas.
+    private let rule = NSView()
+    var isFirst = false { didSet { if isFirst != oldValue { shown = nil } } }
     /// The bar wears Liquid Glass: the quieter words are a step stronger (CommandBarTones.secondaryText, #2433).
     var onGlass = false
     private var shown: (Suggestion, NSImage?, Bool, NSColor, Space?, Bool, Bool, Bool, Bool)?
@@ -981,21 +1051,23 @@ final class CommandBarRowView: NSView {
     override init(frame: NSRect) {
         super.init(frame: frame)
         wantsLayer = true
-        layer?.cornerRadius = 6
+        layer?.cornerRadius = CommandBarSlip.isOn ? 0 : 6
         layer?.cornerCurve = .continuous
+        rule.wantsLayer = true
+        if CommandBarSlip.isOn { addSubview(rule) }
         iconBox.wantsLayer = true
-        iconBox.layer?.cornerRadius = 4
+        iconBox.layer?.cornerRadius = BlasLook.corner(4)
         iconBox.layer?.cornerCurve = .continuous
         icon.imageScaling = .scaleProportionallyUpOrDown
         arrowBox.wantsLayer = true
-        arrowBox.layer?.cornerRadius = 4
+        arrowBox.layer?.cornerRadius = BlasLook.corner(4)
         arrowBox.layer?.cornerCurve = .continuous
         arrow.image = ArcArrowImage.image
         arrow.imageScaling = .scaleNone
         label.lineBreakMode = .byTruncatingTail
         trailing.textColor = .secondaryLabelColor
         deleteTile.wantsLayer = true
-        deleteTile.layer?.cornerRadius = 4
+        deleteTile.layer?.cornerRadius = BlasLook.corner(4)
         deleteTile.layer?.cornerCurve = .continuous
         deleteTile.imageScaling = .scaleNone
         deleteTile.image = SidebarSymbols.image("xmark", size: 11, weight: .semibold)
@@ -1051,9 +1123,11 @@ final class CommandBarRowView: NSView {
         layer?.backgroundColor = (selected ? highlight : .clear).cgColor
         // Selection changes all foregrounds too, including when reusable rows keep their content.
         // Arc 1.172.1 live (dark): titles (214,214,214), "Switch to Tab" and URLs (117,117,117), white when selected.
-        let ink: NSColor = selected ? .white : (dark ? NSColor(white: 0.84, alpha: 1) : NSColor.black.withAlphaComponent(0.85))
+        let slip = CommandBarSlip.isOn
+        let ink: NSColor = slip ? .blas(selected ? .onFocal : .ink) : selected ? .white : (dark ? NSColor(white: 0.84, alpha: 1) : NSColor.black.withAlphaComponent(0.85))
         let secondary = CommandBarTones.secondaryText(dark: dark, glass: onGlass)
-        let secondaryInk = selected ? NSColor.white.withAlphaComponent(0.85) : CommandBarView.ink(secondary.rgb, secondary.alpha)
+        let secondaryInk: NSColor = slip ? (selected ? .blas(.onFocal).withAlphaComponent(BlasLook.Ink.quiet) : .blas(.muted))
+            : selected ? NSColor.white.withAlphaComponent(0.85) : CommandBarView.ink(secondary.rgb, secondary.alpha)
         if let image {
             icon.isHidden = false
             emoji.isHidden = true
@@ -1085,7 +1159,7 @@ final class CommandBarRowView: NSView {
             icon.isHidden = false
             icon.image = SidebarSymbols.addressImage(s.symbol ?? "globe", size: 14)
             icon.imageScaling = .scaleNone
-            icon.contentTintColor = selected ? .white : ink
+            icon.contentTintColor = selected && !slip ? .white : ink
         }
         // Arc's rows: 13 pt medium, the address panel's too (#1759).
         let size: CGFloat = compact ? CGFloat(SidebarAddressPanel.fontSize) : CommandBarType.titleSize
@@ -1106,7 +1180,7 @@ final class CommandBarRowView: NSView {
         }
         let t = NSMutableAttributedString(string: spaceName == nil ? s.title : CommandBarSpaceRow.words.lead,
                                           attributes: [.font: NSFont.systemFont(ofSize: size, weight: weight), .foregroundColor: ink])
-        let detail = compact ? "" : Self.detail(s)
+        let detail = compact ? "" : Self.detail(s, isApart: slip)
         t.append(NSAttributedString(string: detail, attributes: [.font: NSFont.systemFont(ofSize: size), .foregroundColor: secondaryInk]))
         // These rows embed the Space name in a path or in the archive details. Keep its icon with
         // that text when the label truncates; the trailing "Restore" command has its own meaning.
@@ -1149,7 +1223,27 @@ final class CommandBarRowView: NSView {
         // Drawn as a tab row's ✕ is (#2048, Victor 21 Dec 2026): the bare mark at rest, a soft fill under the pointer.
         deleteTile.restingTint = CommandBarDeleteTile.Look.mark
         deleteTile.hoverFill = CommandBarDeleteTile.Look.hoverFill
+        if slip { drawAsSlip(s, selected: selected, ink: ink) }
         needsLayout = true
+    }
+
+    /// The tiles as outlines, and the words that say what Return does in the lettering of a button.
+    private func drawAsSlip(_ s: Suggestion, selected: Bool, ink: NSColor) {
+        rule.layer?.backgroundColor = NSColor.blas(.rule).cgColor
+        rule.isHidden = isFirst || selected
+        // A site's icon is drawn for a light page, so its tile is chalk by night too.
+        if iconBox.layer?.backgroundColor == NSColor.white.cgColor { iconBox.layer?.backgroundColor = NSColor.blas(.paper, dark: false).cgColor }
+        if icon.image === ArcArrowImage.image || s.faviconKey == nil { iconBox.isHidden = true; icon.contentTintColor = icon.image?.isTemplate == false ? nil : ink }
+        // A light mark is drawn by its shape on that tile, in the ink of a light page.
+        if !iconBox.isHidden, icon.image?.isTemplate == true { icon.contentTintColor = .blas(.ink, dark: false) }
+        trailing.font = BlasType.nsSlip(CommandBarType.trailingSize)
+        trailing.textColor = selected ? ink : .blas(.muted)
+        arrow.contentTintColor = ink
+        arrowBox.layer?.backgroundColor = nil
+        CommandBarSlip.line(1, selected ? .onFocal : .controlLine, of: arrowBox)
+        pill.layer?.backgroundColor = nil
+        CommandBarSlip.line(1, selected ? .onFocal : .controlLine, of: pill)
+        (deleteTile.restingTint, deleteTile.hoverFill) = (ink, ink.withAlphaComponent(BlasLook.Ink.pressed))
     }
 
     /// cra://debug?commandBarDeleteLook (#2048): the ✕'s look with the pointer on it or not, nil when the row shows none.
@@ -1167,14 +1261,16 @@ final class CommandBarRowView: NSView {
         return NSPoint(x: r.midX, y: r.midY)
     }
 
-    private static func detail(_ s: Suggestion) -> String {
+    /// `isApart`: after a space and in its own tone, with no dash.
+    private static func detail(_ s: Suggestion, isApart: Bool) -> String {
+        let dash = isApart ? "\u{2003}" : " — "
         switch s.kind {
         case .switchToTab, .search, .command, .switchSpace, .moveToSpace, .moveToFolder: return ""
-        case .archived: return s.subtitle.isEmpty ? "" : " — \(s.subtitle)"
+        case .archived: return s.subtitle.isEmpty ? "" : "\(dash)\(s.subtitle)"
         default:
             guard let url = s.url else { return "" }
             let human = SuggestionEngine.humanURL(url)
-            return human.lowercased() == s.title.lowercased() ? "" : " — \(human)"
+            return human.lowercased() == s.title.lowercased() ? "" : "\(dash)\(human)"
         }
     }
 
@@ -1182,10 +1278,13 @@ final class CommandBarRowView: NSView {
         super.layout()
         let h = bounds.height
         // 10 pt padding, a 24 pt favicon tile, 8 pt to the title, and a 24 pt arrow tile.
-        iconBox.frame = NSRect(x: 10, y: (h - 24) / 2, width: 24, height: 24)
+        let slip = CommandBarSlip.isOn, compact = shown?.6 ?? false, signs = CommandBarSlip.column(compact: compact)
+        let lead: CGFloat = slip ? (signs - 24) / 2 : 10
+        rule.frame = NSRect(x: signs, y: 0, width: bounds.width - signs, height: 1)
+        iconBox.frame = NSRect(x: lead, y: (h - 24) / 2, width: 24, height: 24)
         icon.frame = iconBox.frame.insetBy(dx: 4, dy: 4)
         let es = emoji.intrinsicContentSize
-        emoji.frame = NSRect(x: 10 + (24 - es.width) / 2, y: (h - es.height) / 2, width: es.width, height: es.height)
+        emoji.frame = NSRect(x: lead + (24 - es.width) / 2, y: (h - es.height) / 2, width: es.width, height: es.height)
         var right = bounds.width - 12
         if !arrowBox.isHidden {
             arrowBox.frame = NSRect(x: right - 24, y: (h - 24) / 2, width: 24, height: 24)
@@ -1210,7 +1309,7 @@ final class CommandBarRowView: NSView {
             spaceIcon.frame = NSRect(x: right - size.width, y: (h - size.height) / 2, width: size.width, height: size.height)
             right -= size.width + 14
         }
-        let x: CGFloat = 10 + 24 + 8
+        let x: CGFloat = slip ? CommandBarSlip.words(compact: compact) : 10 + 24 + 8
         let ls = label.intrinsicContentSize
         label.frame = NSRect(x: x - SidebarText.inset, y: (h - ls.height) / 2, width: max(0, right - 8 - x) + 2 * SidebarText.inset, height: ls.height)
         // A space's pill, when the row is wide enough for its name's first point (layout runs again on a resize).
@@ -1297,7 +1396,7 @@ final class CommandBarDeleteTile: NSImageView {
     func debugHover(_ on: Bool) { hovering = on }
 
     private func refresh(animated: Bool) {
-        contentTintColor = hovering ? Look.hoverMark : restingTint
+        contentTintColor = hovering && !CommandBarSlip.isOn ? Look.hoverMark : restingTint
         let fill = (hovering ? hoverFill : .clear).cgColor
         guard let layer else { return }
         if animated, !ReduceMotion.isOn {
@@ -1368,9 +1467,21 @@ final class SearchSuggestionsBannerView: NSView {
         settings.onClick = { [weak self] in self?.onSettings() }
         dismiss.onClick = { [weak self] in self?.onDismiss() }
         for v in [icon, title, subtitle, link, settings, dismiss] as [NSView] { addSubview(v) }
+        if CommandBarSlip.isOn { title.font = BlasType.nsSlip(BlasLook.Size.button) }
         setAccessibilityElement(true)
         setAccessibilityRole(.group)
         setAccessibilityLabel(title.stringValue)
+    }
+
+    private func colourSlip() {
+        layer?.backgroundColor = NSColor.blas(.surface).cgColor
+        CommandBarSlip.line(1, .rule, of: self)
+        icon.contentTintColor = .blas(.muted)
+        title.textColor = .blas(.ink)
+        let words = NSMutableAttributedString(attributedString: subtitle.attributedStringValue)
+        words.addAttribute(.foregroundColor, value: NSColor.blas(.muted), range: NSRange(location: 0, length: words.length))
+        subtitle.attributedStringValue = words
+        for b in [settings, dismiss] { b.dressAsSlip() }
     }
 
     required init?(coder: NSCoder) { fatalError() }
@@ -1378,6 +1489,7 @@ final class SearchSuggestionsBannerView: NSView {
     override var isFlipped: Bool { true }
 
     func apply(tones: CommandBarTones) {
+        if CommandBarSlip.isOn { return colourSlip() }
         for b in [settings, dismiss] { b.set(fill: CommandBarView.ink(tones.noticeButtonFill), outline: CommandBarView.ink(tones.noticeButtonOutline)) }
     }
 
@@ -1443,7 +1555,7 @@ private final class NoticeButton: NSView {
     init(title: String) {
         super.init(frame: .zero)
         wantsLayer = true
-        layer?.cornerRadius = 5
+        layer?.cornerRadius = BlasLook.corner(5)
         layer?.cornerCurve = .continuous
         layer?.borderWidth = 1
         label.stringValue = title
@@ -1453,6 +1565,13 @@ private final class NoticeButton: NSView {
     }
 
     required init?(coder: NSCoder) { fatalError() }
+
+    func dressAsSlip() {
+        layer?.cornerRadius = BlasLook.Radius.cut
+        label.font = BlasType.nsSlip(BlasLook.Size.button)
+        label.textColor = .blas(.ink)
+        set(fill: .clear, outline: .blas(.controlLine))
+    }
 
     func set(fill: NSColor, outline: NSColor) {
         layer?.backgroundColor = fill.cgColor

@@ -1,4 +1,5 @@
 import AppKit
+import CraCore
 
 /// The Command Bar's text field (CommandTextField): edited in a field editor of its own that tells the field when an
 /// input method's text not yet confirmed changes (#1803). AppKit's says nothing while text is marked, so the bar listed
@@ -28,6 +29,7 @@ final class CommandInputCell: NSTextFieldCell {
     override func setUpFieldEditorAttributes(_ textObj: NSText) -> NSText {
         let text = super.setUpFieldEditorAttributes(textObj)
         applySelectionFill(to: text as? NSTextView)
+        if ForkIdentity.wearsItsLook { (text as? NSTextView)?.insertionPointColor = .blas(.accent) }
         return text
     }
 
