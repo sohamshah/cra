@@ -6,9 +6,9 @@ import SwiftUI
 /// cursor's hotspot), with two eyes a little right of and below the middle. Dark with a white rim over a page.
 struct ArtAgentFace: View {
     var size: CGFloat = 10
-    var fill = Color(red: 0.11, green: 0.11, blue: 0.12)
-    var eyes = Color.white
-    var rim: Color? = .white
+    var fill = Color.artNight(Color(red: 0.11, green: 0.11, blue: 0.12))
+    var eyes = Color.artDay
+    var rim: Color? = .artPaper
 
     var body: some View {
         let big = size / 2, tip = size * 0.14
@@ -19,13 +19,13 @@ struct ArtAgentFace: View {
             shape.fill(fill)
             if let rim { shape.strokeBorder(rim, lineWidth: max(0.6, size / 12)) }
             HStack(spacing: size * 0.13) {
-                Capsule().fill(eyes).frame(width: eye.width, height: eye.height)
-                Capsule().fill(eyes).frame(width: eye.width, height: eye.height)
+                ArtBar().fill(eyes).frame(width: eye.width, height: eye.height)
+                ArtBar().fill(eyes).frame(width: eye.width, height: eye.height)
             }
             .position(x: size * 0.54, y: size * 0.53)
         }
         .frame(width: size, height: size)
-        .shadow(color: .black.opacity(0.25), radius: size / 14, y: size / 28)
+        .shadow(color: .artShade(0.25), radius: size / 14, y: size / 28)
     }
 }
 
@@ -37,14 +37,14 @@ struct ArtAgentPill: View {
     var body: some View {
         HStack(spacing: height * 0.25) {
             ArtAgentFace(size: height * 0.55, rim: nil)
-            Capsule().fill(Color.white.opacity(0.7)).frame(width: width * 0.38, height: max(1, height * 0.16))
+            ArtBar().fill(Color.artDay.opacity(0.7)).frame(width: width * 0.38, height: max(1, height * 0.16))
             Spacer(minLength: 0)
-            Capsule().fill(Color.white.opacity(0.16)).frame(width: width * 0.26, height: height * 0.62)
+            ArtBar().fill(Color.artDay.opacity(0.16)).frame(width: width * 0.26, height: height * 0.62)
         }
         .padding(.horizontal, height * 0.2)
         .frame(width: width, height: height)
-        .background(Capsule().fill(Color(red: 0.12, green: 0.12, blue: 0.125)))
-        .shadow(color: .black.opacity(0.3), radius: height / 6, y: height / 14)
+        .background(ArtBar().fill(Color.artNight(Color(red: 0.12, green: 0.12, blue: 0.125))))
+        .shadow(color: .artShade(0.3), radius: height / 6, y: height / 14)
     }
 }
 
@@ -71,12 +71,12 @@ enum AgentsArt {
                 VStack(alignment: .leading, spacing: 3.2) {
                     HStack(spacing: 2.5) {
                         ArtSymbol(name: "clock.arrow.circlepath", size: 6, color: ArtTint.mint.ink, weight: .bold)
-                        Capsule().fill(ArtTint.mint.ink.opacity(0.6)).frame(width: 18, height: 2.2)
+                        ArtBar().fill(ArtTint.mint.ink.opacity(0.6)).frame(width: 18, height: 2.2)
                     }
                     ForEach(0..<4, id: \.self) { i in
                         HStack(spacing: 2.5) {
-                            RoundedRectangle(cornerRadius: 1, style: .continuous).fill(ArtTint.mint.theme).frame(width: 4, height: 4)
-                            Capsule().fill(ArtTint.line).frame(width: [30, 22, 27, 18][i], height: 2)
+                            ArtBox(1).fill(ArtTint.mint.theme).frame(width: 4, height: 4)
+                            ArtBar().fill(ArtTint.line).frame(width: [30, 22, 27, 18][i], height: 2)
                         }
                     }
                 }
@@ -99,7 +99,7 @@ enum AgentsArt {
             }
             .at(18, 9)
             ArtSymbol(name: "checkmark.circle.fill", size: 12, color: ArtTint.lavender.ink, weight: .bold)
-                .padding(2).background(Circle().fill(Color.white)).artLift(1)
+                .padding(2).background(Circle().fill(Color.artPaper)).artLift(1)
                 .at(60, 31)
         }
     }
@@ -115,7 +115,7 @@ enum AgentsArt {
             }
             .at(7, 4)
             ArtSymbol(name: "timer", size: 9, color: ArtTint.sky.ink, weight: .bold)
-                .padding(3).background(Circle().fill(Color.white)).artLift(1)
+                .padding(3).background(Circle().fill(Color.artPaper)).artLift(1)
                 .at(64, 30)
         }
     }
@@ -151,7 +151,7 @@ enum AgentsArt {
             }
             .at(7, 4)
             ArtSymbol(name: "eye.fill", size: 9, color: ArtTint.mint.ink, weight: .bold)
-                .padding(3).background(Circle().fill(Color.white)).artLift(1)
+                .padding(3).background(Circle().fill(Color.artPaper)).artLift(1)
                 .at(64, 30)
         }
     }
@@ -178,10 +178,10 @@ enum AgentsArt {
         ArtCanvas(tint: .lavender) {
             ArtWindow(tint: .lavender, width: 74, height: 48, rows: 4, selected: 3).at(7, 4)
             ZStack {
-                RoundedRectangle(cornerRadius: 3, style: .continuous).fill(Color(red: 0.11, green: 0.11, blue: 0.12))
+                ArtBox(3).fill(Color.artNight(Color(red: 0.11, green: 0.11, blue: 0.12)))
                 HStack(spacing: 2.5) {
-                    ArtAgentFace(size: 6, fill: .white, eyes: Color(red: 0.11, green: 0.11, blue: 0.12), rim: nil)
-                    Capsule().fill(Color.white.opacity(0.75)).frame(width: 15, height: 2)
+                    ArtAgentFace(size: 6, fill: .artDay, eyes: .artNight(Color(red: 0.11, green: 0.11, blue: 0.12)), rim: nil)
+                    ArtBar().fill(Color.artDay.opacity(0.75)).frame(width: 15, height: 2)
                 }
             }
             .frame(width: 30, height: 11)
@@ -198,14 +198,14 @@ enum AgentsArt {
         return ArtCanvas(tint: .mint) {
             ArtCard(width: 66, height: 16, corner: 4) {
                 HStack(spacing: 4) {
-                    RoundedRectangle(cornerRadius: 1.5).fill(ArtTint.mint.ink.opacity(0.8)).frame(width: 7, height: 7)
-                    Capsule().fill(ArtTint.mint.ink.opacity(0.5)).frame(width: 33, height: 2.2)
+                    ArtBox(1.5, .circular).fill(ArtTint.mint.ink.opacity(0.8)).frame(width: 7, height: 7)
+                    ArtBar().fill(ArtTint.mint.ink.opacity(0.5)).frame(width: 33, height: 2.2)
                     ArtAgentFace(size: 7)
                 }
                 .frame(width: 66, height: 16)
             }
-            .background(RoundedRectangle(cornerRadius: 4.5).stroke(across, lineWidth: 1.5).blur(radius: 1.6))
-            .overlay(RoundedRectangle(cornerRadius: 4).stroke(across, lineWidth: 0.6))
+            .background(ArtBox(4.5, .circular).stroke(across, lineWidth: 1.5).blur(radius: 1.6))
+            .overlay(ArtBox(4, .circular).stroke(across, lineWidth: 0.6))
             .at(11, 22)
         }
     }
@@ -218,6 +218,16 @@ struct AgentsBanner: View {
     static let ground = Color(.sRGB, red: 0.38, green: 0.31, blue: 0.86)
 
     var body: some View {
+        if ForkIdentity.wearsItsLook {
+            BlasPlateBand(title: L10n.tr("Agents"), beds: [.init(rock: .posts), .init(rock: .code, share: 0.7), .init(rock: .pages, share: 1.1), .init(rock: .videos, share: 0.5, isClay: true), .init(rock: .papers)], seed: 11) {
+                ArtAgentFace(size: 30, rim: nil)
+            }
+        } else {
+            faces
+        }
+    }
+
+    private var faces: some View {
         ZStack {
             Self.ground
             ForEach(Array([(-300.0, -14.0, 34.0, -12.0), (-238, 30, 22, 8), (-190, -34, 18, -20), (-150, 22, 40, 14),

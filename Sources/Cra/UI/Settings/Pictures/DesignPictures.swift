@@ -20,13 +20,13 @@ extension SettingsArt {
                         HStack(spacing: 1.4) { address() }
                             .padding(.horizontal, 2)
                             .frame(width: 34, height: 5, alignment: .leading)
-                            .background(RoundedRectangle(cornerRadius: 1.4, style: .continuous).fill(ArtTint.faint))
+                            .background(ArtBox(1.4).fill(ArtTint.faint))
                         Spacer(minLength: 0)
                         trailing()
                     }
                     .padding(.horizontal, 2.5)
                     .frame(height: 8)
-                    Rectangle().fill(Color.black.opacity(0.1)).frame(height: 0.6)
+                    Rectangle().fill(Color.artInk.opacity(0.1)).frame(height: 0.6)
                     ArtLines(count: 4, width: 34).padding(.leading, 4).padding(.top, 4)
                 }
                 over()
@@ -43,22 +43,22 @@ extension SettingsArt {
         return ArtCanvas(tint: t) {
             ArtSidebar(tint: t) {
                 HStack(spacing: 0) {
-                    RoundedRectangle(cornerRadius: 0.6).fill(t.ink.opacity(0.28)).frame(width: 26, height: 3.4)
-                        .overlay(alignment: .leading) { Capsule().fill(Color.black.opacity(0.55)).frame(width: 22, height: 2).padding(.leading, 2) }
+                    ArtBox(0.6, .circular).fill(t.ink.opacity(0.28)).frame(width: 26, height: 3.4)
+                        .overlay(alignment: .leading) { ArtBar().fill(Color.artInk.opacity(0.55)).frame(width: 22, height: 2).padding(.leading, 2) }
                     Rectangle().fill(t.ink).frame(width: 0.7, height: 5).padding(.leading, 0.6)
                     Spacer(minLength: 0)
                 }
                 .padding(.horizontal, 3)
                 .frame(width: 46, height: 9)
-                .background(RoundedRectangle(cornerRadius: 2.5, style: .continuous).fill(Color.white))
-                .overlay(RoundedRectangle(cornerRadius: 2.5, style: .continuous).strokeBorder(t.ink, lineWidth: 0.7))
+                .background(ArtBox(2.5).sheet())
+                .overlay(ArtBox(2.5).strokeBorder(t.ink, lineWidth: 0.7))
                 .padding(.bottom, 2)
                 ArtTabRow(favicon: blue, title: 0.7, selected: true)
                 ArtTabRow(favicon: red, title: 0.5)
                 ArtTabRow(favicon: yellow, title: 0.8)
             }
             .at(18, 3)
-            ArtSymbol(name: "character.cursor.ibeam", size: 8, color: .black, weight: .medium).at(52, 6)
+            ArtSymbol(name: "character.cursor.ibeam", size: 8, color: .artInk, weight: .medium).at(52, 6)
         }
     }
 
@@ -68,23 +68,23 @@ extension SettingsArt {
         let t = ArtTint.lavender
         return ArtCanvas(tint: t) {
             toolbarWindow(t, address: {
-                Capsule().fill(Color.black.opacity(0.5)).frame(width: 12, height: 1.8)
+                ArtBar().fill(Color.artInk.opacity(0.5)).frame(width: 12, height: 1.8)
                 Rectangle().fill(t.ink).frame(width: 0.6, height: 3.4)
             }, trailing: { EmptyView() }, over: {
                 VStack(alignment: .leading, spacing: 1.4) {
                     ForEach(0..<3, id: \.self) { i in
                         HStack(spacing: 1.5) {
-                            RoundedRectangle(cornerRadius: 0.6).fill([blue, red, green][i]).frame(width: 2.6, height: 2.6)
-                            Capsule().fill(i == 0 ? Color.white.opacity(0.9) : Color.black.opacity(0.25)).frame(width: [18, 14, 20][i], height: 1.6)
+                            ArtBox(0.6, .circular).fill([blue, red, green][i]).frame(width: 2.6, height: 2.6)
+                            ArtBar().fill(i == 0 ? Color.artPaper.opacity(0.9) : Color.artInk.opacity(0.25)).frame(width: [18, 14, 20][i], height: 1.6)
                         }
                         .padding(.horizontal, 1.5)
                         .frame(width: 34, height: 4.2, alignment: .leading)
-                        .background(RoundedRectangle(cornerRadius: 1, style: .continuous).fill(i == 0 ? t.ink : Color.clear))
+                        .background(ArtBox(1).fill(i == 0 ? t.ink : Color.clear))
                     }
                 }
                 .padding(1.5)
-                .background(RoundedRectangle(cornerRadius: 2, style: .continuous).fill(Color.white))
-                .shadow(color: .black.opacity(0.25), radius: 2, y: 0.8)
+                .background(ArtBox(2).sheet())
+                .shadow(color: .artShade(0.25), radius: 2, y: 0.8)
                 .at(2.5, 7.5)
             })
         }
@@ -96,11 +96,11 @@ extension SettingsArt {
         let t = ArtTint.lemon
         return ArtCanvas(tint: t) {
             toolbarWindow(t, address: {
-                Capsule().fill(Color.black.opacity(0.35)).frame(width: 16, height: 1.8)
+                ArtBar().fill(Color.artInk.opacity(0.35)).frame(width: 16, height: 1.8)
             }, trailing: {
                 ArtSymbol(name: "doc.plaintext", size: 4.4, color: t.ink, weight: .bold)
                     .frame(width: 6.5, height: 6)
-                    .background(RoundedRectangle(cornerRadius: 1.4, style: .continuous).fill(t.theme.opacity(0.35)))
+                    .background(ArtBox(1.4).fill(t.theme.opacity(0.35)))
             })
             ArtCursor(size: 8).at(56, 9)
         }
@@ -111,8 +111,8 @@ extension SettingsArt {
         let t = ArtTint.mint
         return ArtCanvas(tint: t) {
             toolbarWindow(t, address: {
-                Capsule().fill(Color.black.opacity(0.55)).frame(width: 9, height: 1.8)
-                Capsule().fill(Color.black.opacity(0.25)).frame(width: 19, height: 1.8)
+                ArtBar().fill(Color.artInk.opacity(0.55)).frame(width: 9, height: 1.8)
+                ArtBar().fill(Color.artInk.opacity(0.25)).frame(width: 19, height: 1.8)
             }, trailing: { EmptyView() })
         }
     }
@@ -131,17 +131,17 @@ extension SettingsArt {
             }
             .at(9, 5)
             ZStack(alignment: .topLeading) {
-                RoundedRectangle(cornerRadius: 3, style: .continuous).fill(t.theme)
+                ArtBox(3).fill(t.theme)
                 ArtLights().at(3, 3.5)
                 ForEach(0..<4, id: \.self) { i in
-                    RoundedRectangle(cornerRadius: 1, style: .continuous)
-                        .fill(Color.white.opacity(i == 1 ? 0.95 : 0.45))
+                    ArtBox(1)
+                        .fill(Color.artPaper.opacity(i == 1 ? 0.95 : 0.45))
                         .frame(width: 15, height: 3.2)
                         .at(2.5, 10 + CGFloat(i) * 5.2)
                 }
             }
             .frame(width: 20, height: 42, alignment: .topLeading)
-            .shadow(color: .black.opacity(0.3), radius: 2, y: 1)
+            .shadow(color: .artShade(0.3), radius: 2, y: 1)
             .at(11, 7)
             ArtCursor(size: 8).at(6, 30)
             ArtSymbol(name: "bolt.fill", size: 8, color: t.ink, weight: .bold).at(35, 37)
@@ -158,14 +158,14 @@ extension SettingsArt {
             }
             .at(9, 5)
             ZStack(alignment: .topLeading) {
-                Color.white
+                Color.artPaper
                 ArtSymbol(name: "chevron.left", size: 3.6, color: t.ink, weight: .heavy).at(3, 3)
-                Capsule().fill(Color.black.opacity(0.4)).frame(width: 12, height: 2).at(8, 4)
+                ArtBar().fill(Color.artInk.opacity(0.4)).frame(width: 12, height: 2).at(8, 4)
                 VStack(spacing: 1.6) {
                     ForEach(0..<3, id: \.self) { r in
                         HStack(spacing: 1.6) {
                             ForEach(0..<3, id: \.self) { c in
-                                RoundedRectangle(cornerRadius: 1, style: .continuous)
+                                ArtBox(1)
                                     .fill([t.theme, ArtTint.mint.theme, ArtTint.peach.theme][(r + c) % 3].opacity(0.8))
                                     .frame(width: 6.4, height: 6.4)
                             }
@@ -175,8 +175,9 @@ extension SettingsArt {
                 .at(3, 10)
             }
             .frame(width: 30, height: 40, alignment: .topLeading)
-            .clipShape(RoundedRectangle(cornerRadius: 3, style: .continuous))
-            .shadow(color: .black.opacity(0.25), radius: 2, y: 1)
+            .clipShape(ArtBox(3))
+            .artEdge(3)
+            .shadow(color: .artShade(0.25), radius: 2, y: 1)
             .at(11, 13)
             Circle().strokeBorder(t.ink, lineWidth: 0.8).frame(width: 9, height: 9).at(56.5, 27.5)
             ArtCursor(size: 8).at(58, 29)
@@ -194,9 +195,9 @@ extension SettingsArt {
         return ArtCanvas(tint: t) {
             ArtWindow(tint: t, width: 52, height: 36) {
                 ZStack(alignment: .topLeading) {
-                    Color(white: 0.14)
-                    ArtLines(count: 4, width: 24, color: Color(white: 0.42)).padding(.leading, 3).padding(.top, 4)
-                    ArtSymbol(name: "moon.fill", size: 6, color: Color(white: 0.88), weight: .bold).at(24, 22)
+                    Color.artNight(Color(white: 0.14))
+                    ArtLines(count: 4, width: 24, color: ForkIdentity.wearsItsLook ? .artDay.opacity(0.4) : Color(white: 0.42)).padding(.leading, 3).padding(.top, 4)
+                    ArtSymbol(name: "moon.fill", size: 6, color: ForkIdentity.wearsItsLook ? .artDay : Color(white: 0.88), weight: .bold).at(24, 22)
                 }
                 .frame(width: 32, height: 32, alignment: .topLeading)
             }
@@ -224,33 +225,33 @@ extension SettingsArt {
         return ArtCard(width: 70, height: 46) {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: 2) {
-                    ArtSymbol(name: "magnifyingglass", size: 4, color: .black.opacity(0.5), weight: .bold)
+                    ArtSymbol(name: "magnifyingglass", size: 4, color: .artInk.opacity(0.5), weight: .bold)
                     if typed {
-                        Capsule().fill(Color.black.opacity(0.55)).frame(width: 14, height: 2.2)
+                        ArtBar().fill(Color.artInk.opacity(0.55)).frame(width: 14, height: 2.2)
                         Rectangle().fill(t.ink).frame(width: 0.6, height: 4)
                     } else {
                         Rectangle().fill(t.ink).frame(width: 0.6, height: 4)
-                        Capsule().fill(Color.black.opacity(0.15)).frame(width: 20, height: 2.2)
+                        ArtBar().fill(Color.artInk.opacity(0.15)).frame(width: 20, height: 2.2)
                     }
                 }
                 .padding(.horizontal, 4)
                 .frame(height: 9)
-                Rectangle().fill(Color.black.opacity(0.08)).frame(height: 0.6)
+                Rectangle().fill(Color.artInk.opacity(0.08)).frame(height: 0.6)
                 VStack(alignment: .leading, spacing: 1) {
                     ForEach(0..<count, id: \.self) { i in
                         HStack(spacing: 2) {
                             if typed && i > 0 {
-                                ArtSymbol(name: "magnifyingglass", size: 3, color: .black.opacity(0.4), weight: .bold).frame(width: 3.2)
+                                ArtSymbol(name: "magnifyingglass", size: 3, color: .artInk.opacity(0.4), weight: .bold).frame(width: 3.2)
                             } else {
-                                RoundedRectangle(cornerRadius: 0.7).fill(favicons[i % favicons.count]).frame(width: 3.2, height: 3.2)
+                                ArtBox(0.7, .circular).fill(favicons[i % favicons.count]).frame(width: 3.2, height: 3.2)
                             }
-                            Capsule().fill(i == 0 ? Color.white.opacity(0.9) : Color.black.opacity(0.22)).frame(width: widths[i % widths.count], height: 1.8)
+                            ArtBar().fill(i == 0 ? Color.artPaper.opacity(0.9) : Color.artInk.opacity(0.22)).frame(width: widths[i % widths.count], height: 1.8)
                             Spacer(minLength: 0)
                             if let dots { Circle().fill(dots[i % dots.count]).frame(width: 2.6, height: 2.6) }
                         }
                         .padding(.horizontal, 2.5)
                         .frame(height: 5)
-                        .background(RoundedRectangle(cornerRadius: 1.2, style: .continuous).fill(i == 0 ? t.ink : Color.clear))
+                        .background(ArtBox(1.2).fill(i == 0 ? t.ink : Color.clear))
                     }
                 }
                 .padding(2)
