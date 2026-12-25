@@ -627,6 +627,59 @@ struct ShareCraSheet: View {
     private static let green = MemberCardFace.green
 
     var body: some View {
+        if ForkIdentity.wearsItsLook { slip } else { cras }
+    }
+
+    /// This fork's: the fossil in its beds, as on the member card, and under it what to send.
+    private var slip: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            BlasBeds(beds: [.init(rock: .documents), .init(rock: .videos, share: 0.8), .init(rock: .pages, share: 1.2), .init(rock: .papers)], seed: 4099, sag: 9)
+                .overlay {
+                    if let clay = BlasPicture.clay { Image(nsImage: clay).resizable().interpolation(.high).aspectRatio(contentMode: .fit).frame(width: 210, height: 210) }
+                }
+                .frame(height: 164).clipped()
+                .overlay(alignment: .bottom) { Rectangle().fill(.blas(.ink)).frame(height: 1) }
+                .overlay(alignment: .topTrailing) {
+                    Button { if let close { close() } else { dismiss() } } label: {
+                        Image(systemName: "xmark").font(.system(size: BlasLook.Size.note, weight: .semibold)).frame(width: 28, height: 28).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain).foregroundStyle(.blas(.ink))
+                    .background(.blas(.paper)).overlay { Rectangle().strokeBorder(.blas(.ink), lineWidth: 1) }
+                    .keyboardShortcut(.cancelAction).accessibilityLabel(L10n.tr("Close"))
+                    .padding(12)
+                }
+            VStack(alignment: .leading, spacing: 18) {
+                Text(L10n.tr("Share Cra\nwith a friend")).font(BlasType.slip(BlasLook.Size.day)).foregroundStyle(.blas(.ink))
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(ShareCra.message).foregroundStyle(.blas(.ink))
+                        .onGeometryChange(for: CGSize.self) { $0.size } action: { Self.shown["message"] = $0 }
+                    Text(ShareCra.link).foregroundStyle(.blas(.accent)).textSelection(.enabled)
+                        .onGeometryChange(for: CGSize.self) { $0.size } action: { Self.shown["link"] = $0 }
+                }
+                .font(Self.font)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(14).frame(maxWidth: .infinity, alignment: .leading)
+                .background(.blas(.paper)).overlay { Rectangle().strokeBorder(.blas(.rule), lineWidth: 1) }
+                HStack(spacing: 10) {
+                    Spacer(minLength: 0)
+                    ShareLink(item: URL(string: ShareCra.link)!, message: Text(ShareCra.message)) { Text(L10n.tr("Share…")) }
+                    Button(copied ? L10n.tr("Copied") : L10n.tr("Copy Link"), action: copy).settingsMainButton().keyboardShortcut(.defaultAction)
+                }
+            }
+            .padding(24)
+        }
+        .frame(width: 400)
+        .settingsSheet()
+    }
+
+    private func copy() {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(ShareCra.link, forType: .string)
+        copied = true
+        Task { try? await Task.sleep(for: .seconds(2)); copied = false }
+    }
+
+    private var cras: some View {
         VStack(spacing: 0) {
             HStack {
                 Spacer()
@@ -673,12 +726,7 @@ struct ShareCraSheet: View {
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 16).padding(.top, 28).padding(.bottom, 24)
-            Button {
-                NSPasteboard.general.clearContents()
-                NSPasteboard.general.setString(ShareCra.link, forType: .string)
-                copied = true
-                Task { try? await Task.sleep(for: .seconds(2)); copied = false }
-            } label: {
+            Button(action: copy) {
                 Text(copied ? L10n.tr("COPIED!") : L10n.tr("COPY LINK"))
                     .font(.system(size: 13, weight: .bold)).foregroundStyle(.white)
                     .frame(maxWidth: .infinity).frame(height: 30)
