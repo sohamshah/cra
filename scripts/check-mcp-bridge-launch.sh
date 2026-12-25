@@ -42,7 +42,7 @@ status=0
 CRA_MCP_NO_OPEN=1 sandbox-exec -f "$T/agent.sb" "$1" --mcp "$T/no-cra.sock" </dev/null >"$T/out" 2>&1 & pid=$!
 wait "$pid" || status=$?
 out="$(cat "$T/out")"
-if [ "$status" -eq 1 ] && grep -q "Cra MCP is unavailable" <<<"$out"; then
+if [ "$status" -eq 1 ] && grep -qE "^(Cra|Blas) MCP is unavailable" <<<"$out"; then
   echo "check-mcp-bridge-launch: $(basename "$1") --mcp reaches main in a sandbox that maps only system code"
   if [ -n "$STAMP" ]; then
     mkdir -p "$(dirname "$STAMP")"
