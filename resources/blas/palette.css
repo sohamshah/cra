@@ -1,0 +1,47 @@
+/* The colours and the type of Blas on the engine's own pages (docs/blas.md, "The engine's pages").
+ * scripts/blas-packs.py puts this file before pages.css and errors.css, with the font in place of url(BlasSlip-….woff).
+ * The colours are BlasLook's, and scripts/test-blas-packs.sh checks that they stay so. */
+html:not(#blas):not(#blas) {
+  --blas-canvas: #F2EADF;
+  --blas-surface: #E8DDCD;
+  --blas-paper: #F8F0E4;
+  --blas-ink: #181512;
+  --blas-muted: #615348;
+  --blas-accent: #8A432C;
+  --blas-focal-fill: #AC593A;
+  --blas-on-focal: #F8F0E4;
+  --blas-rule: #BDB09E;
+  --blas-control-line: #827464;
+  --blas-hover: #E1D3C0;
+}
+
+@media (prefers-color-scheme: dark) {
+  html:not(#blas):not(#blas) {
+    --blas-canvas: #171412;
+    --blas-surface: #211B17;
+    --blas-paper: #2B231D;
+    --blas-ink: #F2EADF;
+    --blas-muted: #BBAA98;
+    --blas-accent: #E49A76;
+    --blas-focal-fill: #E49A76;
+    --blas-on-focal: #171412;
+    --blas-rule: #4D3E34;
+    --blas-control-line: #897565;
+    --blas-hover: #352B24;
+  }
+}
+
+/* Chromium writes what names or presses at weight 500 and up, and what is read below it. Blas has the same rule for its
+ * two fonts, so the family has letters only from 500: below, it has none, and the next family, the Mac's, is used. */
+@font-face {
+  font-family: "Blas Slip";
+  font-weight: 500 900;
+  src: url(BlasSlip-Text.woff) format("woff");
+}
+
+@font-face {
+  font-family: "Blas Slip";
+  font-weight: 1 499;
+  src: url(BlasSlip-Text.woff) format("woff");
+  unicode-range: U+10FFFF;
+}

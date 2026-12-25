@@ -1,5 +1,5 @@
 #!/usr/bin/env python3 -I
-"""Gives Chromium's own pages Blas's name and icon (docs/blas.md, "The engine's pages"). The engine comes built,
+"""Gives Chromium's own pages Blas's name, icon and look (docs/blas.md, "The engine's pages"). The engine comes built,
 so this rewrites its resource packs inside the app: scripts/build.sh runs it before signing, for Blas only.
 
     scripts/blas-packs.py <Resources> <AppIcon.icns>    rewrites the packs in <Resources>, the framework's own folder
@@ -8,9 +8,12 @@ so this rewrites its resource packs inside the app: scripts/build.sh runs it bef
 A second run changes nothing. Only packs of version 5 are read; another version, or a pack that doesn't add up, stops it.
 Code, ids and addresses are not touched. The credit to the Chromium project stays, and a copyright line keeps its holders.
 """
+import base64
+import colorsys
 import concurrent.futures
 import ctypes
 import glob
+import hashlib
 import gzip
 import os
 import re
@@ -25,6 +28,9 @@ COMPANY = "Blas Labs"
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # Cra's own icon as upstream put it into the engine, a file for each size.
 CRA_ICONS = os.path.join(ROOT, "engine/chromium/branding/theme")
+STYLES = os.path.join(ROOT, "resources/blas")
+FONTS = os.path.join(ROOT, "resources/fonts")
+BRAND = os.path.join(ROOT, "brand/blas")
 
 
 class Problem(Exception):
@@ -372,6 +378,75 @@ def app_icons(icns, sizes):
         return out
 
 
+def only(pack, what, ids):
+    if len(ids) != 1:
+        raise Problem(f"{pack.path}: expected one {what}, found {len(ids)}")
+    return ids[0]
+
+
+# The drawings beside the texts, in Google's four colours. Blas has one hue: blue becomes clay, the rest becomes stone, and red
+# stays, because it warns. So do the green and the yellow of a password check, which tell its result.
+PAPER, INK, CLAY = (0xF8, 0xF0, 0xE4), (0x18, 0x15, 0x12), (0xAC, 0x59, 0x3A)
+HEX = re.compile(r"#([0-9a-fA-F]{6}|[0-9a-fA-F]{3})\b")
+RESULTS = {"dc362e", "ffbb29", "1ea446"}
+TONED = "<!-- Blas's tones -->"
+# The browser's sign in the corner of a dark page is a drawing of its own, and is Chrome's in every Chromium.
+CORNER, FOSSIL = "M5.225 10.265A6.996", "fossil-bone.svg"
+
+
+def between(a, b, share):
+    return "#%02X%02X%02X" % tuple(round(x + (y - x) * share) for x, y in zip(a, b))
+
+
+def in_blas_tones(text):
+    """A drawing in Blas's tones, or None for a small sign and for the logos of Chromium and Google."""
+    size = re.search(r'<svg[^>]*?viewBox="[\d.]+[ ,]+[\d.]+[ ,]+([\d.]+)[ ,]+([\d.]+)"', text) or re.search(r'<svg[^>]*?\swidth="([\d.]+)"[^>]*?\sheight="([\d.]+)"', text)
+    colours = {"".join(c * 2 for c in h) if len(h) == 3 else h for h in map(str.lower, HEX.findall(text))}
+    if not size or not colours or TONED in text or float(size[1]) < 128 or "fbbc05" in colours or size[1] == size[2] and float(size[1]) <= 192:
+        return None
+
+    def tone(m):
+        digits = m[1] if len(m[1]) == 6 else "".join(c * 2 for c in m[1])
+        rgb = tuple(int(digits[i:i + 2], 16) for i in (0, 2, 4))
+        light = (0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2]) / 255
+        hue, level, _ = colorsys.rgb_to_hls(*(c / 255 for c in rgb))
+        if max(rgb) - min(rgb) >= 30:
+            if hue < 20 / 360 or hue > 340 / 360:
+                return m[0]
+            if 190 / 360 < hue < 290 / 360:
+                return between(CLAY, PAPER, 2 * level - 1) if level > 0.5 else between(INK, CLAY, 2 * level)
+            if colours & RESULTS:
+                return m[0]
+        return between(INK, PAPER, light)
+
+    return HEX.sub(tone, text) + TONED
+
+
+def tone_drawings(resources):
+    pack, count = Pack(os.path.join(resources, "resources.pak")), 0
+    with open(os.path.join(BRAND, FOSSIL), encoding="utf-8") as f:
+        fossil = f.read()
+    corner = []
+    for id, value in pack.resources.items():
+        if value[:len(PNG)] == PNG or value[:2] == BROTLI:
+            continue
+        plain = unpacked(value)
+        if not re.match(rb"\s*(<\?xml[^>]*>\s*)?(<!--.*?-->\s*)*<svg", plain, re.S):
+            continue
+        text = plain.decode("utf-8")
+        if CORNER in text or text == fossil:
+            corner.append(id)
+            new = fossil
+        else:
+            new = in_blas_tones(text)
+        if new and new != text:
+            pack.resources[id] = packed(new.encode("utf-8"), value)
+            count += 1
+    only(pack, "sign for the corner of a dark page", corner)
+    pack.save()
+    return f"{count} drawings"
+
+
 def draw_icons(resources, icns):
     cra, count, signs = cra_icons(), 0, 0
     blas = app_icons(icns, sorted(set(cra.values())))
@@ -400,6 +475,118 @@ def draw_icons(resources, icns):
         with open(loose, "wb") as f:
             f.write(blas[32])
     return f"{count + 1} icons and {signs} signs"
+
+
+# The look. Chromium's pages load md_colors.css before anything of theirs, so Blas's stylesheet goes at its end.
+STYLE_START, STYLE_END = "\n/* Blas */\n", "\n/* Blas ends */\n"
+SHARED_STYLE = re.compile(rb"\A/\* Copyright[^*]*\*(?:[^/*][^*]*\*)*/\s*html \{[^}]*--md-background-color: ")
+# The pages that must be there, by the script each one runs.
+PAGES = {
+    "history": "history.js", "settings": "settings.js", "extensions": "extensions.js", "downloads": "downloads.js",
+    "bookmarks": "bookmarks.js", "password-manager": "password_manager.js", "print": "print_preview.js",
+}
+# Pages that people open too, but that load only the shared fonts. They get a link to md_colors.css.
+PLAIN_PAGES = {
+    "flags": "<flags-app>", "version": 'src="about_version.js"', "crashes": 'src="crashes.js"', "components": 'src="components.js"',
+    "chrome-urls": "<chrome-urls-app>", "policy": 'src="policy.js"', "inspect": 'src="inspect.js"', "net-export": 'src="net_export.js"',
+}
+SHARED_LINK = '<link rel="stylesheet" href="chrome://resources/css/md_colors.css">\n'
+# The pages in place of a page name their colours alike, and one of them says that there is no connection.
+ERROR_PAGE, NO_CONNECTION = "--primary-button-fill-color:", 'id="main-frame-error"'
+ERROR_STYLE = re.compile(r'<style id="blas">.*?</style>', re.S)
+# These pages take a font only from chrome://resources, which has none, and a pack cannot add an address. So the font gets
+# the place of a picture that no page uses, a black check mark for boxes from before 2020.
+FONT_ADDRESS = "//resources/images/checkbox_black.png"
+FONT_PLACE = "0725206e62ea1f1bb9243d746c1a42c6c9f8c399c2c816dcdd7f8d7df8b9c558"
+# Chromium's own switch for its newer design. It gives each part a colour by name, which pages.css then sets.
+SWITCHES = {"$i18n{webuiRefresh2026}": "webui-refresh-2026"}
+
+
+def web_font(name, kerned=True):
+    """A font as WOFF: its tables, each pressed on its own. Without its kerning, three quarters of it, it is small enough
+    to be written into a page."""
+    with open(os.path.join(FONTS, name), "rb") as f:
+        data = f.read()
+    count = struct.unpack_from(">H", data, 4)[0]
+    tables = [struct.unpack_from(">4sIII", data, 12 + 16 * i) for i in range(count)]
+    tables = [t for t in tables if kerned or t[0] != b"GPOS"]
+    at, directory, body = 44 + 20 * len(tables), [], []
+    for tag, checksum, start, length in tables:
+        plain = data[start:start + length]
+        small = min(zlib.compress(plain, 9), plain, key=len)
+        directory.append(struct.pack(">4sIIII", tag, at, len(small), length, checksum))
+        body.append(small + bytes(-len(small) % 4))
+        at += len(body[-1])
+    full = 12 + 16 * len(tables) + sum(t[3] + (-t[3] % 4) for t in tables)
+    return struct.pack(">4s4sIHHIHHIIIII", b"wOFF", data[:4], at, len(tables), 0, full, 1, 0, 0, 0, 0, 0, 0) + b"".join(directory + body)
+
+
+def style(name, font):
+    """One of Blas's stylesheets with the palette before it, without the notes for its editors. font gives a font's address,
+    and a drawing is written in."""
+    def drawing(m):
+        with open(os.path.join(BRAND, m[1]), "rb") as f:
+            return "url(data:image/svg+xml;base64," + base64.b64encode(f.read()).decode() + ")"
+
+    texts = []
+    for file in ("palette.css", name):
+        with open(os.path.join(STYLES, file), encoding="utf-8") as f:
+            texts.append(f.read())
+    text = re.sub(r"\n{2,}", "\n", re.sub(r"/\*.*?\*/", "", "".join(texts), flags=re.S)).strip()
+    text = re.sub(r"url\((blas-[\w-]+\.svg)\)", drawing, text)
+    return re.sub(r"url\((BlasSlip-\w+)\.woff\)", lambda m: f"url({font(m[1])})", text)
+
+
+def written_in(name):
+    """A font's address that is the font itself, for a page that can load nothing. It goes without its kerning."""
+    return "data:font/woff;base64," + base64.b64encode(web_font(name + ".ttf", kerned=False)).decode()
+
+
+def dressed(text, look):
+    """A stylesheet with Blas's at its end, in place of the one from an earlier run."""
+    return text.split(STYLE_START)[0] + STYLE_START + look + STYLE_END
+
+
+def dress_pages(resources):
+    pack = Pack(os.path.join(resources, "resources.pak"))
+    texts = {id: unpacked(v) for id, v in pack.resources.items() if v[:len(PNG)] != PNG and v[:2] != BROTLI}
+    shared = only(pack, "md_colors.css", [id for id, text in texts.items() if SHARED_STYLE.match(text)])
+    place = only(pack, "place for the font", [
+        id for id, v in pack.resources.items() if v[:4] == b"wOFF" or v[:len(PNG)] == PNG and hashlib.sha256(v).hexdigest() == FONT_PLACE
+    ])
+    html = {id: text.decode("utf-8") for id, text in texts.items() if re.match(rb"\s*<!doctype html", text, re.I)}
+    for page, script in PAGES.items():
+        if not any(f'src="{script}"' in text and "css/md_colors.css" in text for text in html.values()):
+            raise Problem(f"{pack.path}: chrome://{page} is not there, or no longer loads md_colors.css")
+
+    def put(id, text):
+        pack.resources[id] = packed(text.encode("utf-8"), pack.resources[id])
+
+    put(shared, dressed(texts[shared].decode("utf-8"), style("pages.css", lambda name: FONT_ADDRESS)))
+    pack.resources[place] = web_font("BlasSlip-Text.ttf")
+    plain = set()
+    for page, mark in PLAIN_PAGES.items():
+        plain.add(only(pack, f"page for chrome://{page}", [id for id, text in html.items() if mark in text]))
+    errors = {id for id, text in html.items() if ERROR_PAGE in text}
+    if not any(NO_CONNECTION in html[id] for id in errors):
+        raise Problem(f"{pack.path}: the page for no connection is not there")
+    error_style = f'<style id="blas">{style("errors.css", written_in)}</style>'
+    pages = 0
+    for id, text in html.items():
+        new = text
+        if id in errors:
+            new = ERROR_STYLE.sub("", new).replace("</head>", error_style + "</head>", 1)
+        elif id in plain and SHARED_LINK not in new:
+            new = new.replace('<link rel="stylesheet"', SHARED_LINK + '<link rel="stylesheet"', 1)
+        elif "css/md_colors.css" not in text:
+            continue
+        for switch, attribute in SWITCHES.items():
+            new = new.replace(switch, attribute)
+        if new != text:
+            put(id, new)
+        pages += 1
+    pack.save()
+    return f"{pages} pages, {len(errors)} of them in place of a page"
 
 
 def left_in(path):
@@ -437,6 +624,8 @@ def main(arguments):
             return 1 if found else 0
         print("blas-packs: named", name_packs(resources))
         print("blas-packs: drew", draw_icons(resources, given[1]))
+        print("blas-packs: toned", tone_drawings(resources))
+        print("blas-packs: dressed", dress_pages(resources))
     except Problem as problem:
         print("blas-packs:", problem, file=sys.stderr)
         return 1
