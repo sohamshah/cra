@@ -70,6 +70,8 @@ public enum BlasLook {
         public static let button: CGFloat = 13
         public static let chip: CGFloat = 12.5
         public static let label: CGFloat = 12
+        /// The word in the member card's stamp.
+        public static let stamp: CGFloat = 9
         /// The Mac's font: what is read.
         public static let field: CGFloat = 16
         public static let intro: CGFloat = 15

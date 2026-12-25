@@ -21,12 +21,17 @@ public struct BlasCore: Sendable {
     public let width: CGFloat
     /// How far a level line hangs down in the middle.
     public let sag: CGFloat
-    public init(width: CGFloat) { (self.width, sag) = (width, (width * 0.075).rounded()) }
+    /// A cutting instead of a core: the beds seen from the front, side by side with the frame.
+    public let isLevel: Bool
+    public init(width: CGFloat) { (self.width, sag, isLevel) = (width, (width * 0.075).rounded(), false) }
+    /// A cutting this wide, its beds bent down by `sag` in the middle.
+    public init(cutting width: CGFloat, sag: CGFloat = 0) { (self.width, self.sag, isLevel) = (width, sag, true) }
 
     /// Half the way round, unrolled.
-    private var length: CGFloat { .pi * width / 2 }
+    private var length: CGFloat { isLevel ? width : .pi * width / 2 }
     /// A place on the unrolled surface, `s` along it and `y` down.
     private func place(_ s: CGFloat, _ y: CGFloat) -> CGPoint {
+        if isLevel { return CGPoint(x: s, y: y + sag * sin(s / max(width, 1) * .pi)) }
         let turn = min(max(s / length, 0), 1) * .pi - .pi / 2
         return CGPoint(x: width / 2 * (1 + sin(turn)), y: y + sag * cos(turn))
     }
@@ -121,7 +126,7 @@ public struct BlasCore: Sendable {
                 while s < length {
                     let rx = 2.6 + draw.unit() * 3.1, ry = min(row * 0.46, rx * (0.55 + draw.unit() * 0.25)), middle = place(s + draw.unit() * 2, y + (draw.unit() - 0.5) * 2)
                     // Flatter towards the sides, where the surface turns away.
-                    let turned = max(0.25, cos(min(max(s / length, 0), 1) * .pi - .pi / 2))
+                    let turned = isLevel ? 1 : max(0.25, cos(min(max(s / length, 0), 1) * .pi - .pi / 2))
                     lines.addEllipse(in: CGRect(x: middle.x - rx * turned, y: middle.y - ry, width: rx * 2 * turned, height: ry * 2))
                     s += 11.5 * (0.7 + 0.3 * spacing) + draw.unit() * 2
                 }
