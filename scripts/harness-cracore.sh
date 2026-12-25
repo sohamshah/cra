@@ -11,9 +11,13 @@
 # It links the library, adds Sources/Cra/App/CraCoreExports.swift (so app files see CraCore as they
 # do in the app) and passes -j, so swiftc compiles on every core. With CRA_TEST_KEEP set, the
 # library is kept next to the test binaries, for coverage.py's llvm-cov.
+#
+# "${LOOK[@]}" is what a view needs besides for this fork's look (docs/blas.md): its colours, paper and type.
 
 # What needs the macOS 27 SDK's symbols is compiled in where that SDK is, as scripts/swift-sdk-args.sh does for the app.
 if [ "$(xcrun --sdk macosx --show-sdk-version | cut -d. -f1)" -ge 27 ]; then CRA_TEST_SWIFTC_FLAGS="${CRA_TEST_SWIFTC_FLAGS:-} -DCRA_SDK_MACOS27"; fi
+
+LOOK=(Sources/Cra/UI/Colors.swift Sources/Cra/UI/Blas/Blas{Colors,Paper,Type}.swift)
 
 cracore_build() {
   local root jobs build_jobs flags tag key cache dir tmp live f

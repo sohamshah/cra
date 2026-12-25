@@ -87,6 +87,7 @@ The rest of the browser wears the same look: the command bar, the open tab, menu
 - `BlasLook.corner(_:)` gives the radius of a corner: Cra's value in Cra, and 2 pt at most in Blas. Write each new radius through it.
 - `ForkIdentity.wearsItsLook` guards each change, so a copy without the look is the same as Cra. Upstream's checks run on that copy.
 - `L10n` puts *Blas* in place of *Cra* in each text of the app. `ForkIdentity.named(_:)` does the same for text that no `L10n` call gives. `scripts/test-fork-names.sh` fails when a new text says Cra without a reason in `Tests/fork-names.tsv`. The credit to Cra stays.
+- The texts of Memory and the assistant are in English only. `scripts/l10n.py` does not check the two `Blas` folders for that reason. Text that you add to Cra's own files needs `L10n.tr`, as upstream's does.
 
 ### Settings
 

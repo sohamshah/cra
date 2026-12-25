@@ -397,7 +397,7 @@ final class LinkSummaryCardView: NSView {
         layer?.addSublayer(banner)
         for label in [summary, empty, title, address] {
             label.isSelectable = false
-            label.textColor = .white
+            label.textColor = LinkSummaryInk.text
             addSubview(label)
         }
         summary.font = .systemFont(ofSize: 13, weight: .bold)
@@ -405,16 +405,16 @@ final class LinkSummaryCardView: NSView {
         summary.cell?.truncatesLastVisibleLine = true
         summary.preferredMaxLayoutWidth = L.width - 2 * L.margin
         empty.font = .systemFont(ofSize: 13, weight: .medium)
-        empty.textColor = NSColor.white.withAlphaComponent(0.55)
+        empty.textColor = LinkSummaryInk.own(.muted) ?? .white.withAlphaComponent(0.55)
         title.maximumNumberOfLines = 2
         title.preferredMaxLayoutWidth = L.width - 2 * L.margin
         address.font = .systemFont(ofSize: 13)
-        address.textColor = NSColor.white.withAlphaComponent(0.85)
+        address.textColor = LinkSummaryInk.own(.muted) ?? .white.withAlphaComponent(0.85)
         address.lineBreakMode = .byTruncatingMiddle
         for _ in 0..<2 {
             let bar = CALayer()
-            bar.backgroundColor = NSColor.white.withAlphaComponent(0.14).cgColor
-            bar.cornerRadius = L.barThickness / 2
+            bar.backgroundColor = LinkSummaryInk.text.withAlphaComponent(0.14).cgColor
+            bar.cornerRadius = BlasLook.corner(L.barThickness / 2)
             layer?.addSublayer(bar)
             bars.append(bar)
         }
@@ -454,8 +454,7 @@ final class LinkSummaryCardView: NSView {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         // White ink either way: in the look of Blas on its dark ground, as a tip is.
-        let fill = ForkIdentity.wearsItsLook ? BlasLook.rgb(.canvas, dark: true) : tones.fill
-        layer?.backgroundColor = NSColor(srgbRed: fill.r, green: fill.g, blue: fill.b, alpha: ForkIdentity.wearsItsLook ? 1 : 0.9).cgColor
+        layer?.backgroundColor = LinkSummaryInk.own(.canvas)?.cgColor ?? NSColor(srgbRed: tones.fill.r, green: tones.fill.g, blue: tones.fill.b, alpha: 0.9).cgColor
         banner.contents = image
         banner.isHidden = image == nil
         bars.forEach { $0.isHidden = !isLoading }
@@ -467,7 +466,7 @@ final class LinkSummaryCardView: NSView {
         para.minimumLineHeight = L.titleLineHeight
         para.maximumLineHeight = L.titleLineHeight
         title.attributedStringValue = NSAttributedString(string: small?.0 ?? "", attributes: [
-            .font: NSFont.systemFont(ofSize: 13, weight: .bold), .foregroundColor: NSColor.white, .paragraphStyle: para])
+            .font: NSFont.systemFont(ofSize: 13, weight: .bold), .foregroundColor: LinkSummaryInk.text, .paragraphStyle: para])
         address.stringValue = small?.1 ?? ""
         title.isHidden = small == nil
         address.isHidden = small == nil
@@ -485,7 +484,7 @@ final class LinkSummaryCardView: NSView {
         while rows.count < details.count {
             let icon = NSImageView()
             icon.imageScaling = .scaleNone
-            icon.contentTintColor = NSColor.white.withAlphaComponent(0.4)
+            icon.contentTintColor = LinkSummaryInk.own(.muted) ?? .white.withAlphaComponent(0.4)
             let text = NSTextField(wrappingLabelWithString: "")
             text.isSelectable = false
             text.maximumNumberOfLines = 3
@@ -516,7 +515,7 @@ final class LinkSummaryCardView: NSView {
                 s.append(NSAttributedString(string: d.label + ": ", attributes: [.font: NSFont.systemFont(ofSize: 13, weight: .bold)]))
             }
             s.append(NSAttributedString(string: d.info, attributes: [.font: NSFont.systemFont(ofSize: 13)]))
-            s.addAttributes([.foregroundColor: NSColor.white, .paragraphStyle: para], range: NSRange(location: 0, length: s.length))
+            s.addAttributes([.foregroundColor: LinkSummaryInk.text, .paragraphStyle: para], range: NSRange(location: 0, length: s.length))
             row.text.attributedStringValue = s
         }
     }
@@ -649,6 +648,16 @@ final class LinkSummaryCardView: NSView {
     }
 }
 
+/// The card's ink. Its ground is dark in light and dark: Cra's is white, and the look of Blas has its dark tones, as a tip does.
+private enum LinkSummaryInk {
+    static let text = own(.ink) ?? .white
+    static func own(_ tone: BlasLook.Tone) -> NSColor? {
+        guard ForkIdentity.wearsItsLook else { return nil }
+        let c = BlasLook.rgb(tone, dark: true)
+        return NSColor(srgbRed: c.r, green: c.g, blue: c.b, alpha: 1)
+    }
+}
+
 /// Arc's share button: a 32 pt grey circle with the share glyph.
 final class LinkSummaryShareButton: NSView {
     var onPress: ((NSEvent) -> Void)?
@@ -658,8 +667,8 @@ final class LinkSummaryShareButton: NSView {
         super.init(frame: frame)
         wantsLayer = true
         // Arc's: a grey lighter than the card, with a faint rim (2x capture).
-        layer?.backgroundColor = NSColor(white: 0.2, alpha: 1).cgColor
-        layer?.borderColor = NSColor.white.withAlphaComponent(0.12).cgColor
+        layer?.backgroundColor = (LinkSummaryInk.own(.surface) ?? NSColor(white: 0.2, alpha: 1)).cgColor
+        layer?.borderColor = (LinkSummaryInk.own(.controlLine) ?? .white.withAlphaComponent(0.12)).cgColor
         layer?.borderWidth = 0.5
         layer?.shadowColor = NSColor.black.cgColor
         layer?.shadowOpacity = 0.3
@@ -675,12 +684,12 @@ final class LinkSummaryShareButton: NSView {
         super.layout()
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        layer?.cornerRadius = bounds.height / 2
+        layer?.cornerRadius = BlasLook.corner(bounds.height / 2)
         glyph.frame = bounds
         let scale = window?.backingScaleFactor ?? 2
         glyph.contentsScale = scale
         // Drawn at the symbol's own size (13 pt, as Arc's measures), centred by the layer.
-        let ink = NSImage.SymbolConfiguration(pointSize: 13, weight: .regular).applying(.init(paletteColors: [NSColor(white: 0.9, alpha: 1)]))
+        let ink = NSImage.SymbolConfiguration(pointSize: 13, weight: .regular).applying(.init(paletteColors: [LinkSummaryInk.own(.ink) ?? NSColor(white: 0.9, alpha: 1)]))
         let symbol = NSImage(systemSymbolName: "square.and.arrow.up", accessibilityDescription: L10n.tr("Share"))?.withSymbolConfiguration(ink)
         var rect = NSRect(origin: .zero, size: symbol?.size ?? .zero)
         glyph.contents = symbol?.cgImage(forProposedRect: &rect, context: nil, hints: [.ctm: AffineTransform(scale: scale)])

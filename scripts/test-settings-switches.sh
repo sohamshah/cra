@@ -5,7 +5,7 @@ TEST_DIR="$(mktemp -d /tmp/cra-settings-switches.XXXXXX)"
 trap 'rm -rf "$TEST_DIR"' EXIT
 source scripts/harness-cracore.sh
 xcrun swiftc -swift-version 5 -parse-as-library ${CRA_TEST_SWIFTC_FLAGS:-} \
-  "${CRACORE[@]}" Sources/Cra/UI/Settings/SettingsKit.swift Sources/Cra/UI/Colors.swift Sources/Cra/UI/Blas/Blas{Colors,Type}.swift \
+  "${CRACORE[@]}" Sources/Cra/UI/Settings/SettingsKit.swift "${LOOK[@]}" \
   Tests/SettingsSwitchesTests.swift -o "$TEST_DIR/settings-switches-tests"
 "$TEST_DIR/settings-switches-tests"
 [ -z "${CRA_TEST_KEEP:-}" ] || cp "$TEST_DIR/settings-switches-tests" "$CRA_TEST_KEEP/"

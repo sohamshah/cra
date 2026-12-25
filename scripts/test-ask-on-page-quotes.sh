@@ -30,9 +30,9 @@ PYBRIDGE
   printf '%s: ' "$bridge"
   "$TEST_DIR/ask-quote-evaluation-tests"
 done
-C=Packages/CraCore/Sources/CraCore
+source scripts/harness-cracore.sh
 xcrun swiftc -swift-version 5 -parse-as-library ${CRA_TEST_SWIFTC_FLAGS:-} \
-  "$C/SpaceTheme.swift" "$C/ThemeOverlay.swift" "$C/AskOnPage.swift" "$C/AskOnPagePrompt.swift" "$C/AskOnPageContent.swift" "$C"/L10n*.swift \
+  "${CRACORE[@]}" \
   "$TEST_DIR/Export.swift" -o "$TEST_DIR/ask-quote-export"
 "$TEST_DIR/ask-quote-export" "$TEST_DIR/ask-quote-retire.js" > "$TEST_DIR/ask-quote.js"
 node Tests/AskOnPageQuoteDOMTests.js "$TEST_DIR/ask-quote.js" "$TEST_DIR/ask-quote-retire.js"

@@ -17,7 +17,7 @@ for flag in ${CRA_TEST_SWIFTC_FLAGS:-}; do
 done
 xcrun swiftc "${swift_flags[@]}" \
   "${CRACORE[@]}" \
-  Sources/Cra/UI/Colors.swift Sources/Cra/UI/BrandMark.swift Sources/Cra/UI/Blas/BlasType.swift \
+  "${LOOK[@]}" Sources/Cra/UI/BrandMark.swift \
   Sources/Cra/UI/Windows/DialogComponents.swift Sources/Cra/UI/Windows/AppDialog.swift Sources/Cra/UI/Windows/DialogClick.swift \
   Sources/Cra/Services/Scheduler.swift Sources/Cra/Services/ExtensionInstallPrompts.swift Sources/Cra/Services/PasswordSavePrompts.swift Tests/Support/ManualScheduler.swift \
   Tests/DialogTests.swift -o "$TEST_DIR/dialog-tests"

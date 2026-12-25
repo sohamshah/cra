@@ -9,7 +9,7 @@ xcrun swiftc -swift-version 5 -emit-module -emit-library -module-name CraEngine 
   -emit-module-path "$TEST_DIR/CraEngine.swiftmodule"
 xcrun swiftc -swift-version 5 -parse-as-library ${CRA_TEST_SWIFTC_FLAGS:-} -I "$TEST_DIR" -L "$TEST_DIR" -lCraEngine \
   -Xlinker -rpath -Xlinker @executable_path \
-  "${CRACORE[@]}" Sources/Cra/Perf/Perf.swift \
+  "${CRACORE[@]}" "${LOOK[@]}" Sources/Cra/Perf/Perf.swift \
   Sources/Cra/App/KeyBindings.swift Sources/Cra/Services/KeyboardLayoutCharacters.swift \
   Sources/Cra/Services/Persistence.swift Sources/Cra/Services/CraLog.swift Sources/Cra/Services/PageScript.swift Sources/Cra/Services/LibraryCaptures.swift \
   Sources/Cra/UI/Windows/CaptureOverlay.swift Sources/Cra/UI/Windows/CaptureEditing.swift Sources/Cra/UI/Windows/MainWindowController+Capture.swift \
