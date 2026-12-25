@@ -60,7 +60,7 @@ python3 brand/blas/type/build.py resources/fonts
 
 ## Where it goes
 
-Web pages come first in a browser, so the strong elements stay in the Dock and in Memory. The sidebar has only the small flat mark. The clay picture is for poster sizes: the first launch and nothing smaller than 100 pt.
+Web pages come first in a browser, so the strong elements stay in the Dock and in Memory. The browser around the page has the paper, the thin edges, the square corners and the clay marks, but no drawings. Settings has a drawing only at the head of a page. The sidebar has only the small flat mark. The clay picture is for poster sizes: the first launch and nothing smaller than 100 pt.
 
 - Memory pages have a quiet ground, thin rules, square edges and numbered figures. The names of pages stand out more than the decoration.
 - In the graph, a solid line joins related things and a dashed line is a visit trail.
@@ -70,6 +70,7 @@ Web pages come first in a browser, so the strong elements stay in the Dock and i
 - An empty page keeps its frame. It shows the blank slip, says what will be there, and gives one next step.
 - Text in the app uses direct labels: "Open Page", "Related pages", "No pages recorded yet". The line "Reading leaves a trace." is for launch material only.
 - The opening, *Impression*, is one silent second. It plays once, at the first launch. With Reduce Motion on, it does not play.
+- Motion shows where a thing comes from. A part that opens grows from its own place, and it closes the same way. Nothing bounces, and nothing changes size at once.
 
 The space editor has nine glazes: chalk, ash, celadon, chun, shino, terracotta, iron red, cobalt and tenmoku. They are for the user's spaces and are never used in Memory, where clay is the only hue.
 

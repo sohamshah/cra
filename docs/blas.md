@@ -75,11 +75,22 @@ The identity is *Fossil + Slip*: a terracotta mark, chalk and kiln grounds, and 
 
 Outside the Memory pages, Blas puts its own mark in the places where Cra has one: the home page, a New Tab row, dialogs, the menu bar, the first launch and the icon settings. `scripts/build.sh` gives the helper apps that show web notifications the name and icon of Blas. `ForkIdentity.wearsItsLook` decides this. The space editor starts with a page of nine glaze colours, and a new space takes one of them. A development copy keeps Cra's marks, because upstream's checks look for them. Start it with `CRA_BLAS_LOOK=1` to see the look of Blas.
 
+### In the browser
+
+The rest of the browser wears the same look: the command bar, the open tab, menus, popovers, dialogs, the find bar, the site panel, the tab switcher, downloads, Little Window, Peek, Settings and the name in every text. A few rules hold everywhere.
+
+- A panel is a flat slip of paper with a thin edge and square corners. `BlasPaper` draws it, and `BlasPopovers.dress()` puts it under each popover.
+- Clay marks what is selected, what is on and the one main button. A clay bar at the left edge marks the open tab and the selected row of the command bar.
+- The colours of a space stay as the user set them. In Little Window, a page's own colour also stays, and only the inks and the button change.
+- `BlasLook.corner(_:)` gives the radius of a corner: Cra's value in Cra, and 2 pt at most in Blas. Write each new radius through it.
+- `ForkIdentity.wearsItsLook` guards each change, so a copy without the look is the same as Cra. Upstream's checks run on that copy.
+- `L10n` puts *Blas* in place of *Cra* in each text of the app. `ForkIdentity.named(_:)` does the same for text that no `L10n` call gives. `scripts/test-fork-names.sh` fails when a new text says Cra without a reason in `Tests/fork-names.tsv`. The credit to Cra stays.
+
 ### Drawings made from data
 
 `BlasStrata` (CraCore) makes the lines, and `BlasCoreView` gives them ink. The same numbers always make the same drawing, so a layer looks the same each time you see it.
 
-- **Core** (`BlasCore`). Each kind of page has its own pattern, because clay is the only hue and it marks what is selected. Two layers that touch use one seed for the line between them, so they meet without a gap.
+- **Core** (`BlasCore`). Each kind of page has its own pattern, because clay is the only hue and it marks what is selected. Two layers that touch use one seed for the line between them, so they meet without a gap. A layer that you open grows in place: the lines move apart, and then its pages come in, one after the other. With Reduce Motion on, it opens at once.
 - **Shell** (`BlasShell`). Each name has a shell with one chamber for each month. A chamber is wider when more pages name it. A month without pages is a thin line.
 
 ### On the pages
