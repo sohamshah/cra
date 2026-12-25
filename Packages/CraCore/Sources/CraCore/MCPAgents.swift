@@ -94,6 +94,7 @@ public enum MCPAgents {
                      "zed": "Zed", "goose": "Goose"]
         let trimmed = String(clientName.trimmingCharacters(in: .whitespacesAndNewlines).prefix(60))
         if let name = known[trimmed.lowercased()] { return name }
+        if trimmed == MCPCommandLine.clientName { return MCPCommandLine.own(trimmed) }
         return trimmed.isEmpty ? "An agent" : trimmed
     }
 

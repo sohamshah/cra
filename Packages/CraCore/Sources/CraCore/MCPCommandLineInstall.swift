@@ -6,13 +6,13 @@ import Foundation
 /// same way. Files someone else wrote, with no marker of ours, are left alone.
 public enum MCPCommandLineInstall {
     /// The script's second line: ours, so Cra may rewrite it.
-    public static let scriptMarker = "# Written by Cra (Settings ▸ AI ▸ Agents ▸ Command line). Cra rewrites this file."
+    public static let scriptMarker = MCPCommandLine.own("# Written by Cra (Settings ▸ AI ▸ Agents ▸ Command line). Cra rewrites this file.")
     /// Earlier markers written by older Cra versions, still recognized as ours so Cra upgrades them cleanly.
     public static let legacyScriptMarkers: [String] = [
         "# Written by Cra (Settings ▸ Agents ▸ Command line). Cra rewrites this file.",
     ]
     /// The skill's first line after its front matter.
-    public static let skillMarker = "<!-- Written by Cra."
+    public static let skillMarker = MCPCommandLine.own("<!-- Written by Cra.")
 
     /// Whether `text` carries the current or a legacy Cra script marker.
     public static func hasScriptMarker(_ text: String) -> Bool {
@@ -22,9 +22,10 @@ public enum MCPCommandLineInstall {
     /// The folder the command goes in, under the home folder.
     public static let binFolder = ".local/bin"
 
-    /// cra, or cra-dev for the development build, so the two never replace each other.
+    /// cra, or cra-dev for the development build and the fork's own command for the fork, so none replaces another.
     public static func commandName(bundleIdentifier: String?) -> String {
-        bundleIdentifier?.hasSuffix(".dev") == true ? "cra-dev" : "cra"
+        if bundleIdentifier == ForkIdentity.bundleID { return ForkIdentity.command }
+        return bundleIdentifier?.hasSuffix(".dev") == true ? "cra-dev" : "cra"
     }
 
     public static func script(executable: String) -> String {

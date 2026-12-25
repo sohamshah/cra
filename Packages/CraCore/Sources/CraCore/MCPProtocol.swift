@@ -318,7 +318,7 @@ public enum MCPProtocol {
         fields["ref"]?["maxLength"] = 100
         fields["rootRef"]?["maxLength"] = 100
         fields["selector"]?["maxLength"] = 2048
-        return ["name": name, "description": description,
+        return ["name": name, "description": ForkIdentity.named(description),
                 "inputSchema": ["type": "object", "properties": fields, "required": required, "additionalProperties": false],
                 "annotations": ["readOnlyHint": readTools.contains(name), "destructiveHint": !readTools.contains(name), "openWorldHint": true]]
     }
@@ -690,7 +690,7 @@ public enum MCPProtocol {
     }
 
     public static func error(id: Any, code: Int, message: String) -> [String: Any] {
-        ["jsonrpc": "2.0", "id": id, "error": ["code": code, "message": message]]
+        ["jsonrpc": "2.0", "id": id, "error": ["code": code, "message": ForkIdentity.named(message)]]
     }
 
     public static func result(id: Any, value: Any) -> [String: Any] {
@@ -703,7 +703,7 @@ public enum MCPProtocol {
                     "isError": true,
                     "structuredContent": ["error": MCPError.payload(code: .failed)]]
         }
-        return ["content": [["type": "text", "text": text]], "isError": failed]
+        return ["content": [["type": "text", "text": failed ? ForkIdentity.named(text) : text]], "isError": failed]
     }
 
     /// Appends a trailing notice to `content` (for MCP clients and plain-text CLI) and records it in

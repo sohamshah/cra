@@ -98,7 +98,7 @@ enum MCPCommandLineSetup {
             message += (message.isEmpty ? "" : "\n")
                 + "Local agents are off in Cra. Turn on Settings ▸ AI ▸ Agents ▸ Allow local agents to control Cra before using \(command)."
         }
-        return Report(ok: ok, message: message)
+        return Report(ok: ok, message: ForkIdentity.named(message))
     }
 
     /// A file's bytes, nil when it doesn't exist. A link counts as someone else's file: it is read as itself.

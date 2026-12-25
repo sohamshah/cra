@@ -331,7 +331,7 @@ extension MCPServer {
             canContinue: innerCanContinue
         ) { [weak self, weak run] mcpResult in
             guard let self else {
-                respond(.failure(code: "page_unavailable", message: "Cra MCP server is unavailable."))
+                respond(.failure(code: "page_unavailable", message: ForkIdentity.named("Cra MCP server is unavailable.")))
                 return
             }
             guard let run else {
