@@ -64,6 +64,7 @@ final class CardShadowLayer: CALayer {
 
     func fit(_ card: CGRect, cornerRadius: CGFloat) {
         frame = card
+        let cornerRadius = BlasLook.corner(cornerRadius)
         shadowPath = CGPath(roundedRect: bounds, cornerWidth: cornerRadius, cornerHeight: cornerRadius, transform: nil)
         around.frame = bounds
         around.path = CardShadow.mask(card: bounds, cornerRadius: cornerRadius)
@@ -84,10 +85,11 @@ final class MaterialCardView: NSVisualEffectView {
         blendingMode = .withinWindow
         state = .active
         wantsLayer = true
-        layer?.cornerRadius = radius
+        layer?.cornerRadius = BlasLook.corner(radius)
         layer?.cornerCurve = .continuous
         layer?.masksToBounds = true
-        layer?.borderWidth = border ? 1 : 0
+        layer?.borderWidth = border && !ForkIdentity.wearsItsLook ? 1 : 0
+        if ForkIdentity.wearsItsLook { BlasPaper.lay(under: self, edge: .controlLine) }
     }
 
     required init?(coder: NSCoder) { fatalError() }

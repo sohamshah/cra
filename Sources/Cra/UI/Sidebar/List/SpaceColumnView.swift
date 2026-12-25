@@ -237,7 +237,7 @@ final class SpaceHeaderView: NSView, NSTextFieldDelegate {
         self.actions = actions
         super.init(frame: .zero)
         wantsLayer = true
-        layer?.cornerRadius = 12
+        layer?.cornerRadius = BlasLook.corner(12)
         // Pixel-fitted to Arc's 2x capture (chevron.down 12.5 bold, ellipsis 13 semibold; #57).
         chevron.image = SidebarSymbols.image("chevron.down", size: 12.5, weight: .bold)
         chevron.frame = NSRect(x: 0, y: 0, width: 20, height: 20)
@@ -248,7 +248,7 @@ final class SpaceHeaderView: NSView, NSTextFieldDelegate {
         moveTo.stringValue = L10n.tr("Move to…")
         moveTo.isHidden = true
         moveToPill.wantsLayer = true
-        moveToPill.layer?.cornerRadius = 8
+        moveToPill.layer?.cornerRadius = BlasLook.corner(8)
         moveToPill.isHidden = true
         title.font = .heading(13, .semibold)
         for v in [emoji, symbol, title, chevronBox, more, done, moveToPill, moveTo] { addSubview(v) }
@@ -1475,7 +1475,7 @@ final class FavoritesGridView: NSView {
             guard styleChanged || oldPin != p else { continue }
             let b = extensionButtons[id] ?? {
                 let b = ToolbarGlyphButton()
-                b.cornerRadius = 10
+                b.cornerRadius = BlasLook.corner(10)
                 b.iconRowHeight = PinnedExtensionGrid.cellHeight
                 b.action = { [weak self] in self?.actions.runExtension(id) }
                 // Arc's menu for the pinned extension (#695).
@@ -1750,7 +1750,7 @@ final class FavoritesDropStrip: FavoritesDropTarget {
 
     override init(frame: NSRect) {
         super.init(frame: frame)
-        layer?.cornerRadius = 10
+        layer?.cornerRadius = BlasLook.corner(10)
         border.fillColor = nil
         border.lineWidth = 1
         border.lineDashPattern = [4, 3]
@@ -1780,7 +1780,7 @@ final class FavoritesDropStrip: FavoritesDropTarget {
     override func layout() {
         super.layout()
         border.frame = bounds
-        border.path = CGPath(roundedRect: bounds.insetBy(dx: 0.5, dy: 0.5), cornerWidth: 10, cornerHeight: 10, transform: nil)
+        border.path = CGPath(roundedRect: bounds.insetBy(dx: 0.5, dy: 0.5), cornerWidth: BlasLook.corner(10), cornerHeight: BlasLook.corner(10), transform: nil)
         let lh = label.intrinsicContentSize.height
         label.frame = NSRect(x: 0, y: (bounds.height - lh) / 2, width: bounds.width, height: lh)
     }
@@ -1906,17 +1906,17 @@ final class FavoritesEmptyCard: FavoritesDropTarget {
         let card = NSRect(x: 0, y: 0, width: w, height: Self.fillHeight)
         fill.frame = bounds
         border.frame = bounds
-        fill.path = CGPath(roundedRect: card, cornerWidth: 12, cornerHeight: 12, transform: nil)
+        fill.path = CGPath(roundedRect: card, cornerWidth: BlasLook.corner(12), cornerHeight: BlasLook.corner(12), transform: nil)
         // Arc's line runs just outside the fill, but the card sits at the top of the space pager,
         // which clips its pages for swipes, so a line outside the fill loses its top edge. It runs
         // on the fill's outer point instead, 1 pt in from Arc's.
         let outline = card.insetBy(dx: 0.5, dy: 0.5)
-        border.path = CGPath(roundedRect: outline, cornerWidth: 11.5, cornerHeight: 11.5, transform: nil)
+        border.path = CGPath(roundedRect: outline, cornerWidth: BlasLook.corner(11.5), cornerHeight: BlasLook.corner(11.5), transform: nil)
         updateBorderPattern()
         // Arc's edge runs just inside its line, so here 1 pt further in than the line.
         edge.frame = card
         edgeLine.frame = edge.bounds
-        edgeLine.path = CGPath(roundedRect: edge.bounds.insetBy(dx: 1.5, dy: 1.5), cornerWidth: 10.5, cornerHeight: 10.5, transform: nil)
+        edgeLine.path = CGPath(roundedRect: edge.bounds.insetBy(dx: 1.5, dy: 1.5), cornerWidth: BlasLook.corner(10.5), cornerHeight: BlasLook.corner(10.5), transform: nil)
         // Faint at the top, whichever way the layer tree is flipped.
         let top: CGFloat = edge.contentsAreFlipped() ? 0 : 1
         edge.startPoint = CGPoint(x: 0.5, y: top)
@@ -1994,7 +1994,7 @@ final class FavoritesEmptyCard: FavoritesDropTarget {
             let at = NSRect(x: r.midX - s / 2, y: r.midY - s / 2, width: s, height: s)
             guard let icon, let cg = NSGraphicsContext.current?.cgContext else {
                 NSColor.white.withAlphaComponent(0.25).setFill()
-                NSBezierPath(roundedRect: at, xRadius: 3, yRadius: 3).fill()
+                NSBezierPath(roundedRect: at, xRadius: BlasLook.corner(3), yRadius: BlasLook.corner(3)).fill()
                 return true
             }
             // Darkened on its own pixels only: the layer starts clear, so the tile under it stays as it is.
@@ -2123,7 +2123,7 @@ final class FavoritePeekBadge: NSView {
     init() {
         super.init(frame: CGRect(x: 0, y: 0, width: Self.side, height: Self.side))
         wantsLayer = true
-        layer?.cornerRadius = 6
+        layer?.cornerRadius = BlasLook.corner(6)
         layer?.cornerCurve = .continuous
         // Not clipped, so the shadow shows (a layer corner radius turns clipping on, macOS 26).
         clipsToBounds = false
@@ -2168,7 +2168,7 @@ final class FavoritePeekBadge: NSView {
         CATransaction.setDisableActions(true)
         placeholder.frame = CGRect(x: bounds.midX - p / 2, y: bounds.midY - p / 2, width: p, height: p)
         CATransaction.commit()
-        layer?.shadowPath = CGPath(roundedRect: bounds, cornerWidth: 6, cornerHeight: 6, transform: nil)
+        layer?.shadowPath = CGPath(roundedRect: bounds, cornerWidth: BlasLook.corner(6), cornerHeight: BlasLook.corner(6), transform: nil)
     }
 
     func enter() { move(in: true) }
@@ -2510,7 +2510,7 @@ final class FavoriteTileView: NSView, ArcTooltipTarget, NSDraggingSource {
         badgeRoom.backgroundColor = NSColor.black.cgColor
         badgeRoom.isHidden = true
         tileMask.addSublayer(badgeRoom)
-        unreadDot.cornerRadius = 3
+        unreadDot.cornerRadius = BlasLook.corner(3)
         layer?.addSublayer(unreadDot)
         badgeDot.cornerRadius = FavoriteBadge.side / 2
         badgeDot.opacity = 0

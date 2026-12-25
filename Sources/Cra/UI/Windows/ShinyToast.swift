@@ -46,13 +46,13 @@ final class ShinyToast {
 
     static let height: CGFloat = 42
     static let padding: CGFloat = 12
-    static let cornerRadius: CGFloat = 12
+    static let cornerRadius: CGFloat = BlasLook.corner(12)
     /// Room around the pill in its panel, so the spring's overshoot isn't clipped.
     static let margin: CGFloat = 8
-    static let font = NSFont.systemFont(ofSize: 14, weight: .semibold)
+    static let font = NSFont.heading(14, .semibold)
     /// How long the toast stays up after the last message.
     static let visibleFor: TimeInterval = 4.85
-    static let buttonFont = NSFont.systemFont(ofSize: 13, weight: .semibold)
+    static let buttonFont = NSFont.heading(13, .semibold)
     static let buttonHeight: CGFloat = 26
     static let buttonPadding: CGFloat = 10
     /// Between the text and the button.
@@ -68,7 +68,7 @@ final class ShinyToast {
     private let cap = CALayer()
     private let capLabel = CATextLayer()
     private let labelAfter = CATextLayer()
-    static let capFont = NSFont.systemFont(ofSize: 13, weight: .semibold)
+    static let capFont = NSFont.heading(13, .semibold)
     static let capHeight: CGFloat = 25
     static let capPadding: CGFloat = 8
     static let capGap: CGFloat = 8
@@ -90,7 +90,7 @@ final class ShinyToast {
     private let accessoryLabel = CATextLayer()
     private let accessoryGlyph = CALayer()
     private var accessory: Action?
-    static let accessoryFont = NSFont.systemFont(ofSize: 9.5, weight: .semibold)
+    static let accessoryFont = NSFont.heading(9.5, .semibold)
     static let accessoryHeight: CGFloat = 18
     static let accessoryGap: CGFloat = 2
     static let accessoryInset: CGFloat = 12
@@ -167,10 +167,10 @@ final class ShinyToast {
         capLabel.font = Self.capFont
         capLabel.fontSize = Self.capFont.pointSize
         capLabel.alignmentMode = .center
-        cap.cornerRadius = 6
+        cap.cornerRadius = BlasLook.corner(6)
         cap.cornerCurve = .continuous
         pill.insertSublayer(cap, below: capLabel)
-        button.cornerRadius = Self.buttonHeight / 2
+        button.cornerRadius = BlasLook.corner(Self.buttonHeight / 2)
         button.cornerCurve = .continuous
         buttonLabel.font = Self.buttonFont
         buttonLabel.fontSize = Self.buttonFont.pointSize
@@ -179,14 +179,15 @@ final class ShinyToast {
         buttonGlyph.contentsGravity = .center
         button.addSublayer(buttonGlyph)
         pill.addSublayer(button)
-        secondButton.cornerRadius = Self.buttonHeight / 2
+        secondButton.cornerRadius = BlasLook.corner(Self.buttonHeight / 2)
         secondButton.cornerCurve = .continuous
         secondLabel.font = Self.buttonFont
         secondLabel.fontSize = Self.buttonFont.pointSize
         secondLabel.alignmentMode = .center
         secondButton.addSublayer(secondLabel)
         pill.addSublayer(secondButton)
-        closeButton.cornerRadius = Self.closeSize / 2
+        closeButton.cornerRadius = BlasLook.corner(Self.closeSize / 2)
+        closeButton.cornerCurve = .continuous
         closeGlyph.contentsGravity = .center
         closeButton.addSublayer(closeGlyph)
         pill.addSublayer(closeButton)
@@ -334,6 +335,9 @@ final class ShinyToast {
     /// Lays out what show(…) was given at the top right of `page` in `window`, cut to the window when the toast is
     /// wider (ToastPlacement), its text then ending in "…".
     private func layOut(page: NSRect, in window: NSWindow, colors: Colors) {
+        window.effectiveAppearance.performAsCurrentDrawingAppearance { place(page: page, in: window, colors: colors) }
+    }
+    private func place(page: NSRect, in window: NSWindow, colors: Colors) {
         let closeRoom = persistent ? Self.closeGap + Self.closeSize : 0
         let glyph = action?.symbol
         let measure = { (t: String, f: NSFont) in ceil((t as NSString).size(withAttributes: [.font: f]).width) }
@@ -382,7 +386,7 @@ final class ShinyToast {
         pill.backgroundColor = colors.fill.cgColor
         pill.colors = [colors.bottom.cgColor, colors.top.cgColor]
         pill.borderColor = colors.outline.cgColor
-        pill.borderWidth = 1 / scale
+        pill.borderWidth = ForkIdentity.wearsItsLook ? 1 : 1 / scale
         label.foregroundColor = colors.text.cgColor
         label.contentsScale = scale
         label.string = text
@@ -424,7 +428,7 @@ final class ShinyToast {
             let dark = (colors.text.usingColorSpace(.sRGB)?.brightnessComponent ?? 0) > 0.5
             let b = Self.glyphButton
             button.frame = CGRect(x: width - Self.glyphPadding - b.width, y: (height - b.height) / 2, width: b.width, height: b.height)
-            button.cornerRadius = 7
+            button.cornerRadius = BlasLook.corner(7)
             button.borderWidth = 1
             button.borderColor = colors.text.withAlphaComponent(dark ? 0.2 : 0.3).cgColor
             let fill = colors.fill.withAlphaComponent(1)
@@ -434,7 +438,7 @@ final class ShinyToast {
             buttonGlyph.contentsScale = scale
             buttonGlyph.frame = CGRect(origin: .zero, size: b)
         } else if let buttonWidth, let action {
-            button.cornerRadius = Self.buttonHeight / 2
+            button.cornerRadius = BlasLook.corner(Self.buttonHeight / 2)
             button.borderWidth = 0
             let inset = (Self.height - Self.buttonHeight) / 2
             button.frame = CGRect(x: width - inset - closeRoom - secondRoom - buttonWidth, y: inset, width: buttonWidth, height: Self.buttonHeight)
@@ -464,11 +468,11 @@ final class ShinyToast {
             let w = Self.accessoryLead + textWidth + Self.accessoryGlyphGap + g.width + Self.accessoryTrail
             let h = Self.accessoryHeight
             accessoryPill.frame = CGRect(x: width - Self.accessoryInset - w, y: -Self.accessoryGap - h, width: w, height: h)
-            accessoryPill.cornerRadius = h / 2
+            accessoryPill.cornerRadius = BlasLook.corner(h / 2)
             accessoryPill.backgroundColor = colors.fill.cgColor
             accessoryPill.colors = [colors.bottom.cgColor, colors.top.cgColor]
             accessoryPill.borderColor = colors.outline.cgColor
-            accessoryPill.borderWidth = 1 / scale
+            accessoryPill.borderWidth = ForkIdentity.wearsItsLook ? 1 : 1 / scale
             let line = ceil(Self.accessoryFont.ascender - Self.accessoryFont.descender)
             accessoryLabel.frame = CGRect(x: Self.accessoryLead, y: (h - line) / 2, width: textWidth, height: line)
             accessoryLabel.string = accessory.title
@@ -772,6 +776,7 @@ final class ShinyToast {
     static func colors(_ theme: SpaceTheme) -> Colors { colors(ToastTones(colors: theme.shown.colors)) }
 
     static func colors(_ tones: ToastTones) -> Colors {
+        if ForkIdentity.wearsItsLook { return (.blas(.paper), .clear, .clear, .blas(.controlLine), .blas(.ink)) }
         func color(_ c: RGB, _ alpha: Double = 1) -> NSColor { NSColor(srgbRed: c.r, green: c.g, blue: c.b, alpha: alpha) }
         return (color(tones.layer.color, tones.layer.opacity), color(tones.sheen, tones.sheenTop), color(tones.sheen, tones.sheenBottom),
                 color(.black, ToastTones.outlineOpacity), color(tones.text))

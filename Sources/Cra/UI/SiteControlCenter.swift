@@ -395,27 +395,30 @@ struct SiteControlCenterColors {
     var themeColor: String? = nil
     /// That colour's tone on a light popover (SiteControlCenterTones), in extended sRGB: Arc's runs outside sRGB.
     private var lightAccent: NSColor? {
-        guard !dark, let c = SiteControlCenterTones.lightAccent(themeColor: themeColor) else { return nil }
+        guard !dark, !ForkIdentity.wearsItsLook, let c = SiteControlCenterTones.lightAccent(themeColor: themeColor) else { return nil }
         var components: [CGFloat] = [c.r, c.g, c.b, 1]
         return NSColor(colorSpace: .extendedSRGB, components: &components, count: 4)
     }
-    var background: NSColor { dark ? NSColor(hex: "#272728") : NSColor(hex: "#F4F4F5") }
-    var tile: NSColor { dark ? .white.withAlphaComponent(0.07) : .black.withAlphaComponent(0.05) }
-    var tileHover: NSColor { dark ? .white.withAlphaComponent(0.09) : .black.withAlphaComponent(0.08) }
-    var text: NSColor { dark ? NSColor(hex: "#DCDCDC") : NSColor(hex: "#232325") }
-    var header: NSColor { dark ? NSColor(hex: "#D4D4D5") : NSColor(hex: "#2A2A2C") }
-    var secondary: NSColor { dark ? NSColor(hex: "#979798") : NSColor(hex: "#6E6E73") }
-    var footerDivider: NSColor { dark ? .white.withAlphaComponent(0.18) : divider }
-    var divider: NSColor { dark ? .white.withAlphaComponent(0.1) : .black.withAlphaComponent(0.1) }
+    /// In the look of Blas every part is one of its tones, and only what is on is clay.
+    private func tone(_ tone: BlasLook.Tone, _ arcs: NSColor) -> NSColor { ForkIdentity.wearsItsLook ? .blas(tone, dark: dark) : arcs }
+    var background: NSColor { tone(.paper, dark ? NSColor(hex: "#272728") : NSColor(hex: "#F4F4F5")) }
+    var tile: NSColor { tone(.canvas, dark ? .white.withAlphaComponent(0.07) : .black.withAlphaComponent(0.05)) }
+    var tileHover: NSColor { tone(.hover, dark ? .white.withAlphaComponent(0.09) : .black.withAlphaComponent(0.08)) }
+    var text: NSColor { tone(.ink, dark ? NSColor(hex: "#DCDCDC") : NSColor(hex: "#232325")) }
+    var header: NSColor { tone(.ink, dark ? NSColor(hex: "#D4D4D5") : NSColor(hex: "#2A2A2C")) }
+    var secondary: NSColor { tone(.muted, dark ? NSColor(hex: "#979798") : NSColor(hex: "#6E6E73")) }
+    var footerDivider: NSColor { tone(.rule, dark ? .white.withAlphaComponent(0.18) : divider) }
+    var divider: NSColor { tone(.rule, dark ? .white.withAlphaComponent(0.1) : .black.withAlphaComponent(0.1)) }
     /// The Secure pill and the "…" under the settings. On a dark popover Arc lays 4 % white over its translucent
     /// background, both alike (86 to 93 and 45 to 52 in giladgd's 1x capture, #1769); Cra filled them with opaque
     /// greys, the pill darker than the popover round it.
-    var footerFill: NSColor { dark ? .white.withAlphaComponent(SiteControlCenterTones.darkFooterWhite) : .black.withAlphaComponent(0.05) }
-    var moreFill: NSColor { dark ? .white.withAlphaComponent(SiteControlCenterTones.darkFooterWhite) : .black.withAlphaComponent(0.08) }
+    var footerFill: NSColor { tone(.canvas, dark ? .white.withAlphaComponent(SiteControlCenterTones.darkFooterWhite) : .black.withAlphaComponent(0.05)) }
+    var moreFill: NSColor { tone(.canvas, dark ? .white.withAlphaComponent(SiteControlCenterTones.darkFooterWhite) : .black.withAlphaComponent(0.08)) }
     /// Pressed, a little more opaque (#1815).
-    func footerPressed(_ c: NSColor) -> NSColor { c.withAlphaComponent(c.alphaComponent + SiteControlCenterMotion.footerPressedOpacity) }
+    func footerPressed(_ c: NSColor) -> NSColor { tone(.hover, c.withAlphaComponent(c.alphaComponent + SiteControlCenterMotion.footerPressedOpacity)) }
     /// Their hover: SwiftUI's .brightness(0.04), which lifts a translucent white by its own 4 %.
     func footerHover(_ c: NSColor) -> NSColor {
+        if ForkIdentity.wearsItsLook { return tileHover }
         if dark { return .white.withAlphaComponent(SiteControlCenterTones.darkFooterHoverWhite) }
         let s = c.usingColorSpace(.sRGB) ?? c
         return NSColor(srgbRed: min(1, s.redComponent + 0.04), green: min(1, s.greenComponent + 0.04), blue: min(1, s.blueComponent + 0.04),
@@ -423,17 +426,18 @@ struct SiteControlCenterColors {
     }
     /// Pinned badge and active setting circles.
     /// Light themes invert Arc's dark-theme pair: a near-white badge vanishes on light tiles.
-    var accent: NSColor { dark ? NSColor(hex: "#F0F1FE") : lightAccent ?? NSColor(hex: "#232325") }
+    var accent: NSColor { tone(.focalFill, dark ? NSColor(hex: "#F0F1FE") : lightAccent ?? NSColor(hex: "#232325")) }
     var inactive: NSColor {
-        dark ? NSColor(hex: "#6A6A6F") : lightAccent?.withAlphaComponent(SiteControlCenterTones.lightOffOpacity) ?? NSColor(hex: "#C7C7CC")
+        tone(.engraving, dark ? NSColor(hex: "#6A6A6F") : lightAccent?.withAlphaComponent(SiteControlCenterTones.lightOffOpacity) ?? NSColor(hex: "#C7C7CC"))
     }
     /// An unpinned extension's badge under the pointer, which lets through what is behind it (#1815).
     var pinHover: NSColor { (dark ? NSColor.white : .black).withAlphaComponent(SiteControlCenterMotion.badgeOpacity) }
     func actionFill(hovered: Bool) -> [NSColor] {
-        dark ? [NSColor(hex: hovered ? "#3C3C3C" : "#363636"), NSColor(hex: hovered ? "#272727" : "#212121")]
+        if ForkIdentity.wearsItsLook { return Array(repeating: hovered ? tileHover : tile, count: 2) }
+        return dark ? [NSColor(hex: hovered ? "#3C3C3C" : "#363636"), NSColor(hex: hovered ? "#272727" : "#212121")]
              : [NSColor(hex: hovered ? "#FFFFFF" : "#FDFDFD"), NSColor(hex: hovered ? "#F2F2F2" : "#EDEDED")]
     }
-    var actionHighlight: NSColor { dark ? NSColor(hex: "#69696A") : .white }
+    var actionHighlight: NSColor { ForkIdentity.wearsItsLook ? .clear : dark ? NSColor(hex: "#69696A") : .white }
     /// "theme=#RRGGBB follows=yes on=#RRGGBB off=#RRGGBB@0.30 outline=0.31", for a scenario (#1215).
     var debugDescription: String {
         func hex(_ c: NSColor) -> String {
@@ -445,7 +449,7 @@ struct SiteControlCenterColors {
             + String(format: "off=%@@%.2f outline=%.2f", hex(inactive), inactive.alphaComponent, actionOutline.alphaComponent)
     }
     /// Arc's light hairline (#1215): #ADB0B8 round a #FBFBFB button.
-    var actionOutline: NSColor { dark ? NSColor(hex: "#141115") : .black.withAlphaComponent(SiteControlCenterTones.lightOutlineOpacity) }
+    var actionOutline: NSColor { tone(.controlLine, dark ? NSColor(hex: "#141115") : .black.withAlphaComponent(SiteControlCenterTones.lightOutlineOpacity)) }
 }
 
 /// A view that tracks the pointer and acts on release, the base of the popover's controls.
@@ -549,7 +553,7 @@ class SiteFooterButton: SiteHoverView {
     fileprivate func addFace(radius: CGFloat, curve: CALayerCornerCurve) {
         wantsLayer = true
         face.wantsLayer = true
-        face.layer?.cornerRadius = radius
+        face.layer?.cornerRadius = BlasLook.corner(radius)
         face.layer?.cornerCurve = curve
         face.frame = bounds
         face.autoresizingMask = [.width, .height]
@@ -577,7 +581,7 @@ extension NSImage {
             // A layer of its own: what is cut is the circle, never what it is drawn on.
             context.beginTransparencyLayer(auxiliaryInfo: nil)
             fill.setFill()
-            NSBezierPath(ovalIn: r).fill()
+            if ForkIdentity.wearsItsLook { r.fill() } else { NSBezierPath(ovalIn: r).fill() }
             for glyph in glyphs {
                 guard let image = glyph.image else { continue }
                 context.saveGState()
@@ -606,7 +610,7 @@ private final class SiteSectionView: SiteHoverView {
         manage = hoverText.map { t in
             let l = NSTextField.sidebarLabel(size: 12, weight: .semibold)
             l.stringValue = t
-            l.textColor = colors.dark ? .white.withAlphaComponent(0.45) : .black.withAlphaComponent(0.55)
+            l.textColor = ForkIdentity.wearsItsLook ? colors.secondary : colors.dark ? .white.withAlphaComponent(0.45) : .black.withAlphaComponent(0.55)
             l.wantsLayer = true
             l.alignment = .right
             return l
@@ -614,6 +618,7 @@ private final class SiteSectionView: SiteHoverView {
         super.init(frame: .zero)
         let label = NSTextField.sidebarLabel(size: 14, weight: .bold)
         label.stringValue = title
+        if ForkIdentity.wearsItsLook { label.font = .heading(BlasLook.Size.button) }
         label.textColor = colors.header
         label.frame = NSRect(x: -SidebarText.inset, y: 0, width: 200, height: 17)
         addSubview(label)
@@ -665,7 +670,7 @@ private class SiteTile: SiteHoverView {
         super.init(frame: .zero)
         onClick = action
         wantsLayer = true
-        layer?.cornerRadius = 7
+        layer?.cornerRadius = BlasLook.corner(7)
         layer?.cornerCurve = .continuous
         glyph.imageScaling = .scaleProportionallyDown
         addSubview(glyph)
@@ -794,7 +799,7 @@ private final class SiteExtensionTile: SiteTile {
         let r = CALayer()
         r.borderWidth = 2
         r.borderColor = colors.accent.cgColor
-        r.cornerRadius = 8
+        r.cornerRadius = BlasLook.corner(8)
         r.cornerCurve = .continuous
         r.isHidden = true
         layer?.addSublayer(r)
@@ -861,7 +866,7 @@ final class SiteActionButton: SiteHoverView {
 
     convenience init(title: String, colors: SiteControlCenterColors, action: @escaping () -> Void) {
         let label = NSTextField(labelWithString: title)
-        label.font = .systemFont(ofSize: 13)
+        label.font = .heading(13)
         label.textColor = colors.text
         label.sizeToFit()
         self.init(content: label, colors: colors, action: action)
@@ -874,7 +879,7 @@ final class SiteActionButton: SiteHoverView {
         super.init(frame: .zero)
         onClick = action
         wantsLayer = true
-        fill.cornerRadius = 7
+        fill.cornerRadius = BlasLook.corner(7)
         fill.cornerCurve = .continuous
         fill.masksToBounds = true
         layer?.addSublayer(fill)
@@ -887,7 +892,7 @@ final class SiteActionButton: SiteHoverView {
         layer?.addSublayer(highlight)
         outline.fillColor = nil
         outline.strokeColor = colors.actionOutline.cgColor
-        outline.lineWidth = 0.5
+        outline.lineWidth = ForkIdentity.wearsItsLook ? 1 : 0.5
         layer?.addSublayer(outline)
         addSubview(content)
         setAccessibilityElement(true)
@@ -961,8 +966,8 @@ final class SiteActionButton: SiteHoverView {
         highlight.frame = bounds
         highlight.startPoint = CGPoint(x: 0.5, y: 0)
         highlight.endPoint = CGPoint(x: 0.5, y: 0.5)
-        highlightMask.path = CGPath(roundedRect: bounds.insetBy(dx: 0.5, dy: 0.5), cornerWidth: 6.5, cornerHeight: 6.5, transform: nil)
-        outline.path = CGPath(roundedRect: bounds, cornerWidth: 7, cornerHeight: 7, transform: nil)
+        highlightMask.path = CGPath(roundedRect: bounds.insetBy(dx: 0.5, dy: 0.5), cornerWidth: BlasLook.corner(6.5), cornerHeight: BlasLook.corner(6.5), transform: nil)
+        outline.path = CGPath(roundedRect: bounds, cornerWidth: BlasLook.corner(7), cornerHeight: BlasLook.corner(7), transform: nil)
         CATransaction.commit()
         if let label = content as? NSTextField {
             label.frame.origin = NSPoint(x: bounds.midX - label.frame.width / 2, y: bounds.midY - label.frame.height / 2)
@@ -990,7 +995,7 @@ private final class SiteSettingRow: SiteHoverView {
         chevron = accessory.map { edit in
             let button = SiteHoverView(frame: NSRect(x: 0, y: 4.5, width: 27, height: 24))
             button.wantsLayer = true
-            button.layer?.cornerRadius = 6
+            button.layer?.cornerRadius = BlasLook.corner(6)
             button.layer?.cornerCurve = .continuous
             let icon = NSImageView(frame: button.bounds)
             icon.image = SidebarSymbols.image("chevron.right", size: 13, weight: .regular)
@@ -1134,7 +1139,7 @@ private final class SiteProtectedMediaCard: NSView {
             addSubview(glyph)
             // Wraps rather than truncates: the popover is narrow (236 pt) and the facts must read whole.
             let label = NSTextField(wrappingLabelWithString: text)
-            label.font = .systemFont(ofSize: 13)
+            label.font = .heading(13)
             label.textColor = colors.text
             label.isSelectable = false
             let textW = width - 26

@@ -205,7 +205,7 @@ final class MediaTile: NSView, NSDraggingSource {
     override init(frame: NSRect) {
         super.init(frame: frame)
         wantsLayer = true
-        layer?.cornerRadius = 12
+        layer?.cornerRadius = BlasLook.corner(12)
         layer?.cornerCurve = .continuous
         // The rim sits outside the fitted picture, so it leaves the whole thumbnail visible.
         rim.backgroundColor = NSColor.white.cgColor

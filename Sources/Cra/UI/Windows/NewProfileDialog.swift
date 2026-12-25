@@ -68,7 +68,7 @@ struct NewProfileDialog: View {
                 .onSubmit(next)
                 .padding(.horizontal, 12.5)
                 .frame(height: 49)
-                .background(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Color(hex: "#23293B"), lineWidth: 1))
+                .background(RoundedRectangle(cornerRadius: BlasLook.corner(8), style: .continuous).strokeBorder(Color(hex: "#23293B"), lineWidth: 1))
                 .padding(.top, 7)
             HStack(spacing: 4) {
                 Image(systemName: "clock.arrow.2.circlepath").font(.system(size: 11, weight: .semibold))

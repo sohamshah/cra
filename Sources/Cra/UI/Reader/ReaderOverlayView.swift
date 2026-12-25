@@ -186,7 +186,7 @@ final class ReaderChromeButton: NSView {
     init(symbol: String, help: String) {
         super.init(frame: .zero)
         wantsLayer = true
-        layer?.cornerRadius = 14
+        layer?.cornerRadius = BlasLook.corner(14)
         toolTip = help
         image.image = NSImage(systemSymbolName: symbol, accessibilityDescription: help)?
             .withSymbolConfiguration(.init(pointSize: 13, weight: .medium))

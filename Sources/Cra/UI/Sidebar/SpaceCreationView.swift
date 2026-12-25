@@ -749,7 +749,7 @@ final class SpaceCreationButton: NSView {
     override init(frame: NSRect) {
         super.init(frame: frame)
         wantsLayer = true
-        layer?.cornerRadius = 8
+        layer?.cornerRadius = BlasLook.corner(8)
         layer?.cornerCurve = .continuous
         label.font = .heading(SpaceCreationLayout.actionFont, .semibold)
         label.alignment = .center
@@ -811,7 +811,7 @@ final class SpaceCreationPicture: NSView {
             let height: CGFloat = i == 1 ? 40 : 36
             card.bounds = CGRect(x: 0, y: 0, width: width, height: height)
             card.backgroundColor = NSColor.white.cgColor
-            card.cornerRadius = 3.25
+            card.cornerRadius = BlasLook.corner(3.25)
             card.shadowOpacity = 0.2
             card.shadowRadius = 2
             card.shadowOffset = CGSize(width: 0, height: -1)

@@ -10,13 +10,13 @@ enum TabSwitcherMetrics {
     static let thumbnailOrigin = CGPoint(x: 12, y: 12)
     static let paddingH: CGFloat = 15
     static let paddingV: CGFloat = 16
-    static let cornerRadius: CGFloat = 26
-    static let cardCornerRadius: CGFloat = 8
-    static let thumbnailCornerRadius: CGFloat = 6.5
+    static let cornerRadius: CGFloat = BlasLook.corner(26)
+    static let cardCornerRadius: CGFloat = BlasLook.corner(8)
+    static let thumbnailCornerRadius: CGFloat = BlasLook.corner(6.5)
     static let favicon: CGFloat = 16
     /// A split's card (#554, Arc 1.172): its frame fills the thumbnail's place, the panes' own
     /// thumbnails inside it (SwitcherSplitLayout) have these corners.
-    static let paneCornerRadius: CGFloat = 4.5
+    static let paneCornerRadius: CGFloat = BlasLook.corner(4.5)
     /// Room around the panel for its shadow (the window is this much larger on each side).
     static let shadowMargin: CGFloat = 40
 
@@ -79,6 +79,11 @@ final class TabSwitcherView: NSView {
             l.borderColor = NSColor.black.withAlphaComponent(dark ? 0.92 : 0.12).cgColor
             l.shadowOpacity = dark ? 0.3 : 0.18
             innerLine.borderColor = NSColor.white.withAlphaComponent(dark ? 0.10 : 0.8).cgColor
+            if ForkIdentity.wearsItsLook {
+                l.backgroundColor = NSColor.blas(.paper, dark: dark).cgColor
+                l.borderColor = NSColor.blas(.controlLine, dark: dark).cgColor
+                innerLine.borderWidth = 0
+            }
         }
         while cards.count < items.count {
             let c = TabSwitcherCardView()
@@ -94,7 +99,7 @@ final class TabSwitcherView: NSView {
             panel.addSubview(c)
         }
         while cards.count > items.count { cards.removeLast().removeFromSuperview() }
-        let fill = NSColor(highlight)
+        let fill = ForkIdentity.wearsItsLook ? NSColor.blas(.focalFill, dark: dark) : NSColor(highlight)
         let showsIcons = switcher.palette != nil
         let look: (String?) -> TabSwitcherCardView.Icon = { [favicons] key in
             let icon = key.flatMap { favicons.image(forKey: $0) }
@@ -166,7 +171,7 @@ private final class TabSwitcherCardView: NSView {
         addSubview(placeholder)
         addSubview(title)
         spacePill.wantsLayer = true
-        spacePill.layer?.cornerRadius = 6
+        spacePill.layer?.cornerRadius = BlasLook.corner(6)
         spacePill.layer?.cornerCurve = .continuous
         spaceIcon.imageScaling = .scaleProportionallyUpOrDown
         spaceTitle.lineBreakMode = .byTruncatingTail
@@ -237,6 +242,13 @@ private final class TabSwitcherCardView: NSView {
         // Arc's titles measure as SF 14 medium (ink width and cap height match).
         title.stringValue = item.title
         title.textColor = dark ? .white : NSColor.black.withAlphaComponent(0.85)
+        if ForkIdentity.wearsItsLook {
+            title.font = .systemFont(ofSize: BlasLook.Size.body, weight: .medium)
+            title.textColor = .blas(selected ? .onFocal : .ink, dark: dark)
+            thumb.borderColor = NSColor.blas(.controlLine, dark: dark).cgColor
+            thumb.borderWidth = 1
+            lift.shadowOpacity = 0
+        }
         spacePill.isHidden = item.space == nil
         if let space = item.space {
             let ink = dark ? NSColor.white.withAlphaComponent(0.92) : NSColor.black.withAlphaComponent(0.85)
@@ -257,7 +269,7 @@ private final class TabSwitcherCardView: NSView {
         icon.layer?.cornerCurve = .continuous
         icon.layer?.masksToBounds = true
         placeholder.wantsLayer = true
-        placeholder.layer?.cornerRadius = 4.5
+        placeholder.layer?.cornerRadius = BlasLook.corner(4.5)
         placeholder.layer?.cornerCurve = .continuous
     }
 
@@ -364,7 +376,9 @@ extension SpaceTheme {
     /// measured 61/67/210 after undoing the display's P3. Focus sits a little darker than hover at the
     /// sRGB gamut edge in the theme's hue; fitted on JYSK as OKLab L 0.552 at full chroma. Arc's palette
     /// hue drifts ~5° from its base colour's, so JYSK lands at 44/72/206 (one space measured so far).
+    /// In the look of Blas the bar is the ground of its night, whatever the space's colour.
     var developerBarColor: NSColor {
+        if ForkIdentity.wearsItsLook { return .blas(.surface, dark: true) }
         let c = developerAccent
         let lab = OKLab.from(r: c.r, g: c.g, b: c.b)
         let chroma = (lab.a * lab.a + lab.b * lab.b).squareRoot()
@@ -378,6 +392,7 @@ extension SpaceTheme {
     }
 
     var developerDividerColor: NSColor {
+        if ForkIdentity.wearsItsLook { return .blas(.controlLine, dark: true) }
         // Arc 1.178.1, black accent: #494949 over the fill and #4A4A4A over a stripe.
         if developerAccent == (0, 0, 0) {
             return NSColor(srgbRed: 0.33, green: 0.33, blue: 0.33, alpha: 0.75)
@@ -388,6 +403,7 @@ extension SpaceTheme {
     /// Arc's foregroundSecondary (JYSK 131/137/255, OKLab L 0.68): the developer bar's dividers at 45%,
     /// its selected text at 60%.
     var developerSecondaryColor: NSColor {
+        if ForkIdentity.wearsItsLook { return .blas(.focalFill) }
         let c = developerAccent
         let lab = OKLab.from(r: c.r, g: c.g, b: c.b)
         let hue = atan2(lab.b, lab.a)

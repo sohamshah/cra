@@ -31,7 +31,7 @@ struct SidebarIconButton: View {
                 .font(.system(size: iconSize, weight: weight))
                 .foregroundStyle(tint)
                 .frame(width: size, height: height ?? min(size, 28))
-                .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(hover && enabled ? palette.hoverFill : .clear))
+                .background(RoundedRectangle(cornerRadius: BlasLook.corner(7), style: .continuous).fill(hover && enabled ? palette.hoverFill : .clear))
         }
         .buttonStyle(.plain)
         .disabled(!enabled)

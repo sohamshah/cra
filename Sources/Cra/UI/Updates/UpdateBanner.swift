@@ -312,7 +312,7 @@ class BannerCard: NSView {
     override init(frame: NSRect) {
         super.init(frame: frame)
         wantsLayer = true
-        layer?.cornerRadius = 11
+        layer?.cornerRadius = BlasLook.corner(11)
         layer?.cornerCurve = .continuous
         layer?.masksToBounds = true
         backdrop.actions = ["colors": NSNull(), "bounds": NSNull(), "position": NSNull(), "startPoint": NSNull(), "endPoint": NSNull()]
@@ -1054,7 +1054,7 @@ final class BannerRow: NSView {
         self.action = action
         super.init(frame: .zero)
         tile.wantsLayer = true
-        tile.layer?.cornerRadius = 5
+        tile.layer?.cornerRadius = BlasLook.corner(5)
         tile.layer?.cornerCurve = .continuous
         icon.image = SidebarSymbols.image(symbol, size: 12.75, weight: .semibold)
         icon.imageScaling = .scaleNone

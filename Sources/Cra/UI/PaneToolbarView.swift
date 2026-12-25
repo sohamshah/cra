@@ -1125,7 +1125,7 @@ final class ToolbarGlyphButton: NSView {
     override init(frame: NSRect) {
         super.init(frame: frame)
         wantsLayer = true
-        layer?.cornerRadius = 7
+        layer?.cornerRadius = BlasLook.corner(7)
         layer?.cornerCurve = .continuous
         imageView.imageScaling = .scaleNone
         imageView.setAccessibilityElement(false)

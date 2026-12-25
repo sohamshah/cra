@@ -66,8 +66,8 @@ private struct SpaceChoice: View {
                     SpaceBackground(palette: space.theme.palette)
                 }
                 .frame(width: 63, height: 95)
-                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(.white.opacity(0.3), lineWidth: 1))
+                .clipShape(RoundedRectangle(cornerRadius: BlasLook.corner(12), style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: BlasLook.corner(12), style: .continuous).strokeBorder(.white.opacity(0.3), lineWidth: 1))
                 ZStack {
                     if on {
                         Circle().fill(Color(hex: "#007C00"))
@@ -197,7 +197,7 @@ struct ChangeProfileDialog: View {
                     }
                     .padding(.horizontal, 8)
                     .frame(height: 27)
-                    .background(Color(hex: "#2E36E7"), in: RoundedRectangle(cornerRadius: 4, style: .continuous))
+                    .background(Color(hex: "#2E36E7"), in: RoundedRectangle(cornerRadius: BlasLook.corner(4), style: .continuous))
                     .background(GeometryReader { g in Color.clear.onAppear { pill = g.frame(in: .global) }
                         .onChange(of: g.frame(in: .global)) { _, f in pill = f } })
                 }
@@ -232,7 +232,7 @@ private struct SpaceProfileIcon: View {
     var body: some View {
         ZStack(alignment: .bottomTrailing) {
             ZStack {
-                RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color(hex: "#4049DC"))
+                RoundedRectangle(cornerRadius: BlasLook.corner(14), style: .continuous).fill(Color(hex: "#4049DC"))
                 if let data = space.iconImage, let image = SpaceIconImage.image(data, points: 34, template: space.tintsIconImage) {
                     // A tinted picture in the symbol's white (Space.iconImageTinted).
                     Image(nsImage: image).foregroundStyle(.white)

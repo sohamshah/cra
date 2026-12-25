@@ -100,7 +100,7 @@ enum SidebarSymbols {
         guard let flower = image("camera.macro", size: size, weight: .semibold) else { return nil }
         let result = NSImage(size: NSSize(width: 17, height: 13), flipped: false) { rect in
             NSColor.black.set()
-            let frame = NSBezierPath(roundedRect: rect.insetBy(dx: 0.5, dy: 0.5), xRadius: 1.75, yRadius: 1.75)
+            let frame = NSBezierPath(roundedRect: rect.insetBy(dx: 0.5, dy: 0.5), xRadius: BlasLook.corner(1.75), yRadius: BlasLook.corner(1.75))
             frame.lineWidth = 1
             frame.stroke()
 
@@ -233,7 +233,7 @@ enum SidebarSymbols {
     static func separateFromSplit(centre c: CGPoint) -> CGPath {
         func at(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: c.x + x, y: c.y + y) }
         let window = CGPath(roundedRect: CGRect(x: c.x - 7.75, y: c.y - 6.75, width: 15.5, height: 13.5),
-                            cornerWidth: 1.3, cornerHeight: 1.3, transform: nil)
+                            cornerWidth: BlasLook.corner(1.3), cornerHeight: BlasLook.corner(1.3), transform: nil)
             .copy(strokingWithWidth: 1.5, lineCap: .butt, lineJoin: .miter, miterLimit: 10)
             .subtracting(CGPath(rect: CGRect(x: c.x - 10, y: c.y - 5.5, width: 3, height: 11), transform: nil))
             .union(CGPath(rect: CGRect(x: c.x - 0.5, y: c.y - 6, width: 1.5, height: 12), transform: nil))
@@ -507,7 +507,7 @@ final class SidebarGlyphButton: NSView {
         self.action = action
         super.init(frame: NSRect(origin: .zero, size: self.size))
         wantsLayer = true
-        layer?.cornerRadius = 7
+        layer?.cornerRadius = BlasLook.corner(7)
         layer?.cornerCurve = .continuous
         pressFill = SidebarPressFill(in: self)
         glyph.animations = [#keyPath(NSImageView.contentTintColor): CABasicAnimation()]
@@ -1147,10 +1147,11 @@ final class FocusRingLayer: CALayer {
         self.init()
         guard developer else { return }
         self.developer = true
-        radius = 11
+        radius = BlasLook.corner(11)
         yellow.strokeColor = NSColor.systemYellow.cgColor
         dashes.strokeColor = NSColor.black.cgColor
         dashes.opacity = 0.8
+        if ForkIdentity.wearsItsLook { yellow.strokeColor = NSColor.blas(.focalFill, dark: false).cgColor }
     }
 
     override init() {
@@ -1417,6 +1418,32 @@ class SidebarRowView: NSView {
     var switchesFromBehind: Bool { list?.store.settings.switchTabsFromBehind ?? false }
 
     func hoverChanged() { refreshBackground() }
+
+    /// The open page's row has a bar of clay down its leading edge, as the open page does in Memory (the look of Blas).
+    private var clay: CALayer?
+    func setClay(_ on: Bool) {
+        guard ForkIdentity.wearsItsLook, on || clay != nil else { return }
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        defer { CATransaction.commit() }
+        guard on else {
+            clay?.removeFromSuperlayer()
+            clay = nil
+            return
+        }
+        let bar = clay ?? CALayer()
+        bar.backgroundColor = NSColor.blas(.accent, dark: colors.isDark).cgColor
+        bar.zPosition = 10
+        if clay == nil { layer?.addSublayer(bar); clay = bar }
+        placeClay()
+    }
+    private func placeClay() {
+        let r = fillRect
+        clay?.frame = CGRect(x: r.minX, y: r.minY, width: BlasLook.Rail.bar, height: r.height)
+    }
+    /// cra://debug?rowLook: the bar is drawn.
+    var debugHasClay: Bool { clay != nil }
+
     /// The row's resting fill (hover, selection).
     func baseFill() -> NSColor { .clear }
     /// Dia's box around a closed group under the pointer, and at rest for a group with a color (Open folders on cards,
@@ -1859,6 +1886,12 @@ class SidebarRowView: NSView {
         fillLayer.frame = fillFrame
         if !boxed { fillLayer.cornerRadius = fillCorner }
         selectionGlass?.fit(to: fillRect)
+        if clay != nil {
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            placeClay()
+            CATransaction.commit()
+        }
         if (shadowLayer?.shadowOpacity ?? 0) > 0 || hairlineLayer?.isHidden == false { placeShadow() }
         if let keyRingLayer {
             CATransaction.begin()
@@ -2054,7 +2087,7 @@ private final class DropBadgeView: NSView {
         layer?.cornerCurve = .continuous
         layer?.borderWidth = 1.5
         pill.wantsLayer = true
-        pill.layer?.cornerRadius = 11
+        pill.layer?.cornerRadius = BlasLook.corner(11)
         pill.shadow = NSShadow()
         pill.layer?.shadowOpacity = 0.08
         pill.layer?.shadowRadius = 2
@@ -2283,7 +2316,7 @@ final class TabRowView: SidebarRowView, ArcTooltipTarget, NSTextFieldDelegate {
         if let hex = m.containerColor {
             let bar = containerBar ?? {
                 let b = CALayer()
-                b.cornerRadius = 1.5
+                b.cornerRadius = BlasLook.corner(1.5)
                 b.actions = ["bounds": NSNull(), "position": NSNull(), "backgroundColor": NSNull()]
                 b.zPosition = 8
                 layer?.addSublayer(b)
@@ -2427,6 +2460,7 @@ final class TabRowView: SidebarRowView, ArcTooltipTarget, NSTextFieldDelegate {
     override func refreshBackground() {
         super.refreshBackground()
         setLifted(model?.highlighted == true)
+        setClay(model?.highlighted == true)
         setSelectionGlass(model?.highlighted == true ? model?.glassOpacity : nil)
         refreshDeveloperRing()
         refreshRegion()
@@ -2788,7 +2822,7 @@ final class TabRowView: SidebarRowView, ArcTooltipTarget, NSTextFieldDelegate {
     private lazy var unreadDot: NSView = {
         let dot = NSView(frame: NSRect(x: 0, y: 0, width: 6, height: 6))
         dot.wantsLayer = true
-        dot.layer?.cornerRadius = 3
+        dot.layer?.cornerRadius = BlasLook.corner(3)
         return dot
     }()
     private lazy var closeButton: SidebarGlyphButton = {
@@ -3758,6 +3792,7 @@ final class SplitRowView: SidebarRowView, NSTextFieldDelegate, ArcTooltipTarget 
     override func refreshBackground() {
         super.refreshBackground()
         setLifted(model?.highlighted == true)
+        setClay(model?.highlighted == true)
         setSelectionGlass(model?.highlighted == true ? model?.glassOpacity : nil)
     }
 

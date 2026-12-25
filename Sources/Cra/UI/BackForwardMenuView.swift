@@ -74,7 +74,7 @@ final class BackForwardMenuView: NSView, ArcMenuContent {
                 let square = NSView(frame: NSRect(x: inset, y: inset, width: L.placeholderSize, height: L.placeholderSize))
                 square.wantsLayer = true
                 square.layer?.backgroundColor = colors.ink.withAlphaComponent(0.35).cgColor
-                square.layer?.cornerRadius = 3
+                square.layer?.cornerRadius = BlasLook.corner(3)
                 square.layer?.cornerCurve = .continuous
                 icon.addSubview(square)
             }

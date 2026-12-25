@@ -95,7 +95,7 @@ final class NotifyMePopoverView: NSView, NSTextFieldDelegate {
         super.init(frame: NSRect(origin: .zero, size: NSSize(width: Self.width, height: 160)))
         wantsLayer = true
         fieldBox.wantsLayer = true
-        fieldBox.layer?.cornerRadius = 4
+        fieldBox.layer?.cornerRadius = BlasLook.corner(4)
         fieldBox.layer?.cornerCurve = .continuous
 
         title.font = .heading(14, .semibold)

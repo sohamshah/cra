@@ -302,7 +302,7 @@ final class HeaderOverrideStripView: NSView {
         wantsLayer = true
         barView.wantsLayer = true
         barView.layer?.cornerCurve = .continuous
-        barView.layer?.cornerRadius = 2
+        barView.layer?.cornerRadius = BlasLook.corner(2)
         addSubview(barView)
 
         reduceTransparencyObserver = NotificationCenter.default.addObserver(
@@ -366,7 +366,7 @@ final class HeaderOverrideStripView: NSView {
             barView.frame = NSRect(x: 0, y: max(0, y), width: bounds.width, height: min(barHeight, bounds.height))
             CATransaction.begin()
             CATransaction.setDisableActions(true)
-            barView.layer?.cornerRadius = 2
+            barView.layer?.cornerRadius = BlasLook.corner(2)
             CATransaction.commit()
         }
     }

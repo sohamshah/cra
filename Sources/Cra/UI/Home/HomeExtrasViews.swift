@@ -249,10 +249,10 @@ final class HomeKeycap: NSView {
     override init(frame: NSRect) {
         super.init(frame: frame)
         wantsLayer = true
-        layer?.cornerRadius = 4.5
+        layer?.cornerRadius = BlasLook.corner(4.5)
         layer?.cornerCurve = .continuous
         face.wantsLayer = true
-        face.layer?.cornerRadius = 3.5
+        face.layer?.cornerRadius = BlasLook.corner(3.5)
         face.layer?.cornerCurve = .continuous
         addSubview(face)
         glyph.font = .systemFont(ofSize: 10, weight: .bold)

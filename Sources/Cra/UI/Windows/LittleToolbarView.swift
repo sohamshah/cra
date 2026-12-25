@@ -104,12 +104,12 @@ final class LittleToolbarView: NSView {
         gradient.endPoint = CGPoint(x: 1, y: 0.5)
         layer?.insertSublayer(gradient, at: 0)
         pill.wantsLayer = true
-        pill.layer?.cornerRadius = 8
+        pill.layer?.cornerRadius = BlasLook.corner(8)
         pill.layer?.cornerCurve = .continuous
         addSubview(pill)
         addSubview(back)
         search.wantsLayer = true
-        search.layer?.cornerRadius = 5
+        search.layer?.cornerRadius = BlasLook.corner(5)
         search.layer?.cornerCurve = .continuous
         search.imageScaling = .scaleNone
         showSecurity(insecure: false)
@@ -123,7 +123,7 @@ final class LittleToolbarView: NSView {
         pill.addSubview(link)
         pill.addSubview(profileChip)
         openButton.wantsLayer = true
-        openButton.layer?.cornerRadius = 7
+        openButton.layer?.cornerRadius = BlasLook.corner(7)
         openButton.layer?.cornerCurve = .continuous
         openButton.layer?.masksToBounds = true
         openButton.layer?.borderWidth = 1
@@ -132,7 +132,7 @@ final class LittleToolbarView: NSView {
         openButton.addSubview(openPart)
         openPart.addSubview(openLabel)
         badge.wantsLayer = true
-        badge.layer?.cornerRadius = 4
+        badge.layer?.cornerRadius = BlasLook.corner(4)
         badge.layer?.cornerCurve = .continuous
         badgeLabel.stringValue = "⌘O"
         badge.addSubview(badgeLabel)
@@ -436,7 +436,7 @@ private final class LittleIconView: NSView {
         self.weight = weight
         super.init(frame: NSRect(x: 0, y: 0, width: 26, height: 26))
         wantsLayer = true
-        layer?.cornerRadius = 6
+        layer?.cornerRadius = BlasLook.corner(6)
         layer?.cornerCurve = .continuous
         glyph.image = SidebarSymbols.image(symbol, size: size, weight: weight.nsWeight)
         glyph.imageScaling = .scaleNone

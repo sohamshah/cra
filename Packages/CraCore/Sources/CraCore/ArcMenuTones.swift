@@ -39,6 +39,11 @@ public struct ArcMenuTones: Equatable, Sendable {
     }
 
     public init(theme: SpaceTheme, dark: Bool = true) {
+        if ForkIdentity.wearsItsLook {
+            func tone(_ t: BlasLook.Tone) -> RGB { BlasLook.rgb(t, dark: dark) }
+            self.init(fill: tone(.paper), hover: tone(.hover), separator: tone(.rule), shortcut: tone(.muted), disabled: tone(.engraving), ink: tone(.ink))
+            return
+        }
         self.init(shadedDark: theme.shadedDark, shaded: theme.shaded, midTone: theme.midTone, tintedLight: theme.tintedLight, dark: dark)
     }
 }

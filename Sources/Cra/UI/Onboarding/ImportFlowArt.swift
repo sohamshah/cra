@@ -122,9 +122,9 @@ private struct DockArt: View {
         let system = model.system
         let glass = Color.white.opacity(colors.dark ? 0.16 : 0.32)
         ZStack(alignment: .topLeading) {
-            RoundedRectangle(cornerRadius: 30, style: .continuous)
+            RoundedRectangle(cornerRadius: BlasLook.corner(30), style: .continuous)
                 .fill(glass)
-                .overlay(RoundedRectangle(cornerRadius: 30, style: .continuous).strokeBorder(.white.opacity(colors.dark ? 0.18 : 0.45), lineWidth: 1))
+                .overlay(RoundedRectangle(cornerRadius: BlasLook.corner(30), style: .continuous).strokeBorder(.white.opacity(colors.dark ? 0.18 : 0.45), lineWidth: 1))
                 .frame(width: 420, height: 167)
                 .offset(x: 88, y: 205)
             // Left: the default browser (never Cra itself); right: Arc, or Dia when Arc is on the left.
@@ -165,7 +165,7 @@ private struct NeighbourTile: View {
     let icon: NSImage?
     let dark: Bool
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 24, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: BlasLook.corner(24), style: .continuous)
         ZStack {
             if let icon {
                 Image(nsImage: icon).resizable().interpolation(.high)
@@ -290,7 +290,7 @@ private struct WindowMock<Sidebar: View, Pane: View>: View {
     @ViewBuilder let pane: () -> Pane
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: BlasLook.corner(18), style: .continuous)
         let palette = theme.palette
         ZStack(alignment: .topLeading) {
             SpaceBackground(palette: palette)
@@ -315,7 +315,7 @@ private struct WindowMock<Sidebar: View, Pane: View>: View {
                 .offset(x: 80, y: 13.5)
                 .transition(.opacity)
             }
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
+            RoundedRectangle(cornerRadius: BlasLook.corner(10), style: .continuous)
                 .fill(palette.isDark ? Color(white: 0.12) : .white)
                 .shadow(color: .black.opacity(0.12), radius: 3, y: 1)
                 .overlay(alignment: .topLeading) { pane() }
@@ -349,7 +349,7 @@ private struct SidebarPreview: View {
                     if !favorites.isEmpty {
                         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 7), count: 4), spacing: 7) {
                             ForEach(Array(favorites.enumerated()), id: \.offset) { _, f in
-                                RoundedRectangle(cornerRadius: 10, style: .continuous).fill(p.pillFill)
+                                RoundedRectangle(cornerRadius: BlasLook.corner(10), style: .continuous).fill(p.pillFill)
                                     .frame(height: 40)
                                     .overlay(Favicon(image: model.favicon(for: f), size: 17, palette: p))
                             }
@@ -424,7 +424,7 @@ private struct PreviewRow: View {
         .frame(maxWidth: .infinity, minHeight: 30, maxHeight: 30, alignment: .leading)
         if opens {
             content
-                .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(hovered ? palette.hoverFill : .clear))
+                .background(RoundedRectangle(cornerRadius: BlasLook.corner(8), style: .continuous).fill(hovered ? palette.hoverFill : .clear))
                 .contentShape(Rectangle())
                 .onHover { hovered = $0 }
                 .onTapGesture { withAnimation(.easeOut(duration: 0.18)) { model.togglePreviewFolder(row.id) } }
@@ -444,7 +444,7 @@ private struct Favicon: View {
     var body: some View {
         if let image {
             Image(nsImage: image).resizable().interpolation(.high).frame(width: size, height: size)
-                .clipShape(RoundedRectangle(cornerRadius: 3, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: BlasLook.corner(3), style: .continuous))
         } else {
             Image(systemName: "globe").font(.system(size: size * 0.8)).foregroundStyle(palette.textTertiary).frame(width: size, height: size)
         }
@@ -458,7 +458,7 @@ private struct PlaceholderSidebar: View {
         VStack(alignment: .leading, spacing: 12) {
             ForEach([0.7, 0.5, 0.82, 0.6, 0.44], id: \.self) { w in
                 HStack(spacing: 9) {
-                    RoundedRectangle(cornerRadius: 4).fill(p.textTertiary.opacity(0.5)).frame(width: 16, height: 16)
+                    RoundedRectangle(cornerRadius: BlasLook.corner(4)).fill(p.textTertiary.opacity(0.5)).frame(width: 16, height: 16)
                     Capsule().fill(p.textTertiary.opacity(0.35)).frame(width: 70 * w, height: 8)
                 }
             }
@@ -477,7 +477,7 @@ private struct AddressPreview: View {
         let p = theme.palette
         if inSidebar {
             // Arc's toolbar-hidden URL pill: the sidebar's width less 8 pt a side, the bare host.
-            RoundedRectangle(cornerRadius: 9, style: .continuous).fill(p.pillFill)
+            RoundedRectangle(cornerRadius: BlasLook.corner(9), style: .continuous).fill(p.pillFill)
                 .frame(height: 34)
                 .overlay(alignment: .leading) {
                     Text("crabrowser.app").font(.system(size: 12.5)).foregroundStyle(p.textPrimary).padding(.leading, 11)
@@ -523,11 +523,11 @@ private struct ExtensionsPreview: View {
             }
             .padding(.horizontal, 12)
             .frame(height: 34)
-            .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(fill))
+            .background(RoundedRectangle(cornerRadius: BlasLook.corner(9), style: .continuous).fill(fill))
             .animation(.easeOut(duration: 0.2), value: model.selectedExtensions)
             LazyVGrid(columns: Array(repeating: GridItem(.fixed(58), spacing: 12), count: 3), alignment: .leading, spacing: 12) {
                 ForEach(picked.prefix(9)) { e in
-                    RoundedRectangle(cornerRadius: 14, style: .continuous).fill(fill)
+                    RoundedRectangle(cornerRadius: BlasLook.corner(14), style: .continuous).fill(fill)
                         .frame(width: 58, height: 58)
                         .overlay(ExtensionIcon(image: e.icon, size: 30, c: colors))
                         .transition(.scale(scale: 0.8).combined(with: .opacity))

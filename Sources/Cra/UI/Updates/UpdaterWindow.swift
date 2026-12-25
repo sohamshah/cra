@@ -183,7 +183,7 @@ private struct UpdaterButtonStyle: ButtonStyle {
     @Environment(\.isEnabled) private var enabled
 
     func makeBody(configuration: Configuration) -> some View {
-        let shape = RoundedRectangle(cornerRadius: 6, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: BlasLook.corner(6), style: .continuous)
         configuration.label
             .font(.heading(13, .bold))
             .foregroundStyle(.primary.opacity(enabled ? 0.94 : 0.4))
@@ -247,7 +247,7 @@ private struct ReleaseNotesView: View {
         .padding(.horizontal, 32)
         .padding(.vertical, 22)
         .frame(width: 398, height: 394)
-        .background(RoundedRectangle(cornerRadius: 10).fill(Color(nsColor: .updaterButton))
+        .background(RoundedRectangle(cornerRadius: BlasLook.corner(10)).fill(Color(nsColor: .updaterButton))
             .shadow(color: .black.opacity(0.15), radius: 6))
         .task { await loadChanges() }
     }

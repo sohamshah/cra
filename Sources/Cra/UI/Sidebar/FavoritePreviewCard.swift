@@ -581,7 +581,7 @@ private final class PreviewPanel: HoverCardPanel {
         let size = host.fittingSize
         setCardSize(size)
         host.frame = card.bounds
-        card.layer?.shadowPath = CGPath(roundedRect: card.bounds, cornerWidth: 10, cornerHeight: 10, transform: nil)
+        card.layer?.shadowPath = CGPath(roundedRect: card.bounds, cornerWidth: BlasLook.corner(10), cornerHeight: BlasLook.corner(10), transform: nil)
     }
 
     func replace(_ view: AnyView) {
@@ -614,9 +614,9 @@ private enum CardStyle {
     static var muted: Color { color(tones.muted) }
 
     static func card<V: View>(_ v: V) -> some View {
-        v.background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(fill))
-            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(edge, lineWidth: 1))
+        v.background(RoundedRectangle(cornerRadius: BlasLook.corner(10), style: .continuous).fill(fill))
+            .clipShape(RoundedRectangle(cornerRadius: BlasLook.corner(10), style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: BlasLook.corner(10), style: .continuous).strokeBorder(edge, lineWidth: 1))
     }
 }
 
@@ -782,7 +782,7 @@ private struct PageRow: View {
         .frame(maxWidth: .infinity, minHeight: FavoritePreviewMetrics.pageRowHeight, maxHeight: FavoritePreviewMetrics.pageRowHeight)
         .background {
             if hovered {
-                RoundedRectangle(cornerRadius: 7, style: .continuous).fill(CardStyle.hover).padding(FavoritePreviewMetrics.hoverInset)
+                RoundedRectangle(cornerRadius: BlasLook.corner(7), style: .continuous).fill(CardStyle.hover).padding(FavoritePreviewMetrics.hoverInset)
             }
         }
         .contentShape(Rectangle())
@@ -818,7 +818,7 @@ private struct MailRow: View {
         .frame(maxWidth: .infinity, minHeight: FavoritePreviewMetrics.mailRowHeight, maxHeight: FavoritePreviewMetrics.mailRowHeight, alignment: .topLeading)
         .background {
             if hovered {
-                RoundedRectangle(cornerRadius: 7, style: .continuous).fill(CardStyle.hover).padding(FavoritePreviewMetrics.hoverInset)
+                RoundedRectangle(cornerRadius: BlasLook.corner(7), style: .continuous).fill(CardStyle.hover).padding(FavoritePreviewMetrics.hoverInset)
             }
         }
         .contentShape(Rectangle())
@@ -971,7 +971,7 @@ private struct EventBlock: View {
         .padding(.horizontal, 5).padding(.vertical, compact ? 0 : 3)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: compact ? .leading : .topLeading)
         // Opaque, over the hour lines and the now line.
-        .background(RoundedRectangle(cornerRadius: 5, style: .continuous).fill(CardStyle.color(hovered ? CardStyle.tones.eventHover : CardStyle.tones.event)))
+        .background(RoundedRectangle(cornerRadius: BlasLook.corner(5), style: .continuous).fill(CardStyle.color(hovered ? CardStyle.tones.eventHover : CardStyle.tones.event)))
         .opacity(past ? 0.55 : 1)
         .clipped()
         .contentShape(Rectangle())

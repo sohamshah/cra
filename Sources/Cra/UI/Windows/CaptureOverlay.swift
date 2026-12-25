@@ -1116,7 +1116,7 @@ final class CaptureMenu: NSView, NSTextFieldDelegate {
         let m = CaptureMenuLayout.self
         fieldBox.wantsLayer = true
         fieldBox.layer?.backgroundColor = colors.field.cgColor
-        fieldBox.layer?.cornerRadius = 7
+        fieldBox.layer?.cornerRadius = BlasLook.corner(7)
         fieldBox.layer?.cornerCurve = .continuous
         fieldBox.frame = NSRect(x: m.fieldInset, y: m.fieldTop, width: m.width - 2 * m.fieldInset, height: m.fieldHeight)
         addSubview(fieldBox)
@@ -1310,7 +1310,7 @@ final class CaptureMenuRow: NSView {
         label = NSTextField(labelWithString: title)
         super.init(frame: .zero)
         wantsLayer = true
-        fill.cornerRadius = 6
+        fill.cornerRadius = BlasLook.corner(6)
         fill.cornerCurve = .continuous
         layer?.addSublayer(fill)
         icon.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)?
@@ -1407,8 +1407,8 @@ enum CaptureCursors {
     private static func drawCamera(in r: NSRect) {
         let body = NSRect(x: r.minX, y: r.minY, width: r.width, height: r.height * 0.78)
         let hump = NSRect(x: r.midX - r.width * 0.2, y: body.maxY - 2, width: r.width * 0.4, height: r.height * 0.22 + 2)
-        let shape = NSBezierPath(roundedRect: body, xRadius: 3, yRadius: 3)
-        shape.append(NSBezierPath(roundedRect: hump, xRadius: 1.5, yRadius: 1.5))
+        let shape = NSBezierPath(roundedRect: body, xRadius: BlasLook.corner(3), yRadius: BlasLook.corner(3))
+        shape.append(NSBezierPath(roundedRect: hump, xRadius: BlasLook.corner(1.5), yRadius: BlasLook.corner(1.5)))
         NSColor.white.setStroke()
         shape.lineWidth = 2
         shape.stroke()

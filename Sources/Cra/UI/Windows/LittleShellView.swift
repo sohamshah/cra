@@ -630,7 +630,7 @@ final class LittleTooltipView: NSView {
         let pill = NSView(frame: NSRect(x: 2, y: 2, width: pillW, height: 28))
         pill.wantsLayer = true
         pill.layer?.backgroundColor = NSColor(LittlePalette.tooltip).cgColor
-        pill.layer?.cornerRadius = 10
+        pill.layer?.cornerRadius = BlasLook.corner(10)
         pill.layer?.cornerCurve = .continuous
         pill.layer?.borderWidth = 1
         pill.layer?.borderColor = NSColor(LittlePalette.tooltipBorder).cgColor
@@ -645,7 +645,7 @@ final class LittleTooltipView: NSView {
             let cap = NSView(frame: NSRect(x: x, y: 4, width: 20, height: 20))
             cap.wantsLayer = true
             cap.layer?.backgroundColor = NSColor(LittlePalette.tooltipCap).cgColor
-            cap.layer?.cornerRadius = 5
+            cap.layer?.cornerRadius = BlasLook.corner(5)
             cap.layer?.cornerCurve = .continuous
             let glyph = NSTextField.sidebarLabel(size: 12, weight: .semibold)
             glyph.stringValue = c

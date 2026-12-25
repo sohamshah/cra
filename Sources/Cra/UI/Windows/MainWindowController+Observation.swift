@@ -132,7 +132,7 @@ extension MainWindowController {
 
         refreshShadow()
 
-        let ring = NSColor(space.theme.shadedDark)
+        let ring = NSColor.look(.accent, NSColor(space.theme.shadedDark))
         if shell.focusRingColor != ring { shell.focusRingColor = ring }
         browsers.pruneMissingTabs()
         let selected = selectedTabID

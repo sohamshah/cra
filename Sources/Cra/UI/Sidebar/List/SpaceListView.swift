@@ -354,7 +354,7 @@ final class SpaceListView: NSView, NSDraggingSource {
         jumpPill.onClick = { [weak self] in self?.scrollToSelected() }
         addSubview(jumpPill)
         for l in [pinnedHighlight, todayHighlight] {
-            l.cornerRadius = 10
+            l.cornerRadius = BlasLook.corner(10)
             l.zPosition = -1
             l.opacity = 0
             document.layer?.addSublayer(l)
@@ -3703,13 +3703,13 @@ final class SidebarScroller: NSScroller {
             guard !Self.legacyHiddenForSwipe else { return }
             let r = NSRect(x: bounds.maxX - 8, y: knob.minY + 1, width: 5, height: max(0, knob.height - 2))
             NSColor(white: isDarkTheme ? 1 : 0, alpha: 0.5).setFill()
-            NSBezierPath(roundedRect: backingAlignedRect(r, options: .alignAllEdgesNearest), xRadius: 2.5, yRadius: 2.5).fill()
+            NSBezierPath(roundedRect: backingAlignedRect(r, options: .alignAllEdgesNearest), xRadius: BlasLook.corner(2.5), yRadius: BlasLook.corner(2.5)).fill()
             return
         }
         guard !Self.hiddenForSwipe else { return }
         let r = NSRect(x: bounds.maxX - 7, y: knob.minY + 2, width: 4, height: max(0, knob.height - 4))
         (isDarkTheme ? NSColor.white.withAlphaComponent(0.49) : NSColor.black.withAlphaComponent(0.3)).setFill()
-        NSBezierPath(roundedRect: r, xRadius: 2, yRadius: 2).fill()
+        NSBezierPath(roundedRect: r, xRadius: BlasLook.corner(2), yRadius: BlasLook.corner(2)).fill()
     }
 }
 

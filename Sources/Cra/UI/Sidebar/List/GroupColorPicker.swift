@@ -69,7 +69,7 @@ final class GroupColorPicker: NSView, NSTextFieldDelegate {
 
         let rowY = strip.frame.maxY + 12
         dot.frame = NSRect(x: pad, y: rowY + 2, width: 20, height: 20)
-        dot.cornerRadius = 10
+        dot.cornerRadius = BlasLook.corner(10)
         dot.borderWidth = 1
         layer?.addSublayer(dot)
         hex.frame = NSRect(x: pad + 28, y: rowY + 2, width: 84, height: 20)
@@ -296,7 +296,7 @@ private final class GroupColorSquare: NSView {
     override init(frame: NSRect) {
         super.init(frame: frame)
         wantsLayer = true
-        layer?.cornerRadius = 6
+        layer?.cornerRadius = BlasLook.corner(6)
         layer?.masksToBounds = true
         white.startPoint = CGPoint(x: 0, y: 0.5)
         white.endPoint = CGPoint(x: 1, y: 0.5)

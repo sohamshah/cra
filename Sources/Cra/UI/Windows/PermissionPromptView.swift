@@ -116,7 +116,8 @@ final class PermissionPromptView: NSView {
         }
 
         override func draw(_ dirtyRect: NSRect) {
-            let path = NSBezierPath(roundedRect: bounds.insetBy(dx: 0.5, dy: 0.5), xRadius: 8, yRadius: 8)
+            if ForkIdentity.wearsItsLook { return drawOnPaper() }
+            let path = NSBezierPath(roundedRect: bounds.insetBy(dx: 0.5, dy: 0.5), xRadius: BlasLook.corner(8), yRadius: BlasLook.corner(8))
             let base: CGFloat = prominent ? 0.14 : 0.07
             NSColor.labelColor.withAlphaComponent(base + (pressed ? 0.08 : 0)).setFill()
             path.fill()
@@ -125,6 +126,17 @@ final class PermissionPromptView: NSView {
                 path.lineWidth = 1
                 path.stroke()
             }
+        }
+
+        /// Allow filled with clay, Not Now in outline.
+        private func drawOnPaper() {
+            let box = bounds.insetBy(dx: 0.5, dy: 0.5)
+            label.textColor = .blas(prominent ? .onFocal : .ink)
+            (prominent ? NSColor.blas(.focalFill) : pressed ? .blas(.hover) : .clear).setFill()
+            box.fill()
+            guard !prominent else { return }
+            NSColor.blas(.controlLine).setStroke()
+            NSBezierPath(rect: box).stroke()
         }
 
         override func mouseDown(with event: NSEvent) { pressed = true }

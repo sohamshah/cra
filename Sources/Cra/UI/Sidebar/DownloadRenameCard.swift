@@ -85,7 +85,7 @@ final class DownloadRenameCard: NSView {
         super.layout()
         let w = bounds.width, body = Self.bodyHeight
         let p = CGMutablePath()
-        p.addRoundedRect(in: CGRect(x: 0, y: 0, width: w, height: body), cornerWidth: 12, cornerHeight: 12)
+        p.addRoundedRect(in: CGRect(x: 0, y: 0, width: w, height: body), cornerWidth: BlasLook.corner(12), cornerHeight: BlasLook.corner(12))
         let tx = min(max(tailX, 16), w - 16)
         p.move(to: CGPoint(x: tx - 7, y: body - 0.5))
         p.addLine(to: CGPoint(x: tx, y: body + Self.tail))

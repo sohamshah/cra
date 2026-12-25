@@ -167,6 +167,7 @@ public enum LinkPreview {
     /// either appearance. A yellow space (#F7D459) came out (33, 26, 0); a colourless space #121212, as
     /// on the reporter's capture. Before #1771 Cra drew it black. The rim stays white at 20 % over it.
     public static func fill(themeColor hex: String?) -> RGB {
+        if ForkIdentity.wearsItsLook { return BlasLook.rgb(.canvas, dark: true) }
         let neutral = RGB(18.0 / 255, 18.0 / 255, 18.0 / 255)
         guard let c = HexColor.components(hex ?? "") else { return neutral }
         let (h, s, _) = SpaceTheme.hsl(RGB(c.r, c.g, c.b))

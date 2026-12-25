@@ -885,7 +885,7 @@ final class FolderPreviewRowView: NSView {
         addSubview(titleLine)
         age.textColor = FolderPreviewColors.secondary
         addSubview(age)
-        badge.cornerRadius = 3
+        badge.cornerRadius = BlasLook.corner(3)
         layer?.addSublayer(badge)
         plus.contentsGravity = .center
         plus.actions = ["hidden": NSNull(), "position": NSNull(), "bounds": NSNull(), "contents": NSNull()]

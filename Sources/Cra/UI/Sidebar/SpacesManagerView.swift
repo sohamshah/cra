@@ -258,7 +258,7 @@ private final class SpaceManagerCard: NSView, NSTextFieldDelegate {
         layer?.shadowRadius = 12
         layer?.shadowOffset = CGSize(width: 0, height: 1)
         symbol.imageScaling = .scaleNone
-        header.layer?.cornerRadius = 9
+        header.layer?.cornerRadius = BlasLook.corner(9)
         header.onHover = { [weak self] inside in self?.iconBox.showDash(inside) }
         for button in [brush, more] { button.hoverFillFrame = NSRect(x: 1, y: 1, width: 28, height: 28) }
         for v in [background, header, iconBox, emoji, symbol, title, list, brush, move, more] as [NSView] { addSubview(v) }
@@ -472,7 +472,7 @@ private class SpaceCardHover: NSView, PointerHovering {
     override init(frame: NSRect) {
         super.init(frame: frame)
         wantsLayer = true
-        layer?.cornerRadius = 7
+        layer?.cornerRadius = BlasLook.corner(7)
         layer?.cornerCurve = .continuous
     }
 
@@ -500,7 +500,7 @@ private final class SpaceCardIconBox: SpaceCardHover {
 
     override init(frame: NSRect) {
         super.init(frame: frame)
-        layer?.cornerRadius = 6
+        layer?.cornerRadius = BlasLook.corner(6)
         dash.fillColor = nil
         dash.lineWidth = 1
         dash.lineDashPattern = [3, 2]
@@ -519,7 +519,7 @@ private final class SpaceCardIconBox: SpaceCardHover {
     override func layout() {
         super.layout()
         dash.frame = bounds
-        dash.path = CGPath(roundedRect: bounds.insetBy(dx: 0.5, dy: 0.5), cornerWidth: 6, cornerHeight: 6, transform: nil)
+        dash.path = CGPath(roundedRect: bounds.insetBy(dx: 0.5, dy: 0.5), cornerWidth: BlasLook.corner(6), cornerHeight: BlasLook.corner(6), transform: nil)
     }
 
     var debugDashShown: Bool { !dash.isHidden }

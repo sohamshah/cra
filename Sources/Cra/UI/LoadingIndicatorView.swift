@@ -1,4 +1,5 @@
 import AppKit
+import CraCore
 
 /// Arc's loading bar at the top middle of the window chrome (LoadingIndicator has Arc's
 /// numbers): a pill that pulses while the server hasn't answered, widening into a track that a
@@ -218,7 +219,7 @@ final class LoadingIndicatorView: NSView {
     }
 
     private func applyColors() {
-        let ink = isDark ? NSColor.white : NSColor.black
+        let ink = ForkIdentity.wearsItsLook ? NSColor.blas(.accent, dark: isDark) : isDark ? NSColor.white : NSColor.black
         CATransaction.begin(); CATransaction.setDisableActions(true)
         track.backgroundColor = ink.withAlphaComponent(lit ? LoadingIndicator.brightAlpha : LoadingIndicator.trackAlpha).cgColor
         segment.backgroundColor = ink.withAlphaComponent(LoadingIndicator.brightAlpha).cgColor

@@ -36,7 +36,7 @@ struct LibraryFilterPanel: View {
                 Button(action: done) {
                     Text(L10n.tr("Done")).font(.heading(14, .medium)).foregroundStyle(ink.opacity(0.78))
                         .frame(width: 59, height: 36)
-                        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(ink.opacity(0.06)))
+                        .background(RoundedRectangle(cornerRadius: BlasLook.corner(12), style: .continuous).fill(ink.opacity(0.06)))
                 }
                 .buttonStyle(.plain)
                 .keyboardShortcut(.cancelAction)
@@ -55,7 +55,7 @@ struct LibraryFilterPanel: View {
                             }
                             .foregroundStyle(c.on ? (dark ? Color.black : .white) : ink.opacity(0.7))
                             .padding(.horizontal, 12).frame(height: 33)
-                            .background(RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            .background(RoundedRectangle(cornerRadius: BlasLook.corner(10), style: .continuous)
                                 .fill(c.on ? ink.opacity(dark ? 0.85 : 0.68) : ink.opacity(0.05)))
                         }
                         .buttonStyle(.plain)

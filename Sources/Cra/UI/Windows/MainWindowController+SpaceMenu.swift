@@ -172,7 +172,7 @@ extension MainWindowController {
         panel.spaceID = id
         panel.openedFromSpaceID = focusedSpaceID
         // The card is see-through now, so its shadow is drawn only outside it.
-        let card = RoundedRectangle(cornerRadius: 22, style: .continuous)
+        let card = RoundedRectangle(cornerRadius: BlasLook.corner(22), style: .continuous)
         let shadow = card.fill(Color.black).shadow(color: .black.opacity(0.3), radius: 10, y: 4)
             .mask(ZStack {
                 Rectangle().padding(-40)

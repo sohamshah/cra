@@ -524,7 +524,7 @@ final class HomeSiteIcon: NSView {
         wantsLayer = true
         image.imageScaling = .scaleProportionallyUpOrDown
         image.wantsLayer = true
-        image.layer?.cornerRadius = 4
+        image.layer?.cornerRadius = BlasLook.corner(4)
         image.layer?.cornerCurve = .continuous
         image.layer?.masksToBounds = true
         addSubview(image)
@@ -702,12 +702,12 @@ final class HomeRowView: NSView, HomeRow {
         layer?.cornerCurve = .continuous
         icon.imageScaling = .scaleProportionallyUpOrDown
         icon.wantsLayer = true
-        icon.layer?.cornerRadius = 2
+        icon.layer?.cornerRadius = BlasLook.corner(2)
         icon.layer?.masksToBounds = true
         letter.alignment = .center
         letter.font = .systemFont(ofSize: 9, weight: .semibold)
         letter.wantsLayer = true
-        letter.layer?.cornerRadius = 4.5
+        letter.layer?.cornerRadius = BlasLook.corner(4.5)
         letter.layer?.cornerCurve = .continuous
         label.lineBreakMode = .byTruncatingTail
         label.cell?.truncatesLastVisibleLine = true
@@ -718,7 +718,7 @@ final class HomeRowView: NSView, HomeRow {
         remove.image = NSImage(systemSymbolName: "xmark", accessibilityDescription: L10n.tr("Remove from History"))?
             .withSymbolConfiguration(.init(pointSize: 10, weight: .regular))
         remove.wantsLayer = true
-        remove.layer?.cornerRadius = 4
+        remove.layer?.cornerRadius = BlasLook.corner(4)
         remove.toolTip = L10n.tr("Remove from History")
         remove.target = self
         remove.action = #selector(removePressed)

@@ -45,11 +45,11 @@ enum SplitLayoutMenu {
         let image = NSImage(size: size, flipped: false) { rect in
             let frame = rect.insetBy(dx: 0.5, dy: 0.5)
             NSColor.black.setFill()
-            NSBezierPath(roundedRect: frame, xRadius: 2.5, yRadius: 2.5).fill()
+            NSBezierPath(roundedRect: frame, xRadius: BlasLook.corner(2.5), yRadius: BlasLook.corner(2.5)).fill()
             guard let context = NSGraphicsContext.current else { return true }
             context.compositingOperation = .destinationOut
             for r in paneRects(preset, panes: panes, in: frame.insetBy(dx: 1.25, dy: 1.25), gap: 1.25) {
-                NSBezierPath(roundedRect: r, xRadius: 1, yRadius: 1).fill()
+                NSBezierPath(roundedRect: r, xRadius: BlasLook.corner(1), yRadius: BlasLook.corner(1)).fill()
             }
             context.compositingOperation = .sourceOver
             return true

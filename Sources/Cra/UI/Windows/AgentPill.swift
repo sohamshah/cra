@@ -114,7 +114,7 @@ final class AgentPill {
         clip.cornerCurve = .continuous
         pill.addSublayer(clip)
         pill.addSublayer(face)
-        button.cornerRadius = 13
+        button.cornerRadius = BlasLook.corner(13)
         button.cornerCurve = .continuous
         button.backgroundColor = NSColor.white.withAlphaComponent(0.1).cgColor
         buttonLabel.string = Self.takeOverTitle
@@ -123,7 +123,7 @@ final class AgentPill {
         buttonLabel.foregroundColor = NSColor.white.cgColor
         button.addSublayer(buttonLabel)
         for (cap, (capLabel, key)) in zip(caps, zip(capLabels, ["⌘", "."])) {
-            cap.cornerRadius = 7
+            cap.cornerRadius = BlasLook.corner(7)
             cap.cornerCurve = .continuous
             cap.backgroundColor = NSColor.white.withAlphaComponent(0.12).cgColor
             capLabel.string = key

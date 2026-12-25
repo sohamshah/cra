@@ -1118,7 +1118,7 @@ final class NowPlayingIconView: NSView {
     override init(frame: NSRect) {
         super.init(frame: NSRect(x: 0, y: 0, width: 16, height: 16))
         wantsLayer = true
-        layer?.cornerRadius = 3
+        layer?.cornerRadius = BlasLook.corner(3)
         imageView.imageScaling = .scaleProportionallyUpOrDown
         imageView.frame = bounds
         imageView.autoresizingMask = [.width, .height]
@@ -1187,10 +1187,10 @@ final class NowPlayingVolumeSlider: NSView {
         let k = Self.knob
         let track = NSRect(x: 0, y: (bounds.height - 6) / 2, width: bounds.width, height: 6)
         colors.trackEmpty.setFill()
-        NSBezierPath(roundedRect: track, xRadius: 3, yRadius: 3).fill()
+        NSBezierPath(roundedRect: track, xRadius: BlasLook.corner(3), yRadius: BlasLook.corner(3)).fill()
         let knobX = (bounds.width - k.width) * value
         colors.trackFilled.setFill()
-        NSBezierPath(roundedRect: NSRect(x: 0, y: track.minY, width: knobX + k.width / 2, height: 6), xRadius: 3, yRadius: 3).fill()
+        NSBezierPath(roundedRect: NSRect(x: 0, y: track.minY, width: knobX + k.width / 2, height: 6), xRadius: BlasLook.corner(3), yRadius: BlasLook.corner(3)).fill()
         let knob = NSBezierPath(roundedRect: NSRect(x: knobX, y: (bounds.height - k.height) / 2, width: k.width, height: k.height),
                                 xRadius: k.height / 2, yRadius: k.height / 2)
         NSGraphicsContext.saveGraphicsState()

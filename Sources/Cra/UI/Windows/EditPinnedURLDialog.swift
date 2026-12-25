@@ -42,8 +42,8 @@ struct EditPinnedURLDialog: View {
                 .onSubmit { if let destination { onSave(destination) } }
                 .padding(.horizontal, 8.5)
                 .frame(width: 318, height: 37)
-                .background(RoundedRectangle(cornerRadius: 5.5, style: .continuous).fill(Color(hex: "#383E4F")))
-                .overlay(RoundedRectangle(cornerRadius: 5.5, style: .continuous).strokeBorder(Color(hex: "#737884"), lineWidth: 1))
+                .background(RoundedRectangle(cornerRadius: BlasLook.corner(5.5), style: .continuous).fill(Color(hex: "#383E4F")))
+                .overlay(RoundedRectangle(cornerRadius: BlasLook.corner(5.5), style: .continuous).strokeBorder(Color(hex: "#737884"), lineWidth: 1))
                 .padding(.top, 15.5)
                 .padding(.leading, 37.5)
             HStack(spacing: 7) {

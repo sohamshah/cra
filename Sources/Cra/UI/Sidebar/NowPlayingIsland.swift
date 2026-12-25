@@ -264,7 +264,7 @@ final class NowPlayingIslandCardView: NSView, NowPlayingCard {
     /// The tab's icon drawn 16 pt with Yab's 5 pt corners, for the back-to-tab button.
     private static func iconImage(_ icon: NSImage) -> NSImage {
         NSImage(size: NSSize(width: 16, height: 16), flipped: false) { r in
-            NSBezierPath(roundedRect: r, xRadius: 5, yRadius: 5).addClip()
+            NSBezierPath(roundedRect: r, xRadius: BlasLook.corner(5), yRadius: BlasLook.corner(5)).addClip()
             icon.draw(in: r)
             return true
         }
@@ -581,7 +581,7 @@ final class NowPlayingIslandEndButton: NSView {
     override init(frame: NSRect) {
         super.init(frame: frame)
         wantsLayer = true
-        layer?.cornerRadius = 6
+        layer?.cornerRadius = BlasLook.corner(6)
         tip = ArcTooltipAnchorView.attach(to: self, help: L10n.tr("Play"))
         glyph.imageScaling = .scaleNone
         addSubview(bars)
@@ -647,7 +647,7 @@ final class NowPlayingBarsView: NSView {
         for _ in 0..<4 {
             let b = CALayer()
             b.anchorPoint = CGPoint(x: 0.5, y: 0)
-            b.cornerRadius = 1.2
+            b.cornerRadius = BlasLook.corner(1.2)
             b.actions = ["bounds": NSNull(), "position": NSNull(), "backgroundColor": NSNull()]
             layer?.addSublayer(b)
             bars.append(b)
@@ -751,11 +751,11 @@ final class NowPlayingIslandScrubber: NSView {
     override func draw(_ dirtyRect: NSRect) {
         let track = NSRect(x: 0, y: (bounds.height - 5) / 2, width: bounds.width, height: 5)
         colors.track.setFill()
-        NSBezierPath(roundedRect: track, xRadius: 2.5, yRadius: 2.5).fill()
+        NSBezierPath(roundedRect: track, xRadius: BlasLook.corner(2.5), yRadius: BlasLook.corner(2.5)).fill()
         let f = min(1, max(0, dragging ?? fraction))
         guard f > 0 else { return }
         colors.fill.setFill()
-        NSBezierPath(roundedRect: NSRect(x: 0, y: track.minY, width: max(5, track.width * f), height: 5), xRadius: 2.5, yRadius: 2.5).fill()
+        NSBezierPath(roundedRect: NSRect(x: 0, y: track.minY, width: max(5, track.width * f), height: 5), xRadius: BlasLook.corner(2.5), yRadius: BlasLook.corner(2.5)).fill()
     }
 
     private func drag(_ event: NSEvent) {

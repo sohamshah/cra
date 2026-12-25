@@ -2,7 +2,7 @@ import AppKit
 
 /// The sidebar header and dock controls share a 6 pt continuous hover corner.
 private func roundSidebarButton(_ layer: CALayer?) {
-    layer?.cornerRadius = 6
+    layer?.cornerRadius = BlasLook.corner(6)
     layer?.cornerCurve = .continuous
 }
 
@@ -3409,7 +3409,7 @@ final class LibraryButtonView: NSView {
         tip.placement = .trailing
         addSubview(tip)
         bin.wantsLayer = true
-        binImage.cornerRadius = 8
+        binImage.cornerRadius = BlasLook.corner(8)
         binImage.cornerCurve = .continuous
         binImage.masksToBounds = true
         binImage.contentsGravity = .resizeAspectFill

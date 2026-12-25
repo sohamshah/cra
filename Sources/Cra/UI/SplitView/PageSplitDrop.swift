@@ -422,14 +422,14 @@ final class PageSplitDrop: PageDropTarget {
     static func card(title: String, icon: NSImage?) -> NSImage {
         NSImage(size: cardSize, flipped: false) { r in
             NSColor.black.withAlphaComponent(0.9).setFill()
-            NSBezierPath(roundedRect: r, xRadius: 22, yRadius: 22).fill()
+            NSBezierPath(roundedRect: r, xRadius: BlasLook.corner(22), yRadius: BlasLook.corner(22)).fill()
             let iconSize: CGFloat = 16
             let iconRect = NSRect(x: r.midX - iconSize / 2, y: r.midY + 4, width: iconSize, height: iconSize)
             if let icon {
                 icon.draw(in: iconRect)
             } else {
                 NSColor.white.withAlphaComponent(0.25).setFill()
-                NSBezierPath(roundedRect: iconRect, xRadius: 3, yRadius: 3).fill()
+                NSBezierPath(roundedRect: iconRect, xRadius: BlasLook.corner(3), yRadius: BlasLook.corner(3)).fill()
             }
             let style = NSMutableParagraphStyle()
             style.alignment = .center

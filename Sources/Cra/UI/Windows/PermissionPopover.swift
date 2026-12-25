@@ -231,8 +231,10 @@ final class PermissionCardView: NSView {
     init(title: String, actions: [DialogAction], press: @escaping (Int) -> Void) {
         super.init(frame: .zero)
         wantsLayer = true
-        layer?.backgroundColor = NSColor(srgbRed: 5 / 255, green: 6 / 255, blue: 39 / 255, alpha: 1).cgColor
-        layer?.cornerRadius = 10
+        let isBlas = ForkIdentity.wearsItsLook
+        layer?.backgroundColor = (isBlas ? NSColor.blas(.canvas, dark: true) : NSColor(srgbRed: 5 / 255, green: 6 / 255, blue: 39 / 255, alpha: 1)).cgColor
+        if isBlas { layer?.borderWidth = 1; layer?.borderColor = NSColor.blas(.controlLine, dark: true).cgColor }
+        layer?.cornerRadius = BlasLook.corner(10)
         layer?.cornerCurve = .continuous
         layer?.masksToBounds = false
         layer?.shadowColor = NSColor.black.cgColor
@@ -242,8 +244,8 @@ final class PermissionCardView: NSView {
         appearance = NSAppearance(named: .darkAqua)
 
         badge.wantsLayer = true
-        badge.layer?.backgroundColor = NSColor(srgbRed: 9 / 255, green: 13 / 255, blue: 79 / 255, alpha: 1).cgColor
-        badge.layer?.cornerRadius = 4
+        badge.layer?.backgroundColor = (isBlas ? NSColor.blas(.surface, dark: true) : NSColor(srgbRed: 9 / 255, green: 13 / 255, blue: 79 / 255, alpha: 1)).cgColor
+        badge.layer?.cornerRadius = BlasLook.corner(4)
         badge.layer?.cornerCurve = .continuous
         glyph.image = NSImage(systemSymbolName: "info", accessibilityDescription: nil)?
             .withSymbolConfiguration(.init(pointSize: 11, weight: .bold))
@@ -341,7 +343,7 @@ final class PermissionCardButton: NSView {
         wantsLayer = true
         for v in [lip, face] {
             v.wantsLayer = true
-            v.layer?.cornerRadius = 5
+            v.layer?.cornerRadius = BlasLook.corner(5)
             v.layer?.cornerCurve = .continuous
             addSubview(v)
         }
@@ -370,6 +372,12 @@ final class PermissionCardButton: NSView {
         let ink: NSColor = prominent ? .black : .white
         let fraction: CGFloat = pressed ? 0.15 : hovering ? 0.1 : 0
         face.layer?.backgroundColor = (base.blended(withFraction: fraction, of: ink) ?? base).cgColor
+        guard ForkIdentity.wearsItsLook else { return }
+        let fill = prominent ? NSColor.blas(.focalFill, dark: false) : .blas(.canvas, dark: true)
+        lip.layer?.backgroundColor = nil
+        face.layer?.backgroundColor = (fill.blended(withFraction: fraction, of: ink) ?? fill).cgColor
+        face.layer?.borderColor = NSColor.blas(.controlLine, dark: true).cgColor
+        face.layer?.borderWidth = prominent ? 0 : 1
     }
 
     override func layout() {

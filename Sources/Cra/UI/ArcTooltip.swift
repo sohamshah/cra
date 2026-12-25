@@ -279,7 +279,7 @@ final class ArcTooltipController {
         let option = NSEvent.modifierFlags.contains(.option) ? view.optionText : nil
         let spaceTones = tones(window)
         shownTones = spaceTones
-        let colors = spaceTones.map(ArcTooltipLabel.Colors.init) ?? .little
+        let colors = ForkIdentity.wearsItsLook ? .stamp(dark: window.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua) : spaceTones.map(ArcTooltipLabel.Colors.init) ?? .little
         let label = ArcTooltipLabel(text: option ?? view.text, keys: option == nil ? view.keys : [],
                                     subtitle: option == nil ? view.subtitle : nil, badge: option == nil ? view.badge : nil,
                                     colors: colors)
@@ -583,7 +583,7 @@ extension View {
 /// A space icon's tip adds its profile in a pill between the text and the caps.
 final class ArcTooltipLabel: NSView {
     static let maxTextWidth: CGFloat = 280
-    private static let font = NSFont.systemFont(ofSize: 12, weight: .medium)
+    private static let font = ForkIdentity.wearsItsLook ? BlasType.nsSlip(BlasLook.Size.label) : NSFont.systemFont(ofSize: 12, weight: .medium)
     private static let cap: CGFloat = 19
     private static let capGap: CGFloat = 3
     private static let textToCaps: CGFloat = 6
@@ -599,6 +599,12 @@ final class ArcTooltipLabel: NSView {
         init(_ t: TooltipTones) {
             self.init(fill: NSColor(t.fill), title: NSColor(t.title), cap: NSColor(t.badge), capGlyph: NSColor(t.ink),
                       capEdge: NSColor(t.badge.mixed(with: t.ink, 0.5)))
+        }
+
+        /// In the look of Blas a tip is a stamp: chalk on ink, or ink on chalk by night, its keys in outline.
+        static func stamp(dark: Bool) -> Colors {
+            let ground = NSColor.blas(.ink, dark: dark), words = NSColor.blas(.canvas, dark: dark)
+            return Colors(fill: ground, title: words, cap: ground, capGlyph: words, capEdge: words.withAlphaComponent(BlasLook.Ink.outline))
         }
 
         /// Little Arc's tip, whatever space is focused.
@@ -633,7 +639,7 @@ final class ArcTooltipLabel: NSView {
         // Two or more lines get a rounded rectangle (Cra's choice; Arc's multi-line tip wasn't observed).
         layer?.backgroundColor = colors.fill.cgColor
         layer?.borderColor = colors.fill.blended(withFraction: 0.1, of: .white)?.cgColor
-        layer?.cornerRadius = multiline ? 10 : 14
+        layer?.cornerRadius = BlasLook.corner(multiline ? 10 : 14)
         title.font = Self.font
         title.textColor = colors.title
         title.stringValue = text
@@ -656,12 +662,12 @@ final class ArcTooltipLabel: NSView {
             let edge = NSView()
             edge.wantsLayer = true
             edge.layer?.backgroundColor = colors.capEdge.cgColor
-            edge.layer?.cornerRadius = 4.5
+            edge.layer?.cornerRadius = BlasLook.corner(4.5)
             edge.layer?.cornerCurve = .continuous
             let face = NSView()
             face.wantsLayer = true
             face.layer?.backgroundColor = colors.cap.cgColor
-            face.layer?.cornerRadius = 3.5
+            face.layer?.cornerRadius = BlasLook.corner(3.5)
             face.layer?.cornerCurve = .continuous
             edge.addSubview(face)
             let glyph = NSTextField.sidebarLabel(size: 10, weight: .bold)
@@ -704,7 +710,7 @@ final class ArcTooltipLabel: NSView {
     /// The corner by the pointer of a tip that follows it (a tab's): nearly square, the others round, as Arc's tab
     /// tips are (#944: giladgd's screenshot, 4 pt at 1x). Top leading below the pointer, bottom leading above it.
     enum Pointing { case topLeading, bottomLeading }
-    static let pointedRadius: CGFloat = 4
+    static let pointedRadius: CGFloat = BlasLook.corner(4)
     var pointing: Pointing? { didSet { applyPointing() } }
     private let edge = CAShapeLayer()
 
@@ -818,7 +824,8 @@ final class ProfilePill: NSView {
         super.init(frame: NSRect(x: 0, y: 0, width: w, height: Self.height))
         wantsLayer = true
         layer?.backgroundColor = fill.cgColor
-        layer?.cornerRadius = Self.height / 2
+        layer?.cornerRadius = BlasLook.corner(Self.height / 2)
+        if ForkIdentity.wearsItsLook { layer?.borderWidth = 1; layer?.borderColor = ink.withAlphaComponent(BlasLook.Ink.outline).cgColor }
         let face = ProfileAvatarView(frame: NSRect(x: Self.leading, y: (Self.height - Self.avatar) / 2, width: Self.avatar, height: Self.avatar))
         face.ink = ink
         addSubview(face)

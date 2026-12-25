@@ -78,8 +78,8 @@ final class StatusBubbleView: NSView {
     static let padding: CGFloat = 10
     static let font = NSFont.systemFont(ofSize: 12, weight: .medium)
     /// Opaque: the capsule is opaque, and white at 69 % drew twice came out at 230.
-    static let dim = NSColor(srgbRed: 175.0 / 255, green: 175.0 / 255, blue: 175.0 / 255, alpha: 1)
-    static let bright = NSColor(srgbRed: 1, green: 1, blue: 1, alpha: 1)
+    static let dim = ForkIdentity.wearsItsLook ? NSColor.blas(.muted, dark: true) : NSColor(srgbRed: 175.0 / 255, green: 175.0 / 255, blue: 175.0 / 255, alpha: 1)
+    static let bright = ForkIdentity.wearsItsLook ? NSColor.blas(.ink, dark: true) : NSColor(srgbRed: 1, green: 1, blue: 1, alpha: 1)
 
     private let overlay: OverlayState
     private let bubble = NSView()
@@ -115,7 +115,7 @@ final class StatusBubbleView: NSView {
         super.init(frame: .zero)
         bubble.wantsLayer = true
         bubble.layer?.backgroundColor = NSColor(srgbRed: fill.r, green: fill.g, blue: fill.b, alpha: 1).cgColor
-        bubble.layer?.cornerRadius = Self.height / 2
+        bubble.layer?.cornerRadius = BlasLook.corner(Self.height / 2)
         bubble.layer?.cornerCurve = .continuous
         bubble.layer?.borderWidth = 1
         bubble.layer?.borderColor = NSColor(white: 1, alpha: 0.2).cgColor
@@ -289,6 +289,8 @@ final class FindBarView: NSView, NSTextFieldDelegate {
     private let shade = CardShadowLayer()
     private let glyph = NSImageView()
     private let field = NSTextField()
+    /// Beside the glyph, in the look of Blas, as in the command bar.
+    private let rule = BlasPaper(.rule)
     private let count = NSTextField.sidebarLabel(size: 12)
     private let notFound = NSTextField.sidebarLabel(size: 10)
     private var trailing = FindBarLayout.Trailing.nothing
@@ -307,9 +309,13 @@ final class FindBarView: NSView, NSTextFieldDelegate {
         layer?.addSublayer(shade)
         addSubview(card)
         glyph.image = SidebarSymbols.addressImage("magnifyingglass", size: 13)
-        glyph.contentTintColor = .secondaryLabelColor
+        glyph.contentTintColor = .look(.muted, .secondaryLabelColor)
         glyph.imageScaling = .scaleNone
         addSubview(glyph)
+        if ForkIdentity.wearsItsLook {
+            addSubview(rule)
+            field.textColor = .blas(.ink)
+        }
         field.isBordered = false
         field.drawsBackground = false
         field.focusRingType = .none
@@ -320,11 +326,16 @@ final class FindBarView: NSView, NSTextFieldDelegate {
         field.delegate = self
         addSubview(field)
         // Arc's "1/27": bright, semibold, 12 pt; its "NOT FOUND": red capitals, 10 pt, spaced a little.
-        count.font = .systemFont(ofSize: 12, weight: .semibold)
-        count.textColor = .labelColor
+        count.font = .heading(12, .semibold)
+        count.textColor = .look(.ink, .labelColor)
         addSubview(count)
         notFound.attributedStringValue = NSAttributedString(string: FindBarLayout.notFound, attributes: [
             .font: NSFont.systemFont(ofSize: 10, weight: .medium), .kern: 0.6, .foregroundColor: Self.notFoundColor])
+        if ForkIdentity.wearsItsLook {
+            let words = L10n.lowercased(FindBarLayout.notFound)
+            notFound.attributedStringValue = NSAttributedString(string: words.prefix(1).uppercased() + words.dropFirst(), attributes: [
+                .font: NSFont.heading(BlasLook.Size.label), .foregroundColor: NSColor.blas(.accent)])
+        }
         addSubview(notFound)
         // Arc's ✕ is a 10 pt cross with a semibold stroke (Arc 1.176.1); its ↑ ↓ arrows are drawn (FindBarLayout.Arrow, #1812).
         for (symbol, label, weight, run) in [("arrow.up", L10n.tr("Previous"), NSFont.Weight.medium, { [weak self] in self.map { $0.onFind($0.overlay.findQuery, false) } }),
@@ -449,7 +460,8 @@ final class FindBarView: NSView, NSTextFieldDelegate {
         }
         let gw = glyph.image?.size.width ?? 14
         glyph.frame = NSRect(x: 10, y: 0, width: gw, height: h)
-        let fx = 10 + gw + 6
+        let isRuled = ForkIdentity.wearsItsLook, fx = 10 + gw + (isRuled ? 19 : 6)
+        if isRuled { rule.frame = NSRect(x: 10 + gw + 9, y: 0, width: 1, height: h) }
         let fh = ceil(field.intrinsicContentSize.height)
         field.frame = NSRect(x: fx - SidebarText.inset, y: (h - fh) / 2, width: max(0, x - fx + 2 * SidebarText.inset), height: fh)
     }
@@ -536,7 +548,7 @@ final class FindBarButton: NSButton {
         imagePosition = .imageOnly
         imageScaling = .scaleNone
         image = SidebarSymbols.image(symbol, size: 13, weight: weight)
-        contentTintColor = .labelColor
+        contentTintColor = .look(.ink, .labelColor)
         setButtonType(.momentaryChange)
         target = self
         action = #selector(fire)

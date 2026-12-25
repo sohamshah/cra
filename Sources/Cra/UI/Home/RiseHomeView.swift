@@ -116,7 +116,7 @@ final class RiseHomeView: HomeDesignView {
         bar.addSubview(placeholderLabel)
         scopePill.wantsLayer = true
         scopePill.layer?.cornerCurve = .continuous
-        scopePill.layer?.cornerRadius = 11.5
+        scopePill.layer?.cornerRadius = BlasLook.corner(11.5)
         scopePillLabel.font = .heading(13, .semibold)
         scopePillLabel.textColor = .white
         scopePill.addSubview(scopePillLabel)
@@ -1261,7 +1261,7 @@ final class RiseSiteTile: HomeSiteControl, HomeIconRefreshing {
         icon = HomeSiteIcon(site: site, icon: image)
         super.init(site: site)
         square.wantsLayer = true
-        square.layer?.cornerRadius = 15
+        square.layer?.cornerRadius = BlasLook.corner(15)
         square.layer?.cornerCurve = .continuous
         square.layer?.shadowColor = NSColor.black.cgColor
         square.layer?.shadowOffset = CGSize(width: 0, height: -3)
@@ -1301,7 +1301,7 @@ final class RiseSiteTile: HomeSiteControl, HomeIconRefreshing {
         super.layout()
         let s: CGFloat = 58, i: CGFloat = 28
         square.frame = NSRect(x: (bounds.width - s) / 2, y: 4, width: s, height: s)
-        square.layer?.shadowPath = CGPath(roundedRect: square.bounds, cornerWidth: 15, cornerHeight: 15, transform: nil)
+        square.layer?.shadowPath = CGPath(roundedRect: square.bounds, cornerWidth: BlasLook.corner(15), cornerHeight: BlasLook.corner(15), transform: nil)
         icon.frame = NSRect(x: (s - i) / 2, y: (s - i) / 2, width: i, height: i)
         let th = ceil(title.intrinsicContentSize.height)
         title.frame = NSRect(x: 0, y: square.frame.maxY + 8, width: bounds.width, height: th)

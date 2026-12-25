@@ -109,7 +109,20 @@ public struct DialogPalette: Equatable, Sendable {
             checkboxFill = hex(0xE5E5E5)
             checkboxLabel = hex(0x171717)
         }
-        arrow = dark ? hex(0x575B6B) : card.mixed(with: title, 0.28)
+        if ForkIdentity.wearsItsLook {
+            func tone(_ t: BlasLook.Tone) -> RGB { BlasLook.rgb(t, dark: dark) }
+            (card, title, body) = (tone(.canvas), tone(.ink), tone(.muted))
+            (label, labelDisabled) = (tone(.ink), tone(.engraving))
+            (secondaryFill, secondaryEdge, secondaryLip, secondaryBadge) = (tone(.canvas), tone(.controlLine), nil, tone(.surface))
+            (secondaryKey, secondaryKeyDisabled, secondaryHover, secondaryHoverAlpha) = (tone(.muted), tone(.engraving), tone(.ink), 0.07)
+            // What Return does is filled with clay by day and by night, under chalk.
+            let clay = BlasLook.rgb(.terracotta), iron = BlasLook.rgb(.ironRed)
+            (accentFill, accentEdge, accentBadge, accentLip) = (clay, clay, clay.mixed(with: .black, 0.2), clay)
+            (destructiveFill, destructiveLip) = (iron, iron)
+            (fieldFill, fieldEdge, fieldText) = (tone(.paper), tone(.controlLine), tone(.ink))
+            (checkboxFill, checkboxLabel) = (tone(.paper), tone(.ink))
+        }
+        arrow = dark && !ForkIdentity.wearsItsLook ? hex(0x575B6B) : card.mixed(with: title, 0.28)
         listFill = card.mixed(with: title, 0.05)
     }
 }

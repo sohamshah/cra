@@ -336,7 +336,7 @@ final class DownloadsTrayRowView: NSView, NSDraggingSource {
         card.actions = ["backgroundColor": NSNull(), "position": NSNull(), "bounds": NSNull()]
         layer?.addSublayer(card)
         thumb.wantsLayer = true
-        thumb.layer?.cornerRadius = 6
+        thumb.layer?.cornerRadius = BlasLook.corner(6)
         thumb.layer?.cornerCurve = .continuous
         thumb.layer?.masksToBounds = true
         thumb.layer?.contentsGravity = .resizeAspectFill

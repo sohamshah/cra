@@ -38,6 +38,7 @@ enum BlasDress {
     static func putOn() {
         guard ForkIdentity.wearsItsLook else { return }
         BrandMark.own = { size in AnyView(BlasBrandMark(size: size)) }
+        BlasPopovers.dress()
     }
 }
 

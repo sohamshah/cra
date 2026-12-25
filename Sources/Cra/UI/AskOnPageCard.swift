@@ -331,7 +331,7 @@ struct AskOnPageView: View {
         .padding(12).padding(.leading, 6)
         .background {
             if state.inConversation {
-                RoundedRectangle(cornerRadius: 4, style: .continuous).fill(Color.primary.opacity(0.06)).padding(6)
+                RoundedRectangle(cornerRadius: BlasLook.corner(4), style: .continuous).fill(Color.primary.opacity(0.06)).padding(6)
             }
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { state.inputHeight = $0 }
@@ -357,7 +357,7 @@ struct AskOnPageView: View {
                     Text(L10n.tr("Ask")).font(.callout.weight(.semibold)).foregroundStyle(.white)
                         .fixedSize()
                         .padding(.vertical, 5).padding(.horizontal, 12)
-                        .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Color(state.tone.button)))
+                        .background(RoundedRectangle(cornerRadius: BlasLook.corner(6), style: .continuous).fill(Color(state.tone.button)))
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("askOnPageAsk")
@@ -379,7 +379,7 @@ struct AskOnPageView: View {
         Button { controller?.onClose() } label: {
             Image(systemName: "xmark").font(.system(size: 12, weight: .regular)).foregroundStyle(.primary.opacity(0.5))
                 .frame(width: 22, height: 22)
-                .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(.ultraThinMaterial).opacity(closeHovered ? 1 : 0))
+                .background(RoundedRectangle(cornerRadius: BlasLook.corner(6), style: .continuous).fill(.ultraThinMaterial).opacity(closeHovered ? 1 : 0))
         }
         .buttonStyle(.plain)
         .onHover { closeHovered = $0 }

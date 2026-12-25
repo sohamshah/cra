@@ -231,5 +231,10 @@ public struct TabHoverCardTones: Equatable, Sendable {
             buttonHover = Ink(RGB(0, 0, 0), 0.06)
             shadow = 0.12
         }
+        if ForkIdentity.wearsItsLook {
+            func tone(_ t: BlasLook.Tone) -> Ink { Ink(BlasLook.rgb(t, dark: dark)) }
+            (fill, ring, title, site) = (tone(.paper), tone(.controlLine), tone(.ink), tone(.muted))
+            (glyph, glyphOff, buttonHover) = (tone(.ink), tone(.rule), tone(.hover))
+        }
     }
 }

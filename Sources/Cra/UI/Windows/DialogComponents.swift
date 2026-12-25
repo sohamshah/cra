@@ -26,6 +26,12 @@ struct DialogSurface: ViewModifier {
             .background(Color(palette.card), in: RoundedRectangle(
                 cornerRadius: DialogCorner.radius(cornerRadius, macOSMajor: ProcessInfo.processInfo.operatingSystemVersion.majorVersion),
                 style: .continuous))
+            .overlay {
+                if ForkIdentity.wearsItsLook {
+                    RoundedRectangle(cornerRadius: DialogCorner.radius(cornerRadius, macOSMajor: ProcessInfo.processInfo.operatingSystemVersion.majorVersion), style: .continuous)
+                        .strokeBorder(Color(palette.secondaryEdge), lineWidth: 1).allowsHitTesting(false)
+                }
+            }
             .environment(\.colorScheme, palette.isDark ? .dark : .light)
     }
 }
@@ -94,33 +100,37 @@ struct DialogButton: View {
     private var bareKey: Bool { colors?.badge == .clear }
 
     private var labelColor: Color {
-        colors?.label ?? (accent || destructive ? .white : primary ? (enabled ? Color(hex: "#EBEBEF") : Color(hex: "#5B5C7F"))
+        isClay ? .white : colors?.label ?? (accent || destructive ? .white : primary ? (enabled ? Color(hex: "#EBEBEF") : Color(hex: "#5B5C7F"))
                           : Color(enabled ? palette.label : palette.labelDisabled))
     }
     private var keyColor: Color {
-        colors?.key ?? (destructive ? .white : accent ? Color(hex: "#EDEDFF")
+        isClay ? .white : colors?.key ?? (destructive ? .white : accent ? Color(hex: "#EDEDFF")
                         : primary ? (enabled ? Color(hex: "#B7B7DD") : Color(hex: "#5F6193"))
                         : Color(enabled ? palette.secondaryKey : palette.secondaryKeyDisabled))
     }
+    /// In the look of Blas what Return does is filled with clay (or, where it deletes, with red iron), faded while it
+    /// can't act, and its key is an outline.
+    private var isClay: Bool { ForkIdentity.wearsItsLook && colors == nil && primary }
+    private var clay: Color { Color(style == .destructive ? palette.destructiveFill : palette.accentFill) }
     private var badgeFill: Color {
-        colors?.badge ?? (destructive ? Color(hex: "#F74C31") : accent ? Color(palette.accentBadge)
+        isClay ? .clear : colors?.badge ?? (destructive ? Color(hex: "#F74C31") : accent ? Color(palette.accentBadge)
                           : primary ? Color(hex: enabled ? "#4E4C9A" : "#222469") : Color(palette.secondaryBadge))
     }
     private var badgeEdge: Color {
-        colors != nil ? .clear : destructive ? Color(hex: "#FA624C") : accent ? Color(hex: "#6B71FE") : .clear
+        isClay ? Color.white.opacity(BlasLook.Ink.outline) : colors != nil ? .clear : destructive ? Color(hex: "#FA624C") : accent ? Color(hex: "#6B71FE") : .clear
     }
     private var fillColor: Color {
-        colors?.fill ?? (destructive ? Color(palette.destructiveFill) : accent ? Color(palette.accentFill)
+        isClay ? clay : colors?.fill ?? (destructive ? Color(palette.destructiveFill) : accent ? Color(palette.accentFill)
                          : primary ? Color(hex: enabled ? "#3B3C8F" : "#1C1D4C") : Color(palette.secondaryFill))
     }
     private var edgeColor: Color {
-        colors?.edge ?? (destructive ? Color(palette.destructiveFill) : accent ? Color(palette.accentEdge)
+        isClay ? clay : colors?.edge ?? (destructive ? Color(palette.destructiveFill) : accent ? Color(palette.accentEdge)
                          : primary ? (enabled ? Color(hex: "#6362A9") : .clear) : Color(palette.secondaryEdge))
     }
     // Arc's default buttons sit on a darker lip, ~1.5 pt below: blue for Quit and Save, a dark red for Delete (#41232A in
     // Arc 1.172.1's Delete Space sheet). In Light mode the white ones have a grey lip too (#E2E2E2, #990).
     private var lipColor: Color {
-        colors != nil ? .clear
+        colors != nil || isClay ? .clear
             : style == .accent ? (accent ? Color(palette.accentLip) : Color(hex: "#1D2259"))
             : destructive ? Color(palette.destructiveLip)
             : style == .secondary ? palette.secondaryLip.map { Color($0) } ?? .clear : .clear
@@ -151,21 +161,21 @@ struct DialogButton: View {
                         .foregroundStyle(keyColor)
                         .frame(minWidth: bareKey ? nil : size.width, maxWidth: bareKey ? nil : badge?.width,
                                minHeight: bareKey ? nil : size.height, maxHeight: bareKey ? nil : size.height)
-                        .background(RoundedRectangle(cornerRadius: badge == nil ? 5 : 3, style: .continuous).fill(badgeFill))
-                        .overlay(RoundedRectangle(cornerRadius: badge == nil ? 5 : 3, style: .continuous).strokeBorder(badgeEdge, lineWidth: 1))
+                        .background(RoundedRectangle(cornerRadius: BlasLook.corner(badge == nil ? 5 : 3), style: .continuous).fill(badgeFill))
+                        .overlay(RoundedRectangle(cornerRadius: BlasLook.corner(badge == nil ? 5 : 3), style: .continuous).strokeBorder(badgeEdge, lineWidth: 1))
                 }
             }
             .padding(.leading, colors == nil ? 12.5 : 14)
             .padding(.trailing, colors == nil ? 12 : 14)
             .frame(height: height)
-            .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(fillColor))
-            .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(edgeColor, lineWidth: 1))
-            .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(lipColor).offset(y: 1.5))
-            .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous)
+            .background(RoundedRectangle(cornerRadius: BlasLook.corner(8), style: .continuous).fill(fillColor))
+            .overlay(RoundedRectangle(cornerRadius: BlasLook.corner(8), style: .continuous).strokeBorder(edgeColor, lineWidth: 1))
+            .background(RoundedRectangle(cornerRadius: BlasLook.corner(8), style: .continuous).fill(lipColor).offset(y: 1.5))
+            .overlay(RoundedRectangle(cornerRadius: BlasLook.corner(8), style: .continuous)
                 .fill(hovered && enabled ? hoverColor : .clear)
                 .allowsHitTesting(false))
         }
-        .opacity(colors == nil && !enabled && !palette.isDark && style != .secondary ? 0.4 : 1)
+        .opacity(colors == nil && !enabled && (!palette.isDark || isClay) && style != .secondary ? 0.4 : 1)
         .buttonStyle(.plain)
         .disabled(!enabled)
         .onHover { hovered = $0 }
@@ -208,7 +218,7 @@ struct DialogListBox: View {
         .padding(.top, 9)
         .padding(.bottom, 7)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color(palette.listFill)))
+        .background(RoundedRectangle(cornerRadius: BlasLook.corner(8), style: .continuous).fill(Color(palette.listFill)))
     }
 }
 

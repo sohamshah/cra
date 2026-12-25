@@ -111,9 +111,9 @@ private struct ViewAllButton: View {
             }
             .foregroundStyle(.white.opacity(0.92))
             .frame(width: 96, height: 28)
-            .background(RoundedRectangle(cornerRadius: 6, style: .continuous)
+            .background(RoundedRectangle(cornerRadius: BlasLook.corner(6), style: .continuous)
                 .fill(Color(red: 0x28 / 255, green: 0x2D / 255, blue: 0x3F / 255).opacity(hover ? 0.8 : 1)))
-            .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(.white.opacity(0.1), lineWidth: 1))
+            .overlay(RoundedRectangle(cornerRadius: BlasLook.corner(6), style: .continuous).strokeBorder(.white.opacity(0.1), lineWidth: 1))
         }
         .buttonStyle(.plain)
         .onHover { hover = $0 }
@@ -129,13 +129,13 @@ private struct KeyCap: View {
 
     var body: some View {
         ZStack(alignment: .top) {
-            RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Self.lip)
-            RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Self.rim).frame(height: 26)
-            RoundedRectangle(cornerRadius: 4.5, style: .continuous)
+            RoundedRectangle(cornerRadius: BlasLook.corner(6), style: .continuous).fill(Self.lip)
+            RoundedRectangle(cornerRadius: BlasLook.corner(6), style: .continuous).fill(Self.rim).frame(height: 26)
+            RoundedRectangle(cornerRadius: BlasLook.corner(4.5), style: .continuous)
                 .fill(LinearGradient(colors: [Color(red: 0xEE / 255, green: 0xF3 / 255, blue: 0xFB / 255),
                                               Color(red: 0xCF / 255, green: 0xDD / 255, blue: 0xF5 / 255)],
                                      startPoint: .top, endPoint: .bottom))
-                .overlay(RoundedRectangle(cornerRadius: 4.5, style: .continuous).strokeBorder(.white.opacity(0.7), lineWidth: 0.75))
+                .overlay(RoundedRectangle(cornerRadius: BlasLook.corner(4.5), style: .continuous).strokeBorder(.white.opacity(0.7), lineWidth: 0.75))
                 .padding(1.5)
                 .frame(height: 26)
             Text(text)

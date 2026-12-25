@@ -115,10 +115,11 @@ struct SpaceStyleEditor: View {
             // Over the panel's blur, at the opacity that leaves as much of the page showing as Arc's (#942).
             ZStack {
                 SpaceBackground(palette: theme.palette)
-                lightCard ? Color.white.opacity(0.92) : Color.black.opacity(0.58)
+                if ForkIdentity.wearsItsLook { Color.blas(.paper) } else { lightCard ? Color.white.opacity(0.92) : Color.black.opacity(0.58) }
             }
-            .opacity(blursBehind ? ThemeEditorCard.tint : 1)
-            .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .opacity(blursBehind && !ForkIdentity.wearsItsLook ? ThemeEditorCard.tint : 1)
+            .overlay { if ForkIdentity.wearsItsLook { Rectangle().strokeBorder(Color.blas(.controlLine), lineWidth: 1) } }
+            .clipShape(RoundedRectangle(cornerRadius: BlasLook.corner(22), style: .continuous))
         )
         .onAppear { onLightCard(lightCard); SpaceStyleTick.shown(theme, controls: SpaceStyleControls.enabled(key: pad.key)) }
         .onChange(of: lightCard) { _, light in onLightCard(light) }
@@ -268,7 +269,7 @@ private struct HexField: View {
             .onSubmit(enter)
             .frame(width: 66, height: 24)
             .padding(.horizontal, 7)
-            .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(ink.opacity(focused ? 0.12 : 0.06)))
+            .background(RoundedRectangle(cornerRadius: BlasLook.corner(8), style: .continuous).fill(ink.opacity(focused ? 0.12 : 0.06)))
             .help(L10n.tr("Type a hex code and press Return. Two or three codes make a gradient."))
             .accessibilityLabel(L10n.tr("Hex color"))
             .onAppear { show(pad.key) }
@@ -328,7 +329,7 @@ private struct ColorPad: View {
             let size = geo.size
             let centre = CGPoint(x: size.width / 2, y: size.height / 2)
             ZStack {
-                RoundedRectangle(cornerRadius: 8, style: .continuous).fill(ink.opacity(0.04))
+                RoundedRectangle(cornerRadius: BlasLook.corner(8), style: .continuous).fill(ink.opacity(0.04))
                 Canvas { ctx, s in
                     var p = Path()
                     for x in stride(from: 4.0, to: s.width, by: 4) {
@@ -336,7 +337,7 @@ private struct ColorPad: View {
                     }
                     ctx.fill(p, with: .color(ink.opacity(0.12)))
                 }
-                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: BlasLook.corner(8), style: .continuous))
                 if pad.key.isEmpty {
                     Text(L10n.tr("Tap to pick a color for this space"))
                         .font(.system(size: 13, weight: .semibold))
@@ -508,7 +509,7 @@ private struct AppearanceToggles: View {
             AppearanceGlyph(value: value, symbol: symbol, moving: chosen && !(ReduceMotion.forced ?? reduceMotion))
                 .scaleEffect(SpaceStyleControls.toggleGlyphScale(chosen: chosen, hovered: hot))
                 .frame(width: 32, height: 32)
-                .background(RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .background(RoundedRectangle(cornerRadius: BlasLook.corner(8), style: .continuous)
                     .fill(ink.opacity(SpaceStyleControls.toggleTileShown(chosen: chosen, hovered: hot) ? 0.12 : 0)))
                 .contentShape(Rectangle())
         }
@@ -629,7 +630,7 @@ private struct WaveSlider: View {
                     wave.stroke(ink.opacity(off.wave), style: style)
                 }
                 if enabled {
-                    Capsule().fill(.white).frame(width: thumb.width, height: thumb.height).position(x: x, y: h / 2)
+                    Capsule().fill(ForkIdentity.wearsItsLook ? .blas(.focalFill) : .white).frame(width: thumb.width, height: thumb.height).position(x: x, y: h / 2)
                         .animation(.spring(response: SpaceStyleControls.heldSpring.response, dampingFraction: SpaceStyleControls.heldSpring.damping),
                                    value: hovered || dragging)
                 }
@@ -743,7 +744,7 @@ private struct GrainDial: View {
                     Circle().strokeBorder(ink.opacity(off.ring), lineWidth: 1).frame(width: 41, height: 41)
                 }
                 if enabled {
-                    Capsule().fill(.white).frame(width: 8, height: 16)
+                    Capsule().fill(ForkIdentity.wearsItsLook ? .blas(.focalFill) : .white).frame(width: 8, height: 16)
                         .rotationEffect(.radians(knob + .pi / 2))
                         .position(x: c.x + radius * cos(knob), y: c.y + radius * sin(knob))
                 }

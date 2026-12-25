@@ -128,11 +128,16 @@ final class LibraryView: NSView {
         // The icons take Arc's maxContrastColor and cutoutColor of the space's theme.
         let tones = LibraryRailTile.iconColors(theme: ui.shownTheme(of: store.focusedSpace(window: ui.windowID)).shown, dark: palette.isDark)
         rail.tones = (SpaceBackground.extendedColor(tones.lines), SpaceBackground.extendedColor(tones.inside))
+        if ForkIdentity.wearsItsLook { rail.tones = (.blas(.ink, dark: palette.isDark), .blas(.canvas, dark: palette.isDark)) }
         spaces?.accent = accent
         rail.colors = SidebarColors(palette)
         // Light themes: Arc's switch is the folder's shaded dark with a tinted-light knob.
         list.switchTint = palette.isDark ? NSColor.white.withAlphaComponent(0.85) : NSColor(palette.folderTint)
         list.switchKnob = palette.isDark ? NSColor(white: 0.15, alpha: 1) : NSColor(palette.folderFill)
+        if ForkIdentity.wearsItsLook {
+            list.switchTint = .blas(.focalFill, dark: palette.isDark)
+            list.switchKnob = .blas(.onFocal, dark: palette.isDark)
+        }
         list.colors = SidebarColors(palette)
     }
 
@@ -425,6 +430,7 @@ private final class LibraryRailButton: NSView {
         let ink = (dark ? NSColor.white : NSColor.black).withAlphaComponent(LibraryRailTile.inkStrength)
         icon.primary = tones.lines.withAlphaComponent(look.lines)
         icon.secondary = look.filled ? tones.inside : nil
+        if ForkIdentity.wearsItsLook, look.filled { icon.secondary = .blas(.accent, dark: dark) }
         label.textColor = ink.withAlphaComponent(ink.alphaComponent * look.label)
         // No fade: Arc's wash comes and goes at once.
         CATransaction.begin()
@@ -636,7 +642,7 @@ private final class LibraryListView: NSView, NSTextFieldDelegate, NSTableViewDat
         self.favicons = favicons
         super.init(frame: .zero)
         searchBox.wantsLayer = true
-        searchBox.layer?.cornerRadius = 12
+        searchBox.layer?.cornerRadius = BlasLook.corner(12)
         searchBox.layer?.cornerCurve = .continuous
         addSubview(searchBox)
         searchGlyph.image = SidebarSymbols.image("magnifyingglass", size: 15)
@@ -652,7 +658,7 @@ private final class LibraryListView: NSView, NSTextFieldDelegate, NSTableViewDat
         field.delegate = self
         searchBox.addSubview(field)
         menuButton.wantsLayer = true
-        menuButton.layer?.cornerRadius = 12
+        menuButton.layer?.cornerRadius = BlasLook.corner(12)
         menuButton.layer?.cornerCurve = .continuous
         // Arc's Filter button: a line.3 circle and "Filter", 73 × 36 pt.
         menuGlyph.image = SidebarSymbols.image("line.3.horizontal.decrease.circle", size: 15)
@@ -855,6 +861,12 @@ private final class LibraryListView: NSView, NSTextFieldDelegate, NSTableViewDat
         searchBox.layer?.backgroundColor = ink.withAlphaComponent(0.08).cgColor
         searchGlyph.contentTintColor = ink.withAlphaComponent(0.5)
         field.textColor = colors.textPrimary
+        if ForkIdentity.wearsItsLook {
+            for box in [searchBox, menuButton] as [NSView] {
+                box.layer?.borderWidth = 1
+                box.layer?.borderColor = NSColor.blas(.controlLine, dark: colors.isDark).cgColor
+            }
+        }
         // Picked chips show on the button: Arc's dark pill.
         menuButton.layer?.backgroundColor = (filterActive ? ink.withAlphaComponent(colors.isDark ? 0.85 : 0.68) : ink.withAlphaComponent(0.08)).cgColor
         let label = filterActive ? (colors.isDark ? NSColor.black : NSColor.white) : ink.withAlphaComponent(0.7)
@@ -1342,11 +1354,11 @@ private final class LibraryItemCell: NSView, NSDraggingSource {
     override init(frame: NSRect) {
         super.init(frame: frame)
         card.wantsLayer = true
-        card.layer?.cornerRadius = 12
+        card.layer?.cornerRadius = BlasLook.corner(12)
         card.layer?.cornerCurve = .continuous
         addSubview(card)
         tile.wantsLayer = true
-        tile.layer?.cornerRadius = 6
+        tile.layer?.cornerRadius = BlasLook.corner(6)
         tile.layer?.cornerCurve = .continuous
         tile.layer?.masksToBounds = true
         tile.layer?.contentsGravity = .resizeAspectFill
@@ -1578,7 +1590,7 @@ private final class LibraryRowAction: NSImageView, PointerHovering {
         image = NSImage(systemSymbolName: symbol, accessibilityDescription: label)?.withSymbolConfiguration(.init(pointSize: 14, weight: .medium))
         imageScaling = .scaleNone
         wantsLayer = true
-        layer?.cornerRadius = 8
+        layer?.cornerRadius = BlasLook.corner(8)
         layer?.cornerCurve = .continuous
         isHidden = true
         setAccessibilityElement(true)

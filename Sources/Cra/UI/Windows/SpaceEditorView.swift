@@ -64,7 +64,7 @@ struct SpaceEditorView: View {
                     LazyVGrid(columns: Array(repeating: GridItem(.fixed(28), spacing: 4), count: 8), spacing: 4) {
                         ForEach(Self.emojis, id: \.self) { e in
                             Text(e).font(.system(size: 16)).frame(width: 28, height: 28)
-                                .background(RoundedRectangle(cornerRadius: 6).fill(icon == .emoji(e) ? Color.accentColor.opacity(0.25) : .clear))
+                                .background(RoundedRectangle(cornerRadius: BlasLook.corner(6)).fill(icon == .emoji(e) ? Color.accentColor.opacity(0.25) : .clear))
                                 .onTapGesture { icon = .emoji(e) }
                         }
                     }
@@ -100,13 +100,13 @@ struct SpaceEditorView: View {
                     Text(title.isEmpty ? L10n.tr("Space") : title).font(.system(size: 13, weight: .semibold)).foregroundStyle(theme.palette.textPrimary)
                     Spacer(minLength: 0)
                 }
-                RoundedRectangle(cornerRadius: 6).fill(theme.palette.selectedFill).frame(height: 24)
-                RoundedRectangle(cornerRadius: 6).fill(theme.palette.hoverFill).frame(height: 24)
+                RoundedRectangle(cornerRadius: BlasLook.corner(6)).fill(theme.palette.selectedFill).frame(height: 24)
+                RoundedRectangle(cornerRadius: BlasLook.corner(6)).fill(theme.palette.hoverFill).frame(height: 24)
             }
             .padding(12)
         }
         .frame(width: 260, height: 104)
-        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: BlasLook.corner(12), style: .continuous))
     }
 
     /// Arc's icon picker (Emoji / Icon / Remove Icon) in a popover, as Change Space Icon… opens
@@ -121,7 +121,7 @@ struct SpaceEditorView: View {
                 }
             }
             .frame(width: 28, height: 22)
-            .background(RoundedRectangle(cornerRadius: 6).fill(Color.primary.opacity(pickingIcon ? 0.14 : 0.07)))
+            .background(RoundedRectangle(cornerRadius: BlasLook.corner(6)).fill(Color.primary.opacity(pickingIcon ? 0.14 : 0.07)))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

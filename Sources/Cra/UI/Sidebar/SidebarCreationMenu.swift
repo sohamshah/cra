@@ -383,7 +383,7 @@ final class SidebarCreationMenuView: NSView, ArcMenuContent {
 
     override func draw(_ dirtyRect: NSRect) {
         colors.fill.setFill()
-        NSBezierPath(roundedRect: NSRect(x: 0, y: 0, width: bounds.width, height: 290), xRadius: 12, yRadius: 12).fill()
+        NSBezierPath(roundedRect: NSRect(x: 0, y: 0, width: bounds.width, height: 290), xRadius: BlasLook.corner(12), yRadius: BlasLook.corner(12)).fill()
         let arrow = NSBezierPath()
         arrow.move(to: NSPoint(x: arrowX - 6, y: 289))
         arrow.line(to: NSPoint(x: arrowX, y: 296))
@@ -392,7 +392,7 @@ final class SidebarCreationMenuView: NSView, ArcMenuContent {
         arrow.fill()
         if let selected {
             colors.hover.setFill()
-            NSBezierPath(roundedRect: rowRect(selected), xRadius: 7, yRadius: 7).fill()
+            NSBezierPath(roundedRect: rowRect(selected), xRadius: BlasLook.corner(7), yRadius: BlasLook.corner(7)).fill()
         }
         colors.separator.setFill()
         for y: CGFloat in [96, 193] {
@@ -403,7 +403,7 @@ final class SidebarCreationMenuView: NSView, ArcMenuContent {
             let ink = item.enabled ? colors.ink : colors.disabled
             let shortcutInk = item.enabled ? colors.shortcut : colors.disabled
             let text = item.title as NSString
-            let attributes: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 13, weight: .semibold), .foregroundColor: ink]
+            let attributes: [NSAttributedString.Key: Any] = [.font: NSFont.heading(13, .semibold), .foregroundColor: ink]
             let height = text.size(withAttributes: attributes).height
             text.draw(at: NSPoint(x: 50, y: rect.midY - height / 2), withAttributes: attributes)
             let shortcut = Self.shortcutText(item.shortcut) as NSString

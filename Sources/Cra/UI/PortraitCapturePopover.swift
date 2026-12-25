@@ -511,7 +511,7 @@ private final class PortraitWatermarkButton: SiteHoverView {
     override func draw(_ dirtyRect: NSRect) {
         let r = bounds
         ink.withAlphaComponent(0.28).setFill()
-        NSBezierPath(roundedRect: r, xRadius: 8, yRadius: 8).fill()
+        NSBezierPath(roundedRect: r, xRadius: BlasLook.corner(8), yRadius: BlasLook.corner(8)).fill()
         let glyph = r.insetBy(dx: 6, dy: 6)
         if let mark {
             let tinted = NSImage(size: glyph.size, flipped: false) { [ink] rect in

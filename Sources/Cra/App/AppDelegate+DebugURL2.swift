@@ -1209,7 +1209,7 @@ enum WindowPicture {
     /// The window and its panels, those of panels too, back to front as they are ordered. Without their shadows.
     static func writeAll(_ window: NSWindow?, to path: String) -> String {
         guard let window, let back = image(window), window.frame.width > 0 else { return "failed" }
-        func panels(_ w: NSWindow) -> [NSWindow] { (w.childWindows ?? []).filter(\.isVisible).flatMap { [$0] + panels($0) } }
+        func panels(_ w: NSWindow) -> [NSWindow] { ((w.childWindows ?? []) + w.sheets.filter { !(w.childWindows ?? []).contains($0) }).filter(\.isVisible).flatMap { [$0] + panels($0) } }
         let scale = CGFloat(back.width) / window.frame.width, order = NSWindow.windowNumbers(options: []) ?? []
         let over = panels(window).sorted { (order.firstIndex(of: $0.windowNumber as NSNumber) ?? 0) > (order.firstIndex(of: $1.windowNumber as NSNumber) ?? 0) }
         guard let context = CGContext(data: nil, width: back.width, height: back.height, bitsPerComponent: 8, bytesPerRow: 0,

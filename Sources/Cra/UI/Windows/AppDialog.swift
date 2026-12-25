@@ -278,8 +278,8 @@ private struct AppDialogView: View {
                     ink: NSColor(dialog.palette.fieldText)
                 )
                 .frame(height: 37)
-                .background(RoundedRectangle(cornerRadius: 6).fill(Color(dialog.palette.fieldFill)))
-                .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(Color(dialog.palette.fieldEdge), lineWidth: 1))
+                .background(RoundedRectangle(cornerRadius: BlasLook.corner(6)).fill(Color(dialog.palette.fieldFill)))
+                .overlay(RoundedRectangle(cornerRadius: BlasLook.corner(6)).strokeBorder(Color(dialog.palette.fieldEdge), lineWidth: 1))
                 .padding(.top, dialog.inputSpacing)
             }
             // Arc's extra choice ("Quit, and don’t ask again") sits at the card's left edge, the rest at its right.
@@ -411,8 +411,8 @@ struct DialogIconTile: View {
     let height: CGFloat
 
     var body: some View {
-        RoundedRectangle(cornerRadius: 13, style: .continuous)
-            .fill(Color(.sRGB, red: 42 / 255, green: 46 / 255, blue: 71 / 255))
+        RoundedRectangle(cornerRadius: BlasLook.corner(13), style: .continuous)
+            .fill(ForkIdentity.wearsItsLook ? .blas(.focalFill) : Color(.sRGB, red: 42 / 255, green: 46 / 255, blue: 71 / 255))
             .frame(width: 62, height: 62)
             .overlay(glyph.resizable().renderingMode(.template).scaledToFit().frame(height: height).foregroundStyle(.white))
     }
@@ -479,7 +479,7 @@ struct ExtensionInstallIcons: View {
                     Image(nsImage: extensionIcon).resizable().interpolation(.high)
                 } else {
                     // Chromium gives every extension an icon, its puzzle piece when it has none; a made-up prompt has none.
-                    RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color(palette.listFill))
+                    RoundedRectangle(cornerRadius: BlasLook.corner(10), style: .continuous).fill(Color(palette.listFill))
                         .overlay(Image(systemName: "puzzlepiece.extension.fill").font(.system(size: 22)).foregroundStyle(Color(palette.arrow)))
                         .padding(7.75)
                 }
@@ -514,7 +514,7 @@ struct DialogCheckbox: View {
     var body: some View {
         Button { isOn.toggle() } label: {
             HStack(spacing: 13) {
-                RoundedRectangle(cornerRadius: 4)
+                RoundedRectangle(cornerRadius: BlasLook.corner(4))
                     .fill(isOn ? Color(.displayP3, red: 0x39 / 255, green: 0x7C / 255, blue: 0xF7 / 255) : Color(palette.checkboxFill))
                     .frame(width: 16, height: 16)
                     .overlay {

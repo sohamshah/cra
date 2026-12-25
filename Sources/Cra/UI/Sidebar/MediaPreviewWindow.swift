@@ -336,7 +336,7 @@ private final class MediaPreviewPanel: NSView {
         }
         picture.imageScaling = .scaleProportionallyUpOrDown
         picture.wantsLayer = true
-        picture.layer?.cornerRadius = 4
+        picture.layer?.cornerRadius = BlasLook.corner(4)
         picture.layer?.masksToBounds = true
         addSubview(picture)
     }
@@ -360,7 +360,7 @@ private final class MediaPreviewPanel: NSView {
             v.controlsStyle = .floating
             v.player = AVPlayer(playerItem: AVPlayerItem(asset: asset))
             v.wantsLayer = true
-            v.layer?.cornerRadius = 4
+            v.layer?.cornerRadius = BlasLook.corner(4)
             v.layer?.masksToBounds = true
             addSubview(v)
             player = v
@@ -452,7 +452,7 @@ private final class HeaderButton: NSView {
         self.filled = filled
         super.init(frame: .zero)
         wantsLayer = true
-        layer?.cornerRadius = 8
+        layer?.cornerRadius = BlasLook.corner(8)
         layer?.cornerCurve = .continuous
         glyph.image = NSImage(systemSymbolName: symbol, accessibilityDescription: label)?
             .withSymbolConfiguration(.init(pointSize: title == nil ? 15 : 13, weight: .semibold))

@@ -478,10 +478,10 @@ struct LayoutArt: View {
         let pane: Color = dark ? Color(white: 0.12) : .white
         let accent: Color = dark ? Color(white: 0.62) : Color.black.opacity(0.42)
         ZStack(alignment: .topLeading) {
-            RoundedRectangle(cornerRadius: 15, style: .continuous)
+            RoundedRectangle(cornerRadius: BlasLook.corner(15), style: .continuous)
                 .strokeBorder(dark ? Color(white: 0.8) : Color.black.opacity(0.8), lineWidth: 3)
                 .opacity(selected ? 1 : 0)
-            RoundedRectangle(cornerRadius: 10, style: .continuous).fill(window)
+            RoundedRectangle(cornerRadius: BlasLook.corner(10), style: .continuous).fill(window)
                 .frame(width: 220, height: 170)
                 .offset(x: 5, y: 5)
             ForEach(Array(["#FF5F57", "#FEBC2E", "#28C840"].enumerated()), id: \.offset) { i, hex in
@@ -489,17 +489,17 @@ struct LayoutArt: View {
                     .offset(x: 13 + CGFloat(i) * 8.5, y: 14)
             }
             ForEach(0..<3) { i in
-                RoundedRectangle(cornerRadius: 4.5, style: .continuous)
+                RoundedRectangle(cornerRadius: BlasLook.corner(4.5), style: .continuous)
                     .fill(i == 0 && !toolbar ? accent : row)
                     .frame(width: 54, height: 14)
                     .offset(x: 10, y: 27 + CGFloat(i) * 19)
             }
-            RoundedRectangle(cornerRadius: 6, style: .continuous).fill(pane)
+            RoundedRectangle(cornerRadius: BlasLook.corner(6), style: .continuous).fill(pane)
                 .frame(width: 150, height: 160)
                 .overlay(alignment: .top) {
                     if toolbar {
                         VStack(spacing: 0) {
-                            RoundedRectangle(cornerRadius: 3, style: .continuous).fill(accent)
+                            RoundedRectangle(cornerRadius: BlasLook.corner(3), style: .continuous).fill(accent)
                                 .frame(width: 70, height: 7)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .padding(.horizontal, 8)

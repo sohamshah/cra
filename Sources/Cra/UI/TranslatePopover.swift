@@ -84,7 +84,7 @@ final class TranslatePopoverView: NSView {
         super.init(frame: NSRect(origin: .zero, size: Self.size))
         wantsLayer = true
         badge.wantsLayer = true
-        badge.layer?.cornerRadius = 16
+        badge.layer?.cornerRadius = BlasLook.corner(16)
         glyph.image = NSImage(systemSymbolName: "textformat.alt", accessibilityDescription: L10n.tr("Text Formatting"))?
             .withSymbolConfiguration(.init(pointSize: 13, weight: .medium))
         badge.addSubview(glyph)
