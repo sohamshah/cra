@@ -49,7 +49,7 @@ struct AnsweredAgentRow: View {
                 Text(agent.via.isEmpty ? agent.name : "\(agent.name) in \(agent.via)").font(.system(size: 13))
                 Text(subtitle)
                     .font(.system(size: 11))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.settingsMuted)
                     .lineLimit(1)
                     .truncationMode(.middle)
             }

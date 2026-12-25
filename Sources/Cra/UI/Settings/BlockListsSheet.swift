@@ -46,7 +46,7 @@ struct BlockListsSheet: View {
             Divider()
             HStack {
                 Spacer()
-                Button(L10n.tr("Done")) { state.done(store) }.keyboardShortcut(.defaultAction)
+                Button(L10n.tr("Done")) { state.done(store) }.keyboardShortcut(.defaultAction).settingsMainButton()
             }
             .padding(16)
         }
@@ -104,8 +104,8 @@ private struct BlockListRows: View {
                     if adding { addListRow }
                 }
             }
-            if let failure = lists.networkFailure { SettingsFootnote(failure).foregroundStyle(.red) }
-            if let error { SettingsFootnote(error).foregroundStyle(.red) }
+            if let failure = lists.networkFailure { SettingsFootnote(failure).foregroundStyle(Color.settingsProblem) }
+            if let error { SettingsFootnote(error).foregroundStyle(Color.settingsProblem) }
             SettingsFootnote("Lists update by themselves from their hosts. Filtering stays on this Mac.")
             SettingsHeader("Custom filters").padding(.top, 14)
             SettingsFeatureCard {
@@ -120,7 +120,7 @@ private struct BlockListRows: View {
                         FilterTextEditor(text: Binding(get: { state.draft ?? "" }, set: { if state.draft != nil { state.draft = $0 } }))
                             .frame(height: 84)
                         Text(L10n.tr("To allow network requests on a site, enter @@||example.org^$document."))
-                            .font(.caption).foregroundStyle(.secondary)
+                            .font(.caption).foregroundStyle(.settingsMuted)
                         HStack {
                             Button(L10n.tr("Cancel")) { state.draft = nil }
                             Button(L10n.tr("Save Changes")) { state.save(store) }
@@ -147,7 +147,7 @@ private struct BlockListRows: View {
             .accessibilityLabel(Text(verbatim: name == detail ? name : name + ", " + detail))
             .help(address)
         }) {
-            if let failure = lists.failures[address] { Text(failure).font(.caption).foregroundStyle(.red) }
+            if let failure = lists.failures[address] { Text(failure).font(.caption).foregroundStyle(Color.settingsProblem) }
             if store.settings.customBlocklists.contains(address) { RuleCountLine(count: lists.count(address)) }
         }
     }
@@ -155,11 +155,11 @@ private struct BlockListRows: View {
     private var addListRow: some View {
         SettingsCardRow {
             TextField(L10n.tr("List address"), text: $text, prompt: Text("https://example.com/list.txt"))
-                .textFieldStyle(.roundedBorder).onSubmit(addTyped)
+                .settingsField().onSubmit(addTyped)
         } trailing: {
             Button(L10n.tr("Choose File…"), action: chooseFile)
             Button(L10n.tr("Cancel")) { adding = false; error = nil }
-            Button(L10n.tr("Add"), action: addTyped).keyboardShortcut(.defaultAction)
+            Button(L10n.tr("Add"), action: addTyped).keyboardShortcut(.defaultAction).settingsMainButton()
                 .disabled(text.trimmingCharacters(in: .whitespaces).isEmpty)
         }
     }
@@ -199,7 +199,7 @@ private struct RuleCountLine: View {
 
     var body: some View {
         if let summary = count?.summary, !summary.isEmpty {
-            Text(summary).font(.caption).foregroundStyle(.secondary).monospacedDigit()
+            Text(summary).font(.caption).foregroundStyle(.settingsMuted).monospacedDigit()
                 .accessibilityIdentifier("ruleCount")
         }
     }

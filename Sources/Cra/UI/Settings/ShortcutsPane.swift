@@ -93,18 +93,16 @@ struct ShortcutsPane: View {
     // MARK: Basics
 
     private var basics: some View {
-        HStack(spacing: 8) {
-            Text(L10n.tr("Start with the basics")).font(.system(size: 13)).foregroundStyle(.secondary)
-            Button { actions.essentialShortcuts() } label: {
-                Label(L10n.tr("Learn the Essential Shortcuts"), systemImage: "command.circle.fill")
-                    .font(.system(size: 13, weight: .medium)).foregroundStyle(.white)
-                    .padding(.horizontal, 10).frame(height: 24)
-                    .background(RoundedRectangle(cornerRadius: 5.5, style: .continuous).fill(Color.settingsAccent))
+        let words = Text(L10n.tr("Start with the basics")).foregroundStyle(.settingsMuted)
+        let callout = SettingsCallout(text: words, title: L10n.tr("Learn the Essential Shortcuts"), symbol: "command.circle.fill") { actions.essentialShortcuts() }
+        return Group {
+            if ForkIdentity.wearsItsLook {
+                callout
+            } else {
+                callout.padding(.horizontal, 12).frame(height: 36)
+                    .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Color.primary.opacity(0.14)))
             }
-            .buttonStyle(.plain)
         }
-        .padding(.horizontal, 12).frame(height: 36)
-        .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Color.primary.opacity(0.14)))
         .frame(maxWidth: .infinity)
     }
 
@@ -139,24 +137,21 @@ struct ShortcutsPane: View {
 
     private func list(_ tabs: [PinnedTabShortcut]) -> some View {
         VStack(spacing: 0) {
-            Picker("", selection: Binding(get: { showingTabs }, set: selectList)) {
-                Text(L10n.tr("Commands")).tag(false)
-                Text(L10n.tr("Pinned Tabs & Favorites")).tag(true)
-            }
-            .pickerStyle(.segmented).labelsHidden().padding(10)
+            SettingsSegments(name: "", options: [(false, L10n.tr("Commands")), (true, L10n.tr("Pinned Tabs & Favorites"))],
+                             picked: Binding(get: { showingTabs }, set: selectList)).padding(10)
             .accessibilityLabel(L10n.tr("Shortcut Type"))
             .settingsSearchTarget("Pinned Tabs & Favorites")
             HStack(spacing: 8) {
-                Image(systemName: "magnifyingglass").font(.system(size: 13)).foregroundStyle(.secondary)
+                Image(systemName: "magnifyingglass").font(.system(size: 13)).foregroundStyle(.settingsMuted)
                 let prompt = showingTabs ? L10n.tr("Search tabs, spaces or shortcuts") : L10n.tr("Type a feature name or shortcut (like “⌘E”)")
-                TextField("", text: $query, prompt: Text(prompt).foregroundStyle(.secondary))
+                TextField("", text: $query, prompt: Text(prompt).foregroundStyle(.settingsMuted))
                     .textFieldStyle(.plain).font(.system(size: 13))
                 if !query.isEmpty {
-                    Button { query = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary) }.buttonStyle(.plain)
+                    Button { query = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.settingsMuted) }.buttonStyle(.plain)
                 }
             }
             .padding(.horizontal, 14).frame(height: 46)
-            .background(Color.primary.opacity(0.08))
+            .background(Color.look(.surface, .primary.opacity(0.08)))
             SettingsScrollView {
                 LazyVStack(spacing: 0, pinnedViews: []) {
                     if showingTabs { tabRows(tabs) } else { commandRows }
@@ -186,7 +181,7 @@ struct ShortcutsPane: View {
 
     /// Arc's rule and space are under the first heading only; the next stands apart from the rows over it.
     @ViewBuilder private func heading(_ title: String, first: Bool) -> some View {
-        Text(title).font(.system(size: Design.TypeSize.body, weight: .semibold)).foregroundStyle(.secondary)
+        Text(title).font(.heading(Design.TypeSize.body, .semibold)).foregroundStyle(.settingsMuted)
             .padding(.leading, 16).frame(maxWidth: .infinity, minHeight: 28, alignment: .leading)
             .padding(.top, first ? 0 : 20)
         if first {
@@ -198,7 +193,7 @@ struct ShortcutsPane: View {
         let matches = tabs.filter { $0.matches(query) }
         if matches.isEmpty {
             Text(tabs.isEmpty ? L10n.tr("Pin a tab or add a favorite to give it a shortcut.") : L10n.tr("No matching tabs"))
-                .font(.system(size: Design.TypeSize.body)).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                .font(.system(size: Design.TypeSize.body)).foregroundStyle(.settingsMuted).multilineTextAlignment(.center)
                 .padding(24).frame(maxWidth: .infinity)
         }
         let kinds = PinnedTabShortcut.Kind.allCases.filter { kind in matches.contains { $0.kind == kind } }
@@ -227,12 +222,12 @@ struct ShortcutsPane: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(tab?.title ?? L10n.lookup(a.name)).font(.system(size: Design.TypeSize.body)).lineLimit(1)
                 if let tab, !tab.subtitle.isEmpty {
-                    Text(tab.subtitle).font(.system(size: Design.TypeSize.caption)).foregroundStyle(.secondary).lineLimit(1)
+                    Text(tab.subtitle).font(.system(size: Design.TypeSize.caption)).foregroundStyle(.settingsMuted).lineLimit(1)
                 }
             }
             Spacer(minLength: 8)
             if conflict != nil {
-                Image(systemName: "exclamationmark.circle.fill").font(.system(size: 13)).foregroundStyle(.red)
+                Image(systemName: "exclamationmark.circle.fill").font(.system(size: 13)).foregroundStyle(Color.settingsProblem)
                     .accessibilityHidden(true)
             }
             // The key chip's place: it's a button of its own, over the row's.
@@ -240,7 +235,8 @@ struct ShortcutsPane: View {
         }
         .padding(.horizontal, 24)
         .frame(height: Self.rowHeight)
-        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.settingsAccent.opacity(tint))
+        .background(RoundedRectangle(cornerRadius: BlasLook.corner(8), style: .continuous)
+            .fill(Color.look(.hover, .settingsAccent).opacity(ForkIdentity.wearsItsLook && tint > 0 ? 1 : tint))
             .padding(.horizontal, 8).padding(.vertical, 4))
         .contentShape(Rectangle()) }
         .buttonStyle(.plain)
@@ -280,18 +276,18 @@ struct ShortcutsPane: View {
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { ShortcutsDetailProbe.setWidth($0) }
             .onDisappear { ShortcutsDetailProbe.clear() }
             Text(tab?.title ?? a.map { L10n.lookup($0.name) } ?? (showingTabs ? L10n.tr("Pinned Tabs & Favorites") : L10n.tr("Custom Shortcuts")))
-                .font(.system(size: Design.TypeSize.rowTitle, weight: .semibold)).lineLimit(2)
+                .font(.heading(Design.TypeSize.rowTitle, .semibold)).lineLimit(2)
                 // With every key let go while recording there are none, and Arc's text moves up to where they were.
                 .padding(.top, caps.glyphs.isEmpty ? 10 : 22)
             if let tab, !tab.subtitle.isEmpty {
-                Text(tab.subtitle).font(.system(size: Design.TypeSize.tooltip)).foregroundStyle(.secondary).lineLimit(1).padding(.top, 3)
+                Text(tab.subtitle).font(.system(size: Design.TypeSize.tooltip)).foregroundStyle(.settingsMuted).lineLimit(1).padding(.top, 3)
             }
             Text(description(a, tab: tab))
-                .font(.system(size: 12)).foregroundStyle(.secondary)
+                .font(.system(size: 12)).foregroundStyle(.settingsMuted)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 6)
             if let warning = recorder.warning {
-                Text(warning).font(.system(size: Design.TypeSize.tooltip)).foregroundStyle(.red)
+                Text(warning).font(.system(size: Design.TypeSize.tooltip)).foregroundStyle(Color.settingsProblem)
                     .fixedSize(horizontal: false, vertical: true).padding(.top, 8)
             }
             if let a, !a.shortcuts.isEmpty { priority(a) }
@@ -336,7 +332,7 @@ struct ShortcutsPane: View {
             } label: {
                 Image(systemName: "ellipsis").font(.system(size: 12, weight: .bold))
                     .frame(width: 24, height: 24)
-                    .background(Circle().fill(Color.primary.opacity(0.14)))
+                    .background(RoundedRectangle(cornerRadius: BlasLook.corner(12)).fill(Color.look(.hover, .primary.opacity(0.14))))
             }
             .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
         }
@@ -355,7 +351,7 @@ struct ShortcutsPane: View {
             .labelsHidden().fixedSize()
             .padding(.top, 16)
             Text(p.subtitle)
-                .font(.system(size: 12)).foregroundStyle(.secondary)
+                .font(.system(size: 12)).foregroundStyle(.settingsMuted)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 10)
         }
@@ -397,7 +393,7 @@ struct BigKeyCap: View {
 
     /// The keys' colours for the accent colour now (CraCore ShortcutKeyCapColors).
     static var colors: ShortcutKeyCapColors {
-        let accent = NSColor.controlAccentColor.usingColorSpace(.sRGB) ?? .systemBlue
+        let accent = (ForkIdentity.wearsItsLook ? .blas(.focalFill, dark: false) : NSColor.controlAccentColor).usingColorSpace(.sRGB) ?? .systemBlue
         return ShortcutKeyCapColors(accent: RGB(Double(accent.redComponent), Double(accent.greenComponent), Double(accent.blueComponent)))
     }
 
@@ -406,13 +402,13 @@ struct BigKeyCap: View {
     var body: some View {
         let keys = Self.colors
         ZStack {
-            RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Self.color(keys.rim))
-            RoundedRectangle(cornerRadius: 9, style: .continuous)
+            RoundedRectangle(cornerRadius: BlasLook.corner(12), style: .continuous).fill(Self.color(keys.rim))
+            RoundedRectangle(cornerRadius: BlasLook.corner(9), style: .continuous)
                 .fill(LinearGradient(colors: [Self.color(keys.capTop), Self.color(keys.capBottom)], startPoint: .top, endPoint: .bottom))
                 .padding(.init(top: 4, leading: 4, bottom: 8, trailing: 4))
             Group {
                 if glyph == "☺" { ShortcutsSmileyFace(start: faceStart, color: Self.color(keys.glyph)) }
-                else { Text(glyph).font(.system(size: glyph.count > 2 ? 20 : 30, weight: .bold)) }
+                else { Text(glyph).font(.heading(glyph.count > 2 ? 20 : 30, .bold)) }
             }
             .foregroundStyle(Self.color(keys.glyph))
             .offset(y: -2)

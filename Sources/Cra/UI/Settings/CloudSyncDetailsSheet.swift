@@ -19,14 +19,14 @@ struct CloudSyncDetailsSheet: View {
             Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 12, verticalSpacing: 6) {
                 ForEach(sync.cloudDetails.rows(date: Self.date), id: \.label) { row in
                     GridRow {
-                        Text(row.label).font(.system(size: 12)).foregroundStyle(.secondary).gridColumnAlignment(.trailing)
+                        Text(row.label).font(.system(size: 12)).foregroundStyle(.settingsMuted).gridColumnAlignment(.trailing)
                         Text(row.value).font(.system(size: 12)).textSelection(.enabled)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
             }
             Text(L10n.tr("Fetch Everything Again reads every record in iCloud again. Use it when another Mac’s changes never arrive."))
-                .font(.system(size: 11)).foregroundStyle(.secondary)
+                .font(.system(size: 11)).foregroundStyle(.settingsMuted)
                 .fixedSize(horizontal: false, vertical: true)
             HStack {
                 Button(copied ? L10n.tr("Copied") : L10n.tr("Copy Report")) {
@@ -36,7 +36,7 @@ struct CloudSyncDetailsSheet: View {
                 }
                 Button(L10n.tr("Fetch Everything Again")) { sync.fetchEverythingAgain() }
                 Spacer()
-                Button(L10n.tr("Done")) { done() }.keyboardShortcut(.defaultAction)
+                Button(L10n.tr("Done")) { done() }.keyboardShortcut(.defaultAction).settingsMainButton()
             }
         }
         .padding(20)

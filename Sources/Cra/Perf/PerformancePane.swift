@@ -26,8 +26,7 @@ struct PerformancePane: View {
     var body: some View {
         @Bindable var store = store
         SettingsCardPane {
-            Picker("", selection: $section) { ForEach(Section.allCases, id: \.self) { Text($0.title).tag($0) } }
-                .pickerStyle(.segmented).labelsHidden().fixedSize()
+            SettingsSegments(name: "", options: Section.allCases.map { ($0, $0.title) }, picked: $section).fixedSize()
                 .frame(maxWidth: .infinity)
                 .padding(.bottom, 16)
             switch section {
@@ -71,7 +70,7 @@ struct PerformancePane: View {
                                     .foregroundStyle(insight.severity == .warning ? Color(nsColor: .systemOrange) : Color.secondary)
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(insight.title).font(.system(size: 13))
-                                    Text(insight.detail).font(.system(size: 11)).foregroundStyle(.secondary)
+                                    Text(insight.detail).font(.system(size: 11)).foregroundStyle(.settingsMuted)
                                         .fixedSize(horizontal: false, vertical: true)
                                 }
                             }
@@ -103,7 +102,7 @@ struct PerformancePane: View {
             }
             card(L10n.key("Tabs"), tabRows(r))
             Text(L10n.tr("Session \(r.session.id), launch \(r.session.launch), up \(Int(r.session.uptimeSeconds / 60)) min · recording costs \(String(format: "%.3f", r.selfCost.cpuPct)) % of a core"))
-                .font(.system(size: 11)).foregroundStyle(.secondary)
+                .font(.system(size: 11)).foregroundStyle(.settingsMuted)
                 .padding(.leading, 8).padding(.top, 12)
         } else if !recording.wrappedValue {
             SettingsFootnote(L10n.key("Recording is off: no samples, no timers, nothing written. Files already recorded stay until you clear them."))
@@ -136,7 +135,7 @@ struct PerformancePane: View {
                     SettingsCardRow {
                         Text(row.0).font(.system(size: 13))
                     } trailing: {
-                        Text(row.1).font(.system(size: 13).monospacedDigit()).foregroundStyle(.secondary)
+                        Text(row.1).font(.system(size: 13).monospacedDigit()).foregroundStyle(.settingsMuted)
                     }
                 }
             }
@@ -158,11 +157,11 @@ struct PerformancePane: View {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(e.title).font(.system(size: 13))
                             if !e.detail.isEmpty {
-                                Text(e.detail).font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(2)
+                                Text(e.detail).font(.system(size: 11)).foregroundStyle(.settingsMuted).lineLimit(2)
                             }
                         }
                     } trailing: {
-                        Text(e.time).font(.system(size: 11).monospacedDigit()).foregroundStyle(.secondary)
+                        Text(e.time).font(.system(size: 11).monospacedDigit()).foregroundStyle(.settingsMuted)
                     }
                 }
             }

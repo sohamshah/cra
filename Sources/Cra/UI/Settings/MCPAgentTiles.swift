@@ -34,7 +34,7 @@ struct MCPAgentTiles: View {
             if !installer.message.isEmpty {
                 Text(installer.message)
                     .font(.system(size: 11))
-                    .foregroundStyle(installer.messageIsError ? Color.red : Color.secondary)
+                    .foregroundStyle(installer.messageIsError ? Color.settingsProblem : Color.settingsMuted)
                     .fixedSize(horizontal: false, vertical: true)
                     .textSelection(.enabled)
             }
@@ -77,10 +77,10 @@ struct MCPAgentIcon: View {
 /// What a tile's state says in a word: Added, Update, Add, Not on this Mac.
 private func tileWord(_ state: MCPEntryState, installed: Bool) -> (String, Color) {
     switch state {
-    case .current: return (L10n.tr("Added"), .green)
-    case .outdated: return (L10n.tr("Update"), .accentColor)
-    case .unreadable: return (L10n.tr("Can’t edit"), .red)
-    case .absent: return (installed ? L10n.tr("Add") : L10n.tr("Not on this Mac"), .secondary)
+    case .current: return (L10n.tr("Added"), .look(.accent, .green))
+    case .outdated: return (L10n.tr("Update"), .look(.accent, .accentColor))
+    case .unreadable: return (L10n.tr("Can’t edit"), .settingsProblem)
+    case .absent: return (installed ? L10n.tr("Add") : L10n.tr("Not on this Mac"), .settingsMuted)
     }
 }
 
@@ -97,18 +97,19 @@ private struct MCPAgentCard: View {
         Button { installer.connect(agent) } label: {
             VStack(spacing: 6) {
                 MCPAgentIcon(agent: agent, installer: installer).frame(width: 44, height: 44)
-                Text(agent.name).font(.system(size: 12.5, weight: .semibold)).lineLimit(1)
+                Text(agent.name).font(.heading(12.5, .semibold)).lineLimit(1)
                 Text(word).font(.system(size: 10.5, weight: state == .current ? .semibold : .regular)).foregroundStyle(color)
                     .padding(.horizontal, 7).padding(.vertical, 2)
-                    .background(Capsule().fill(state == .current ? Color.green.opacity(0.15) : Color.primary.opacity(installed ? 0.07 : 0)))
+                    .background(ArtBar().fill(ForkIdentity.wearsItsLook ? .clear : state == .current ? Color.green.opacity(0.15) : Color.primary.opacity(installed ? 0.07 : 0)))
             }
             .frame(maxWidth: .infinity, minHeight: 112)
-            .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.primary.opacity(hovering && installed ? 0.08 : 0.04)))
-            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .strokeBorder(state == .current ? Color.green.opacity(0.7) : Color.primary.opacity(0.1), lineWidth: state == .current ? 1.5 : 1))
+            .background(RoundedRectangle(cornerRadius: BlasLook.corner(10), style: .continuous)
+                .fill(Color.look(hovering && installed ? .hover : .surface, .primary.opacity(hovering && installed ? 0.08 : 0.04))))
+            .overlay(RoundedRectangle(cornerRadius: BlasLook.corner(10), style: .continuous)
+                .strokeBorder(state == .current ? Color.look(.accent, .green.opacity(0.7)) : Color.look(.rule, .primary.opacity(0.1)), lineWidth: state == .current ? 1.5 : 1))
             .overlay(alignment: .topTrailing) {
                 if state == .current {
-                    Image(systemName: "checkmark.circle.fill").font(.system(size: 15)).foregroundStyle(.white, .green).padding(7)
+                    Image(systemName: "checkmark.circle.fill").font(.system(size: 15)).foregroundStyle(Color.look(.onFocal, .white), Color.look(.focalFill, .green)).padding(7)
                 }
             }
             .contentShape(Rectangle())

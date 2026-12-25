@@ -18,11 +18,9 @@ struct PrivacyPane: View {
                                        ? L10n.tr("Cra’s own lists, on every page.")
                                        : L10n.tr("Cra’s lists still block on pages in Safari’s engine, where uBlock Origin can’t run."),
                                    trailing: {
-                    Picker(L10n.tr("Ad blocker"), selection: $store.settings.adBlocker) {
-                        Text(verbatim: "Cra").tag(AdBlocker.cra)
-                        Text(verbatim: "uBlock Origin").tag(AdBlocker.uBlockOrigin)
-                    }
-                    .pickerStyle(.segmented).labelsHidden().fixedSize()
+                    SettingsSegments(name: L10n.tr("Ad blocker"),
+                                     options: [(AdBlocker.cra, ForkIdentity.appName), (.uBlockOrigin, "uBlock Origin")],
+                                     picked: $store.settings.adBlocker).fixedSize()
                 })
                 SettingsCardDivider()
                 if store.settings.adBlocker == .uBlockOrigin {
@@ -53,11 +51,9 @@ struct PrivacyPane: View {
                                                ? L10n.tr("Adds EasyList and EasyPrivacy. Catches more, breaks a page now and then.")
                                                : L10n.tr("Well-known ad servers and YouTube ads. Rarely breaks a page."),
                                            trailing: {
-                            Picker(L10n.tr("Blocking"), selection: $store.settings.adBlockingLevel) {
-                                Text(L10n.tr("Standard")).tag(AdBlockingLevel.standard)
-                                Text(L10n.tr("Strict")).tag(AdBlockingLevel.strict)
-                            }
-                            .pickerStyle(.segmented).labelsHidden().fixedSize()
+                            SettingsSegments(name: L10n.tr("Blocking"),
+                                             options: [(AdBlockingLevel.standard, L10n.tr("Standard")), (.strict, L10n.tr("Strict"))],
+                                             picked: $store.settings.adBlockingLevel).fixedSize()
                         })
                     }
                 }
@@ -88,7 +84,7 @@ struct PrivacyPane: View {
                 SettingsCardDivider()
                 SecureDNSRows(error: $dnsError, footnote: dnsFootnote)
             }
-            if let dnsError { SettingsFootnote(dnsError).foregroundStyle(.red) }
+            if let dnsError { SettingsFootnote(dnsError).foregroundStyle(Color.settingsProblem) }
 
             // Not in Arc's settings (Arc leaves it to macOS's prompt): Crest and Ardia show this row, Victor's ask
             // (8 Dec 2026). PasskeyAccess decides what it says.
@@ -158,7 +154,7 @@ struct PrivacyPane: View {
             }
         }
         .sheet(isPresented: $blockLists.isShown, onDismiss: { blockLists.draft = nil }) {
-            BlockListsSheet(state: blockLists).environment(store)
+            BlockListsSheet(state: blockLists).environment(store).settingsSheet()
         }
         // Another tab, or Settings closed: the sheet goes with the pane and stays away when it is back.
         .onDisappear { blockLists.isShown = false }
@@ -219,7 +215,7 @@ private struct SecureDNSRows: View {
             SettingsCardDivider()
             SettingsCardRow {
                 TextField(L10n.tr("Custom provider"), text: $customText, prompt: Text("https://dns.example/dns-query{?dns}"))
-                    .textFieldStyle(.roundedBorder)
+                    .settingsField()
                     .font(.system(size: 12))
                     .onSubmit(saveCustom)
                     .disabled(dns.isManaged)

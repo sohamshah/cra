@@ -47,7 +47,7 @@ struct GeneralPage: View {
                 SettingsFeatureCard {
                     SettingsPlainRow("Web page", detail: "Leave it empty for an extension’s new tab page.", trailing: {
                         TextField("", text: $store.settings.newTabPageAddress, prompt: Text(NewTabPage.chromeNewTab))
-                            .textFieldStyle(.roundedBorder)
+                            .settingsField()
                             .frame(width: 200)
                             .accessibilityLabel(L10n.tr("New tab web page"))
                     })
@@ -65,7 +65,7 @@ struct GeneralPage: View {
                                      : L10n.tr("Links you click in other apps open in \(system.defaultBrowserName ?? L10n.tr("another browser")). Cra works best as your default browser."),
                                  trailing: {
                     if system.isDefaultBrowser {
-                        Label(L10n.tr("Default"), systemImage: "checkmark.circle.fill").font(.system(size: 13)).foregroundStyle(.secondary)
+                        Label(L10n.tr("Default"), systemImage: "checkmark.circle.fill").font(.system(size: 13)).foregroundStyle(.settingsMuted)
                     } else {
                         Button(system.isPromptingDefault ? L10n.tr("Confirm in the Dialog…") : L10n.tr("Make Default")) {
                             Task { await system.makeDefaultBrowser() }
@@ -107,7 +107,7 @@ struct GeneralPage: View {
                                   detail: "When Cra opens, it starts on a new tab instead of the tab you used last.",
                                   isOn: $store.settings.startOnNewTab)
             }
-            if let error { SettingsFootnote(error).foregroundStyle(.red) }
+            if let error { SettingsFootnote(error).foregroundStyle(Color.settingsProblem) }
         }
         .onAppear { system.refreshSoon() }
     }
@@ -171,7 +171,7 @@ private struct PictureChoiceTile<Picture: View>: View {
     @ViewBuilder let picture: Picture
 
     private static var scale: CGFloat { 1.7 }
-    private static var ringWidth: CGFloat { 2.5 }
+    private static var ringWidth: CGFloat { ForkIdentity.wearsItsLook ? 2 : 2.5 }
     private static var ringGap: CGFloat { 3 }
 
     var body: some View {
@@ -182,16 +182,16 @@ private struct PictureChoiceTile<Picture: View>: View {
                 .onDisappear { SettingsShownRows.disappeared(row); SettingsShownRows.pictureDisappeared(row) }
                 .scaleEffect(Self.scale, anchor: .topLeading)
                 .frame(width: 88 * Self.scale, height: 56 * Self.scale, alignment: .topLeading)
-                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Color.primary.opacity(0.1), lineWidth: 1))
+                .clipShape(RoundedRectangle(cornerRadius: BlasLook.corner(8), style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: BlasLook.corner(8), style: .continuous).strokeBorder(Color.look(.rule, .primary.opacity(0.1)), lineWidth: 1))
                 // The chosen one: the App Icon picker's ring in Settings' blue, a gap out from the picture (Victor, 11 Dec
                 // 2026: a line on the picture's edge didn't show which was picked).
                 .padding(Self.ringGap + Self.ringWidth)
-                .overlay(RoundedRectangle(cornerRadius: 8 + Self.ringGap + Self.ringWidth, style: .continuous)
+                .overlay(RoundedRectangle(cornerRadius: BlasLook.corner(8 + Self.ringGap + Self.ringWidth), style: .continuous)
                     .strokeBorder(Color.settingsAccent, lineWidth: Self.ringWidth)
                     .opacity(selected ? 1 : 0))
-            Text(title).font(.heading(13, selected ? .semibold : .regular))
-            Text(detail).font(.system(size: 11)).foregroundStyle(.secondary)
+            Text(title).font(.heading(13, selected ? .semibold : .regular)).foregroundStyle(selected ? Color.look(.accent, .primary) : .primary)
+            Text(detail).font(.system(size: 11)).foregroundStyle(.settingsMuted)
         }
         .contentShape(Rectangle())
         .onTapGesture { withAnimation(.easeOut(duration: 0.15)) { choose() } }

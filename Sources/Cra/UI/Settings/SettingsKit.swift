@@ -16,12 +16,14 @@ enum SettingsMetrics {
     static let tabBarHeight: CGFloat = 56
     static let tabPillHeight: CGFloat = 47
     static let tabMinWidth: CGFloat = 55
-    static let tabCorner: CGFloat = 7
+    static let tabCorner: CGFloat = BlasLook.corner(7)
+    /// The corner of a callout's button (SettingsCallout).
+    static let calloutCorner: CGFloat = 5.5
     /// Cards sit 64 pt from the window's sides, 20 pt below the bar.
     static let paneInset: CGFloat = 64
     static let paneTop: CGFloat = 20
     static let paneBottom: CGFloat = 20
-    static let cardCorner: CGFloat = Design.Radius.settingsCard
+    static let cardCorner: CGFloat = BlasLook.corner(Design.Radius.settingsCard)
     static let cardRowInset: CGFloat = 10
     static let cardRowHeight: CGFloat = 36
     static let controlHeight: CGFloat = 24
@@ -43,6 +45,7 @@ final class SettingsTabLookSetting {
 /// Arc's Settings colours as they read in its window captures (raw Display P3 bytes, dark and light). The
 /// window follows the system appearance. Victor (12 Nov 2026): not Arc's navy; the window keeps the
 /// system's window colour Cra's Settings had before, with the cards and hairlines laid over it as before.
+/// This fork's own look (BlasLook) takes its chalk, paper and rules in their place: `look` picks.
 enum SettingsPalette {
     private static func p3(_ r: Int, _ g: Int, _ b: Int) -> NSColor {
         NSColor(displayP3Red: CGFloat(r) / 255, green: CGFloat(g) / 255, blue: CGFloat(b) / 255, alpha: 1)
@@ -53,21 +56,21 @@ enum SettingsPalette {
     private static func white(_ a: CGFloat) -> NSColor { NSColor.white.withAlphaComponent(a) }
     private static func black(_ a: CGFloat) -> NSColor { NSColor.black.withAlphaComponent(a) }
 
-    static let window = NSColor.windowBackgroundColor
+    static let window = NSColor.look(.canvas, .windowBackgroundColor)
     /// The hairline under the tabs.
-    static let tabLine = dynamic(dark: white(0.08), light: black(0.08))
-    static let card = dynamic(dark: white(0.05), light: white(0.6))
+    static let tabLine = NSColor.look(.rule, dynamic(dark: white(0.08), light: black(0.08)))
+    static let card = NSColor.look(.paper, dynamic(dark: white(0.05), light: white(0.6)))
     /// Card border and the hairlines between rows.
-    static let hairline = dynamic(dark: white(0.1), light: black(0.1))
-    static let selectedTab = dynamic(dark: white(0.1), light: p3(255, 255, 255))
-    static let selectedTabBorder = dynamic(dark: white(0.12), light: p3(255, 255, 255))
+    static let hairline = NSColor.look(.rule, dynamic(dark: white(0.1), light: black(0.1)))
+    static let selectedTab = NSColor.look(.canvas, dynamic(dark: white(0.1), light: p3(255, 255, 255)))
+    static let selectedTabBorder = NSColor.look(.rule, dynamic(dark: white(0.12), light: p3(255, 255, 255)))
     /// A chosen row of a list (the profiles).
-    static let selectedRow = dynamic(dark: white(0.1), light: black(0.06))
+    static let selectedRow = NSColor.look(.hover, dynamic(dark: white(0.1), light: black(0.06)))
 }
 
 extension Color {
     /// The system's accent colour (a chosen tab, a chosen choice), as Arc's Settings and every macOS app show it (#1772).
-    static let settingsAccent = Color(nsColor: .controlAccentColor)
+    static let settingsAccent = Color.look(.accent, Color(nsColor: .controlAccentColor))
     static let settingsWindow = Color(nsColor: SettingsPalette.window)
     static let settingsHairline = Color(nsColor: SettingsPalette.hairline)
 }
@@ -128,7 +131,7 @@ struct SettingsHeader: View {
     let text: String
     init(_ text: String) { self.text = text }
     var body: some View {
-        Text(L10n.lookup(text)).font(.heading(11)).foregroundStyle(.secondary)
+        Text(L10n.lookup(text)).font(.heading(ForkIdentity.wearsItsLook ? BlasLook.Size.label : 11)).foregroundStyle(ForkIdentity.wearsItsLook ? .primary : .secondary)
             .padding(.leading, SettingsMetrics.cardRowInset)
             .padding(.bottom, 6)
             .settingsSearchTarget(text)
@@ -140,7 +143,7 @@ struct SettingsFootnote: View {
     let text: String
     init(_ text: String) { self.text = text }
     var body: some View {
-        Text(L10n.lookup(text)).font(.system(size: 11)).foregroundStyle(.secondary)
+        Text(L10n.lookup(text)).font(.system(size: 11)).foregroundStyle(.settingsMuted)
             .padding(.leading, SettingsMetrics.cardRowInset)
             .padding(.top, 6)
             .fixedSize(horizontal: false, vertical: true)
@@ -160,12 +163,19 @@ struct SettingsPictureFrame<Content: View>: View {
     static var height: CGFloat { 62 }
     @ViewBuilder let content: Content
     var body: some View {
-        content
-            .frame(width: 88, height: 56)
-            .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
-            .padding(3)
-            .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.white))
-            .accessibilityHidden(true)
+        let picture = content.frame(width: 88, height: 56)
+        if ForkIdentity.wearsItsLook {
+            // A plate with a thin edge, over the line under the row, in the room the white frame takes.
+            picture.clipped().overlay { Rectangle().strokeBorder(.blas(.rule), lineWidth: 1) }
+                .padding(.vertical, 3).padding(.trailing, 6)
+                .accessibilityHidden(true)
+        } else {
+            picture
+                .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
+                .padding(3)
+                .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.white))
+                .accessibilityHidden(true)
+        }
     }
 }
 
@@ -208,7 +218,7 @@ struct SettingsFeatureRow<Picture: View, Trailing: View, Below: View>: View {
                 VStack(alignment: .leading, spacing: hasPicture ? 4 : 2) {
                     Text(L10n.lookup(title)).font(.system(size: 13))
                     detail
-                        .font(.system(size: 11)).foregroundStyle(.secondary)
+                        .font(.system(size: 11)).foregroundStyle(.settingsMuted)
                         .fixedSize(horizontal: false, vertical: true)
                         .settingsRowHeight(size, \.detail)
                 }
@@ -490,6 +500,22 @@ struct SettingsScallopedBand: Shape {
     }
 }
 
+/// A 20 pt coloured tile with a glyph. In this fork's look the glyph alone, in ink on a thin square.
+struct SettingsTile: View {
+    let symbol: String
+    let color: Color
+
+    var body: some View {
+        let glyph = Image(systemName: symbol).font(.system(size: 10, weight: .semibold))
+        if ForkIdentity.wearsItsLook {
+            glyph.foregroundStyle(.blas(.ink)).frame(width: 20, height: 20).overlay { Rectangle().strokeBorder(.blas(.rule), lineWidth: 1) }
+        } else {
+            glyph.foregroundStyle(.white).frame(width: 20, height: 20)
+                .background(RoundedRectangle(cornerRadius: 5, style: .continuous).fill(color))
+        }
+    }
+}
+
 /// A row of Arc's Advanced tab: a 20 pt coloured tile with its glyph, the name, the switch.
 struct SettingsTileRow: View {
     enum Tile {
@@ -519,9 +545,7 @@ struct SettingsTileRow: View {
     var body: some View {
         SettingsCardRow {
             HStack(spacing: 10) {
-                Image(systemName: symbol).font(.system(size: 10, weight: .semibold)).foregroundStyle(.white)
-                    .frame(width: 20, height: 20)
-                    .background(RoundedRectangle(cornerRadius: 5, style: .continuous).fill(tile.color))
+                SettingsTile(symbol: symbol, color: tile.color)
                 Text(L10n.lookup(title)).font(.system(size: 13))
             }
         } trailing: {
@@ -579,7 +603,7 @@ struct SettingsPointsSlider: View {
                 .frame(width: 120)
             Text("\(Int(enabled ? clamp(value) : disabledValue ?? clamp(value)))\(unit == "pt" ? " pt" : unit)")
                 .font(.system(size: 11).monospacedDigit())
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.settingsMuted)
                 .frame(width: 32, alignment: .trailing)
         }
         .accessibilityElement(children: .combine)

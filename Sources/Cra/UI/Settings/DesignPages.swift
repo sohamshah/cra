@@ -265,7 +265,7 @@ struct DesignSidebarPage: View {
     private func sliderLine<Slider: View>(_ name: String, @ViewBuilder slider: () -> Slider) -> some View {
         HStack(spacing: 6) {
             // The name keeps its own width, so the slider beside it gives way, not the word ("Corner" over "s").
-            Text(name).font(.system(size: 11)).foregroundStyle(.secondary)
+            Text(name).font(.system(size: 11)).foregroundStyle(.settingsMuted)
                 .fixedSize(horizontal: true, vertical: false)
                 .settingsLabelLines(name, fontSize: 11)
             slider()
@@ -325,7 +325,7 @@ struct DesignPagesPage: View {
                 }
             }
             .sheet(isPresented: $showsKeptLightSites) {
-                KeepActiveSitesView(list: \.lightWebsiteList, copy: .keptLight).environment(store)
+                KeepActiveSitesView(list: \.lightWebsiteList, copy: .keptLight).environment(store).settingsSheet()
             }
 
             // Arc's Advanced ▸ the third card's last two switches, beside the pages they reach.
@@ -410,7 +410,7 @@ struct DesignCommandBarPage: View {
             }
             .padding(.top, 20)
         }
-        .sheet(isPresented: $showsQuickActions) { QuickActionsView().environment(store) }
+        .sheet(isPresented: $showsQuickActions) { QuickActionsView().environment(store).settingsSheet() }
     }
 }
 
@@ -428,7 +428,7 @@ private struct PageEdgesSlider: View {
                 .frame(width: 120)
             Text(PageEdges.label(settings))
                 .font(.system(size: 11).monospacedDigit())
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.settingsMuted)
                 .frame(width: 66, alignment: .trailing)
         }
         .accessibilityElement(children: .combine)

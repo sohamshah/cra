@@ -43,7 +43,7 @@ struct ProfilesPane: View {
     private func list(current: UUID?) -> some View {
         let name = store.profileName(current)
         return VStack(spacing: 0) {
-            Text(L10n.tr("Your Profiles")).font(.heading(13, .semibold)).foregroundStyle(.secondary)
+            Text(L10n.tr("Your Profiles")).font(.heading(13, .semibold)).foregroundStyle(.settingsMuted)
                 .padding(.leading, 12)
                 .frame(maxWidth: .infinity, minHeight: 28, alignment: .leading)
             Rectangle().fill(Color.settingsHairline).frame(height: 1)
@@ -80,12 +80,13 @@ struct ProfilesPane: View {
             HStack {
                 Text(name).font(.system(size: 13)).lineLimit(1)
                 Spacer(minLength: 8)
-                Text(L10n.plural("%lld Spaces", count)).font(.system(size: 11)).foregroundStyle(.secondary)
+                Text(L10n.plural("%lld Spaces", count)).font(.system(size: 11)).foregroundStyle(.settingsMuted)
             }
             .padding(.horizontal, 12)
             .frame(height: 40)
-            .background(RoundedRectangle(cornerRadius: 6, style: .continuous)
+            .background(RoundedRectangle(cornerRadius: BlasLook.corner(6), style: .continuous)
                 .fill(isCurrent ? Color(nsColor: SettingsPalette.selectedRow) : Color.clear))
+            .overlay(alignment: .leading) { if ForkIdentity.wearsItsLook, isCurrent { Rectangle().fill(.blas(.accent)).frame(width: 2) } }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -152,7 +153,7 @@ struct ProfilesPane: View {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(L10n.tr("Ask to clean up tabs")).font(.system(size: Design.TypeSize.body))
                             Text(L10n.tr("A card in the sidebar, when 10 tabs of a Space are a day old"))
-                                .font(.system(size: Design.TypeSize.caption)).foregroundStyle(.secondary)
+                                .font(.system(size: Design.TypeSize.caption)).foregroundStyle(.settingsMuted)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                     } trailing: {
@@ -209,9 +210,13 @@ struct ProfilesPane: View {
     private func dataRow(_ page: (title: String, symbol: String, color: Color, url: String), profileID: UUID?) -> some View {
         Button { actions.openProfilePage(page.url, profileID) } label: {
             HStack(spacing: 10) {
-                Image(systemName: page.symbol).font(.system(size: 12)).foregroundStyle(.white)
-                    .frame(width: 24, height: 24)
-                    .background(RoundedRectangle(cornerRadius: 5.5, style: .continuous).fill(page.color))
+                if ForkIdentity.wearsItsLook {
+                    SettingsTile(symbol: page.symbol, color: page.color)
+                } else {
+                    Image(systemName: page.symbol).font(.system(size: 12)).foregroundStyle(.white)
+                        .frame(width: 24, height: 24)
+                        .background(RoundedRectangle(cornerRadius: 5.5, style: .continuous).fill(page.color))
+                }
                 Text(page.title).font(.system(size: 13))
                 Spacer(minLength: 8)
                 Image(systemName: "arrow.right").font(.system(size: 11)).foregroundStyle(Color.settingsAccent)
@@ -281,7 +286,7 @@ struct ProfilesPane: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(L10n.tr("Website languages")).font(.system(size: 13))
                 Text(summary.isEmpty ? L10n.tr("Chromium’s default languages") : summary)
-                    .font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1)
+                    .font(.system(size: 11)).foregroundStyle(.settingsMuted).lineLimit(1)
                     .help(summary)
             }
         } trailing: {
@@ -304,7 +309,7 @@ struct ProfilesPane: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(L10n.tr("Check spelling while typing")).font(.system(size: 13))
                 Text(L10n.tr("Underlines misspelled words in text fields, in the website languages above."))
-                    .font(.system(size: 11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    .font(.system(size: 11)).foregroundStyle(.settingsMuted).fixedSize(horizontal: false, vertical: true)
             }
         } trailing: {
             Toggle(L10n.tr("Check spelling while typing"), isOn: on).settingsSwitch().labelsHidden()

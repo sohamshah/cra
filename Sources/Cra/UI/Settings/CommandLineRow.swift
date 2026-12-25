@@ -17,7 +17,7 @@ struct CommandLineRow: View {
             if let report {
                 Text(report.message)
                     .font(.system(size: 11))
-                    .foregroundStyle(report.ok ? Color.secondary : Color.red)
+                    .foregroundStyle(report.ok ? Color.settingsMuted : Color.settingsProblem)
                     .fixedSize(horizontal: false, vertical: true)
                     .textSelection(.enabled)
             }

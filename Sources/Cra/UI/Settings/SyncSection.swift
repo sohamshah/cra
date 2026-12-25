@@ -15,7 +15,7 @@ struct SyncSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) { content }
-            .sheet(isPresented: $showsDetails) { CloudSyncDetailsSheet { showsDetails = false }.environment(sync) }
+            .sheet(isPresented: $showsDetails) { CloudSyncDetailsSheet { showsDetails = false }.environment(sync).settingsSheet() }
             .alert(L10n.tr("Use the sidebar from your other Mac?"), isPresented: Binding(get: { sync.pendingChoice != nil }, set: { _ in })) {
                 Button(L10n.tr("Use That Sidebar")) { sync.useRemote() }
                 Button(L10n.tr("Replace It with This Mac’s")) { sync.useLocal() }
@@ -59,7 +59,7 @@ struct SyncSection: View {
             }) {
                 // Wraps like the detail above it: one line cut "The signed rele…" at the window's width.
                 if let note = sync.cloudKitSwitch.note {
-                    Text(note).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    Text(note).foregroundStyle(.settingsMuted).fixedSize(horizontal: false, vertical: true)
                 }
             }
             if case .folder(let path)? = sync.location {
@@ -68,7 +68,7 @@ struct SyncSection: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(L10n.tr("Sync folder")).font(.system(size: 13))
                         Text((path as NSString).abbreviatingWithTildeInPath)
-                            .font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                            .font(.system(size: 11)).foregroundStyle(.settingsMuted).lineLimit(1).truncationMode(.middle)
                     }
                 } trailing: {
                     Button(L10n.tr("Stop Syncing")) { sync.disable() }
@@ -84,10 +84,10 @@ struct SyncSection: View {
             if sync.location != nil {
                 SettingsCardDivider()
                 SettingsCardRow {
-                    Text(status).font(.system(size: 13)).foregroundStyle(sync.error == nil ? .secondary : Color.red)
+                    Text(status).font(.system(size: 13)).foregroundStyle(sync.error == nil ? Color.settingsMuted : Color.settingsProblem)
                 } trailing: {
                     if !sync.otherDevices.isEmpty {
-                        Text(L10n.tr("Also on \(sync.otherDevices.joined(separator: ", "))")).font(.system(size: 13)).foregroundStyle(.secondary)
+                        Text(L10n.tr("Also on \(sync.otherDevices.joined(separator: ", "))")).font(.system(size: 13)).foregroundStyle(.settingsMuted)
                     }
                     // CloudKit: what the rounds did, Copy Report and Fetch Everything Again (#1670).
                     if sync.cloud != nil, sync.location == .iCloud {

@@ -23,7 +23,7 @@ struct AirTrafficControlView: View {
                     Image(systemName: "xmark").font(.system(size: 15, weight: .light)).frame(width: 32, height: 32).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.settingsMuted)
                 .help(L10n.tr("Close"))
                 .keyboardShortcut(.cancelAction)
                 .padding(.leading, 24)
@@ -64,7 +64,7 @@ struct AirTrafficControlView: View {
             .overlay {
                 if store.settings.linkRoutes.isEmpty {
                     Text(L10n.tr("Add a route to open matching links from other apps in a chosen space."))
-                        .font(.system(size: 12)).foregroundStyle(.secondary)
+                        .font(.system(size: 12)).foregroundStyle(.settingsMuted)
                         .multilineTextAlignment(.center)
                         .frame(maxWidth: 300)
                 }
@@ -90,13 +90,13 @@ struct AirTrafficControlView: View {
                 .labelsHidden()
                 .frame(width: 110)
                 TextField(L10n.tr("URL"), text: binding(id, \.text), prompt: Text("crabrowser.app"))
-                    .textFieldStyle(.roundedBorder)
+                    .settingsField()
                     .focused($focusedRoute, equals: id)
                     .frame(width: 210)
                 Button { removeRoute(id) } label: {
                     Image(systemName: "minus.circle.fill").font(.system(size: 13))
                         .symbolRenderingMode(.palette)
-                        .foregroundStyle(.background, .secondary)
+                        .foregroundStyle(.background, .settingsMuted)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(L10n.tr("Remove"))
@@ -202,6 +202,6 @@ private struct RouteLabelStyle: LabelStyle {
             configuration.icon.font(.system(size: 12))
             configuration.title.font(.system(size: 13))
         }
-        .foregroundStyle(.secondary)
+        .foregroundStyle(.settingsMuted)
     }
 }

@@ -35,15 +35,15 @@ struct NotifyMeWatchList: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(PageWatchStatus.name(watch)).font(.system(size: 13)).lineLimit(1).truncationMode(.tail)
                 Text("\(PageWatchStatus.lookFor(watch)) · \(watch.interval.title)")
-                    .font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(2)
+                    .font(.system(size: 11)).foregroundStyle(.settingsMuted).lineLimit(2)
                 if checking {
                     HStack(spacing: 5) {
                         ProgressView().controlSize(.small).scaleEffect(0.6).frame(width: 12, height: 12)
-                        Text(L10n.tr("Checking…")).font(.system(size: 11)).foregroundStyle(.secondary)
+                        Text(L10n.tr("Checking…")).font(.system(size: 11)).foregroundStyle(.settingsMuted)
                     }
                 } else {
                     Text(PageWatchStatus.line(for: watch, now: now))
-                        .font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(3)
+                        .font(.system(size: 11)).foregroundStyle(.settingsMuted).lineLimit(3)
                 }
             }
             .accessibilityElement(children: .combine)
@@ -65,12 +65,12 @@ struct NotifyMeWatchList: View {
         VStack(alignment: .leading, spacing: 8) {
             Text(PageWatchStatus.name(watch)).font(.system(size: 13)).lineLimit(1).truncationMode(.tail)
             TextField(L10n.tr("What should Cra look for?"), text: $draftLookFor)
-                .textFieldStyle(.roundedBorder)
+                .settingsField()
                 .onChange(of: draftLookFor) { _, text in
                     if text.count > PageWatch.maximumLookForLength { draftLookFor = String(text.prefix(PageWatch.maximumLookForLength)) }
                 }
                 .onSubmit { save(watch) }
-            Text(L10n.tr("Leave empty to be told about any change.")).font(.system(size: 11)).foregroundStyle(.secondary)
+            Text(L10n.tr("Leave empty to be told about any change.")).font(.system(size: 11)).foregroundStyle(.settingsMuted)
             HStack(spacing: 8) {
                 Picker(L10n.tr("Frequency"), selection: $draftInterval) {
                     ForEach(PageWatchInterval.allCases, id: \.self) { Text($0.title).tag($0) }
@@ -78,7 +78,7 @@ struct NotifyMeWatchList: View {
                 .labelsHidden().fixedSize()
                 Spacer(minLength: 8)
                 Button(L10n.tr("Cancel")) { editing = nil }
-                Button(L10n.tr("Done")) { save(watch) }.keyboardShortcut(.defaultAction)
+                Button(L10n.tr("Done")) { save(watch) }.keyboardShortcut(.defaultAction).settingsMainButton()
             }
         }
         .controlSize(.small)

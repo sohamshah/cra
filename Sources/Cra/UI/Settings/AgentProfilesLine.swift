@@ -53,7 +53,7 @@ struct AllProfilesMark: View {
     var body: some View {
         ZStack {
             ForEach(0..<3) { i in
-                Circle().fill([Color(hex: "#8389FF"), Color(hex: "#FF8A65"), Color(hex: "#4DB6AC")][i])
+                Circle().fill([Color.look(.engraving, Color(hex: "#8389FF")), .look(.focalFill, Color(hex: "#FF8A65")), .look(.muted, Color(hex: "#4DB6AC"))][i])
                     .overlay(Circle().strokeBorder(Color(nsColor: SettingsPalette.card), lineWidth: 1.5))
                     .frame(width: size * 0.62, height: size * 0.62)
                     .offset(x: CGFloat(i - 1) * size * 0.22)
@@ -70,8 +70,8 @@ struct AgentProfilesLine: View {
     let model: AgentProfilesModel
     var body: some View {
         HStack(spacing: 8) {
-            Image(systemName: "person.2.fill").font(.system(size: 11)).foregroundStyle(.secondary)
-            Text(L10n.tr("Profiles:")).font(.system(size: 12)).foregroundStyle(.secondary)
+            Image(systemName: "person.2.fill").font(.system(size: 11)).foregroundStyle(.settingsMuted)
+            Text(L10n.tr("Profiles:")).font(.system(size: 12)).foregroundStyle(.settingsMuted)
             HStack(spacing: -6) {
                 if model.limited {
                     ForEach(model.ids.filter(model.allows), id: \.self) { id in

@@ -14,9 +14,9 @@ struct FilterListGroupCard<Rows: View>: View {
                 SettingsCardRow {
                     Text(title).fontWeight(.medium)
                 } trailing: {
-                    Text(summary).foregroundStyle(.secondary).monospacedDigit()
+                    Text(summary).foregroundStyle(.settingsMuted).monospacedDigit()
                     Image(systemName: isExpanded ? "chevron.down" : "chevron.forward")
-                        .font(.caption).foregroundStyle(.secondary).accessibilityHidden(true)
+                        .font(.caption).foregroundStyle(.settingsMuted).accessibilityHidden(true)
                 }
                 .contentShape(Rectangle())
             }

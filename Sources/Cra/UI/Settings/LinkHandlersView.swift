@@ -25,14 +25,14 @@ struct LinkHandlersView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(L10n.tr("Websites that open links")).font(.heading(13, .bold))
                     Text(L10n.tr("Sites you let open email and other links, instead of an app on your Mac."))
-                        .font(.system(size: 11)).foregroundStyle(.secondary)
+                        .font(.system(size: 11)).foregroundStyle(.settingsMuted)
                 }
                 Spacer(minLength: 8)
                 Button { dismiss() } label: {
                     Image(systemName: "xmark").font(.system(size: 15, weight: .light)).frame(width: 32, height: 32).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.settingsMuted)
                 .help(L10n.tr("Close"))
                 .keyboardShortcut(.cancelAction)
                 .padding(.leading, 24)
@@ -43,7 +43,7 @@ struct LinkHandlersView: View {
             list
             Divider()
             Text(L10n.tr("A site asks when you visit it, as Gmail does for email links. Allowing it also makes Cra your Mac’s app for those links. The same list is at chrome://settings/handlers."))
-                .font(.system(size: 11)).foregroundStyle(.secondary)
+                .font(.system(size: 11)).foregroundStyle(.settingsMuted)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.vertical, 14)
@@ -59,7 +59,7 @@ struct LinkHandlersView: View {
                 ForEach(groups) { group in
                     VStack(alignment: .leading, spacing: 10) {
                         if groups.count > 1 {
-                            Text(group.name).font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary)
+                            Text(group.name).font(.system(size: 11, weight: .semibold)).foregroundStyle(.settingsMuted)
                         }
                         ForEach(group.sites) { site in row(site, in: group) }
                     }
@@ -72,7 +72,7 @@ struct LinkHandlersView: View {
         .overlay {
             if groups.isEmpty {
                 Text(L10n.tr("When a website like Gmail asks to open email links and you allow it, it’s listed here."))
-                    .font(.system(size: 12)).foregroundStyle(.secondary)
+                    .font(.system(size: 12)).foregroundStyle(.settingsMuted)
                     .multilineTextAlignment(.center)
                     .frame(maxWidth: 300)
             }
@@ -82,17 +82,17 @@ struct LinkHandlersView: View {
 
     private func row(_ site: LinkHandlerSites.Site, in group: Group) -> some View {
         HStack(spacing: 10) {
-            Image(systemName: Self.symbol(for: site.scheme)).font(.system(size: 13)).foregroundStyle(.secondary)
+            Image(systemName: Self.symbol(for: site.scheme)).font(.system(size: 13)).foregroundStyle(.settingsMuted)
                 .frame(width: 18)
             VStack(alignment: .leading, spacing: 1) {
                 Text(site.host).font(.system(size: 13))
-                Text(site.detail).font(.system(size: 11)).foregroundStyle(.secondary)
+                Text(site.detail).font(.system(size: 11)).foregroundStyle(.settingsMuted)
             }
             Spacer(minLength: 8)
             Button { remove(site, in: group) } label: {
                 Image(systemName: "minus.circle.fill").font(.system(size: 13))
                     .symbolRenderingMode(.palette)
-                    .foregroundStyle(.background, .secondary)
+                    .foregroundStyle(.background, .settingsMuted)
             }
             .buttonStyle(.plain)
             .help(site.blocked ? L10n.tr("Let it ask again") : L10n.tr("Stop it opening these links"))

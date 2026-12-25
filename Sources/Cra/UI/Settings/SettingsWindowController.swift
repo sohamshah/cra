@@ -284,6 +284,7 @@ struct SettingsRoot: View {
             .frame(height: SettingsMetrics.tabBarTop + SettingsMetrics.tabBarHeight, alignment: .top)
             // macOS 27's toolbar: the bar a step lighter than the page (#2158); none before.
             .background(barTone)
+            .zIndex(1)
             Rectangle().fill(Color(nsColor: SettingsPalette.tabLine)).frame(height: 1)
             Group {
                 if nav.searching {
@@ -304,12 +305,12 @@ struct SettingsRoot: View {
             .clipped()
         }
         .background(Color.settingsWindow)
-        .headingButtons()
+        .settingsLook()
         .environment(\.settingsHighlight, nav.highlight)
         // Arc's title, the tab's name, centred and dimmed in the title bar (the system's would sit beside the buttons).
         .overlay(alignment: .top) {
             Text(nav.searching ? L10n.tr("Search Settings") : nav.tab.title(fullName: store.memberFullName))
-                .font(.heading(13, .bold)).foregroundStyle(.secondary)
+                .font(.heading(13, .bold)).foregroundStyle(.settingsMuted)
                 .frame(height: 28)
                 .allowsHitTesting(false)
         }
@@ -318,7 +319,7 @@ struct SettingsRoot: View {
         .overlay(alignment: .topTrailing) {
             Button { nav.searching ? nav.endSearch() : nav.startSearch() } label: {
                 Image(systemName: "magnifyingglass").font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(nav.searching ? Color.settingsAccent : Color.secondary)
+                    .foregroundStyle(nav.searching ? Color.settingsAccent : Color.settingsMuted)
                     .frame(width: 28, height: 28)
                     .contentShape(Rectangle())
             }
@@ -329,7 +330,7 @@ struct SettingsRoot: View {
             .padding(.trailing, 8)
         }
         .ignoresSafeArea(.container, edges: .top)
-        .sheet(isPresented: $nav.quickActions) { QuickActionsView().environment(store) }
+        .sheet(isPresented: $nav.quickActions) { QuickActionsView().environment(store).settingsSheet() }
         .onChange(of: nav.tab) { _, tab in titleChanged(tab) }
         // A name chosen on the first tab's card renames that tab, and the window's title with it (Discussion #1585).
         .onChange(of: store.settings.memberName) { _, _ in titleChanged(nav.tab) }
@@ -373,16 +374,24 @@ private struct SettingsPageList: View {
     let nav: SettingsNavigation
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            ForEach(nav.tab.pages) { page in
-                SettingsPageButton(page: page, selected: nav.page == page) { nav.show(SettingsPlace(page)) }
+        VStack(alignment: .leading, spacing: ForkIdentity.wearsItsLook ? 0 : 2) {
+            if ForkIdentity.wearsItsLook {
+                BlasRule()
+                ForEach(nav.tab.pages) { page in
+                    SettingsRailRow(title: page.title, selected: nav.page == page) { nav.show(SettingsPlace(page)) }
+                }
+            } else {
+                ForEach(nav.tab.pages) { page in
+                    SettingsPageButton(page: page, selected: nav.page == page) { nav.show(SettingsPlace(page)) }
+                }
             }
             Spacer(minLength: 0)
         }
-        .padding(.horizontal, 10)
+        .padding(.horizontal, ForkIdentity.wearsItsLook ? 15 : 10)
         .padding(.top, SettingsMetrics.paneTop - 4)
         .frame(width: SettingsMetrics.pageListWidth)
         .frame(maxHeight: .infinity, alignment: .top)
+        .background(Color.look(.surface, .clear))
     }
 }
 
@@ -416,6 +425,7 @@ private struct SettingsPageButton: View {
 
 extension SettingsRoot {
     private var barTone: Color {
+        if ForkIdentity.wearsItsLook { return .blas(.surface) }
         let look = SettingsTabLookSetting.shared.look
         return scheme == .dark ? .white.opacity(look.barLiftDark) : .black.opacity(look.barShadeLight)
     }
@@ -451,7 +461,7 @@ private struct SettingsTabButton: View {
                     .frame(height: 24)
                 Text(tab.title(fullName: store.memberFullName)).font(.heading(12))
             }
-            .foregroundStyle(selected ? Color.settingsAccent : Color.secondary)
+            .foregroundStyle(selected ? Color.settingsAccent : Color.settingsMuted)
             .padding(.horizontal, 5.5)
             .frame(minWidth: SettingsMetrics.tabMinWidth, minHeight: SettingsMetrics.tabPillHeight)
             .modifier(SettingsSelectedTab(selected: selected, glass: SettingsTabLookSetting.shared.look.glassPill,
@@ -472,7 +482,9 @@ private struct SettingsSelectedTab: ViewModifier {
 
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: SettingsMetrics.tabCorner, style: .continuous)
-        if selected, glass, #available(macOS 26, *) {
+        if ForkIdentity.wearsItsLook {
+            content.modifier(SettingsCutTab(selected: selected))
+        } else if selected, glass, #available(macOS 26, *) {
             // Dark used to draw Arc's measured pill (pillFillDark/pillRimDark) instead of the real glass Light gets;
             // use the same system effect in both appearances (#2158).
             content
@@ -501,7 +513,7 @@ private struct SettingsSearchField: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+            Image(systemName: "magnifyingglass").foregroundStyle(.settingsMuted)
             TextField(L10n.tr("Search every setting"), text: $nav.query)
                 .textFieldStyle(.plain)
                 .font(.system(size: 13))
@@ -511,7 +523,7 @@ private struct SettingsSearchField: View {
                 .onKeyPress(.upArrow) { nav.moveSelection(-1); return .handled }
                 .onExitCommand { nav.endSearch() }
             if !nav.query.isEmpty {
-                Button { nav.query = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary) }
+                Button { nav.query = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.settingsMuted) }
                     .buttonStyle(.plain)
                     .accessibilityLabel(L10n.tr("Clear"))
             }
@@ -589,7 +601,7 @@ private struct SettingsSearchResults: View {
     }
 
     private func hint(_ text: String) -> some View {
-        Text(text).font(.system(size: 13)).foregroundStyle(.secondary)
+        Text(text).font(.system(size: 13)).foregroundStyle(.settingsMuted)
             .frame(maxWidth: .infinity, alignment: .center)
             .padding(.top, 40)
     }
@@ -610,9 +622,9 @@ private struct SettingsSearchRow: View {
                     .frame(width: 22, height: 18)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(L10n.lookup(entry.title)).font(.system(size: 13))
-                    Text(place).font(.system(size: 11)).foregroundStyle(.secondary)
+                    Text(place).font(.system(size: 11)).foregroundStyle(.settingsMuted)
                     if !entry.detail.isEmpty {
-                        Text(L10n.lookup(entry.detail)).font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(2)
+                        Text(L10n.lookup(entry.detail)).font(.system(size: 11)).foregroundStyle(.settingsMuted).lineLimit(2)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)

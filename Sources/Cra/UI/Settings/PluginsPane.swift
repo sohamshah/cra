@@ -13,7 +13,7 @@ struct PluginsPane: View {
             SettingsCard {
                 if registry.packages.isEmpty {
                     SettingsCardRow {
-                        Text(L10n.tr("No plugins installed.")).font(.system(size: 13)).foregroundStyle(.secondary)
+                        Text(L10n.tr("No plugins installed.")).font(.system(size: 13)).foregroundStyle(.settingsMuted)
                     } trailing: { EmptyView() }
                 }
                 ForEach(Array(registry.packages.sorted { $0.manifest.name < $1.manifest.name }.enumerated()), id: \.element.manifest.id) { index, package in
@@ -22,7 +22,7 @@ struct PluginsPane: View {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("\(package.manifest.name) \(package.manifest.version)").font(.system(size: 13))
                             Text(registry.isBundled(package) ? L10n.tr("Built-in") : L10n.tr("Installed plugin"))
-                                .font(.system(size: 11)).foregroundStyle(.secondary)
+                                .font(.system(size: 11)).foregroundStyle(.settingsMuted)
                         }
                     } trailing: {
                         HStack(spacing: 12) {
@@ -48,9 +48,9 @@ struct PluginsPane: View {
                 }
             }.padding(.top, 7.5)
             SettingsFootnote("Create folders from the sidebar’s Live Folders menu. Disabling or removing a plugin keeps its existing folders and tabs.")
-            if let error { SettingsFootnote(error).foregroundStyle(.red) }
+            if let error { SettingsFootnote(error).foregroundStyle(Color.settingsProblem) }
             ForEach(Array(registry.failures.enumerated()), id: \.offset) { _, message in
-                SettingsFootnote(message).foregroundStyle(.red)
+                SettingsFootnote(message).foregroundStyle(Color.settingsProblem)
             }
         }
         .disabled(registry.reloading || preparing)

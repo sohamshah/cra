@@ -18,20 +18,25 @@ struct AgentsPane: View {
         let on = server.enabled
         let allowed = server.agents.filter(\.allowed)
         return HStack(alignment: .center, spacing: 16) {
-            ZStack {
-                Circle().fill(on ? Color.green.opacity(0.18) : Color.primary.opacity(0.07)).frame(width: 64, height: 64)
-                ArtAgentFace(size: 34, fill: on ? Color(red: 0.11, green: 0.11, blue: 0.12) : Color.gray, rim: .white)
-                    .offset(x: 2, y: 1)
+            if ForkIdentity.wearsItsLook {
+                ArtAgentFace(size: 30, fill: on ? .blas(.accent) : .blas(.controlLine), eyes: .blas(.paper), rim: nil)
+                    .frame(width: 60, height: 60).background(.blas(.surface)).overlay { Rectangle().strokeBorder(.blas(.rule), lineWidth: 1) }
+            } else {
+                ZStack {
+                    Circle().fill(on ? Color.green.opacity(0.18) : Color.primary.opacity(0.07)).frame(width: 64, height: 64)
+                    ArtAgentFace(size: 34, fill: on ? Color(red: 0.11, green: 0.11, blue: 0.12) : Color.gray, rim: .white)
+                        .offset(x: 2, y: 1)
+                }
             }
             VStack(alignment: .leading, spacing: 3) {
                 Text(on ? L10n.tr("Agents can use Cra") : L10n.tr("Agents can’t use Cra yet")).font(.heading(17, .semibold))
                 if let failure = server.listening.failure {
                     // Why the server couldn't listen, as the switch row used to show it.
-                    Text(failure).font(.system(size: 12)).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
+                    Text(failure).font(.system(size: 12)).foregroundStyle(Color.settingsProblem).fixedSize(horizontal: false, vertical: true)
                 } else {
                     Text(on ? ((allowed.isEmpty && !server.approvesAgents) ? L10n.tr("Pick your agent below, then ask it to do something in Cra.") : server.lastTool.isEmpty ? L10n.tr("Last tool: none yet") : L10n.tr("Last tool: \(server.lastTool)"))
                             : L10n.tr("Pick your agent below and Cra turns this on."))
-                        .font(.system(size: 12)).foregroundStyle(.secondary)
+                        .font(.system(size: 12)).foregroundStyle(.settingsMuted)
                 }
                 AgentProfilesLine(model: AgentProfilesModel(store: store, server: server)).padding(.top, 3)
                     .settingsSearchTarget("Profiles agents can access")
@@ -43,7 +48,7 @@ struct AgentsPane: View {
                             agentPill { ArtAgentFace(size: 10, rim: nil); Text(name) }
                         }
                         if card.more > 0 {
-                            agentPill { Text(L10n.tr("+\(card.more) more")).foregroundStyle(.secondary) }
+                            agentPill { Text(L10n.tr("+\(card.more) more")).foregroundStyle(.settingsMuted) }
                                 .help(L10n.tr("Every agent you answered is listed under Agents that asked."))
                         }
                     }
@@ -55,17 +60,17 @@ struct AgentsPane: View {
                 .toggleStyle(.switch).labelsHidden().padding(.trailing, 6)
         }
         .padding(16)
-        .background(RoundedRectangle(cornerRadius: 12, style: .continuous)
-            .fill(on ? Color.green.opacity(0.06) : Color(nsColor: SettingsPalette.card)))
-        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous)
-            .strokeBorder(on ? Color.green.opacity(0.35) : Color.settingsHairline, lineWidth: 1))
+        .background(RoundedRectangle(cornerRadius: BlasLook.corner(12), style: .continuous)
+            .fill(on ? Color.look(.paper, .green.opacity(0.06)) : Color(nsColor: SettingsPalette.card)))
+        .overlay(RoundedRectangle(cornerRadius: BlasLook.corner(12), style: .continuous)
+            .strokeBorder(on ? Color.look(.accent, .green.opacity(0.35)) : Color.settingsHairline, lineWidth: 1))
     }
 
     private var guide: some View {
         HStack {
             Spacer()
             Button(L10n.tr("How agents use Cra")) { actions.openURL(AgentsPane.guide) }
-                .buttonStyle(.link)
+                .settingsLinkButton()
                 .font(.system(size: 11))
         }
         .padding(.top, 14)
@@ -113,7 +118,7 @@ struct AgentsPane: View {
             .lineLimit(1)
             .fixedSize()
             .padding(.horizontal, 7).padding(.vertical, 3)
-            .background(Capsule().fill(Color.primary.opacity(0.07)))
+            .background(ArtBar().fill(Color.look(.surface, .primary.opacity(0.07))))
     }
 
     /// What a limited choice of profiles agents can access means (Discussion #1183), under the card whose Profiles line

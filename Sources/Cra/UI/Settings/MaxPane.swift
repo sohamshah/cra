@@ -28,22 +28,26 @@ struct MaxPane: View {
                     SettingsCard {
                         SettingsCardRow {
                             HStack(spacing: 10) {
-                                Image(systemName: MaxPane.glyph).font(.system(size: 11, weight: .semibold)).foregroundStyle(.white)
-                                    .frame(width: 24, height: 24)
-                                    .background(RoundedRectangle(cornerRadius: 5.5, style: .continuous).fill(Color(.sRGB, red: 0.22, green: 0.24, blue: 1)))
+                                if ForkIdentity.wearsItsLook {
+                                    SettingsTile(symbol: MaxPane.glyph, color: .clear)
+                                } else {
+                                    Image(systemName: MaxPane.glyph).font(.system(size: 11, weight: .semibold)).foregroundStyle(.white)
+                                        .frame(width: 24, height: 24)
+                                        .background(RoundedRectangle(cornerRadius: 5.5, style: .continuous).fill(Color(.sRGB, red: 0.22, green: 0.24, blue: 1)))
+                                }
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(L10n.tr("Enable Max")).font(.system(size: 13))
                                     // Why the button and the switches below stay greyed, where they are pressed (#1964).
                                     if let reason = MaxMasterSwitch.reason(service.status) {
                                         Text(reason)
-                                            .font(.system(size: 11)).foregroundStyle(.secondary)
+                                            .font(.system(size: 11)).foregroundStyle(.settingsMuted)
                                             .fixedSize(horizontal: false, vertical: true)
                                             .maxReasonProbe(reason)
                                         if service.status.canOpenSettings {
                                             Button { service.openSystemSettings() } label: {
                                                 Text(L10n.tr("Turn on Apple Intelligence in System Settings")).font(.system(size: 11)).underline()
                                             }
-                                            .buttonStyle(.link)
+                                            .settingsLinkButton()
                                         }
                                     }
                                 }
@@ -64,7 +68,7 @@ struct MaxPane: View {
                                 store.settings.chatGPTInCommandBar = on
                                 store.settings.notifyMe = on
                             }
-                            .buttonStyle(.borderedProminent)
+                            .settingsMainButton(prominent: true)
                             .tint(MaxMasterSwitch.isEmphasised(features) ? Color(.sRGB, red: 0.2, green: 0.22, blue: 0.98) : .gray)
                             .disabled(!available)
                         }
@@ -142,7 +146,7 @@ struct MaxPane: View {
                 } below: {
                     if store.settings.notifyMe, notifier.permission == .denied {
                         Text(L10n.tr("Notifications for Cra are turned off in System Settings, so matches will show in Cra only."))
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(.settingsMuted)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
@@ -196,21 +200,21 @@ private struct MaxFooter: View {
         VStack(spacing: 3) {
             if let footnote = MaxMasterSwitch.footnote(status) {
                 Text(footnote)
-                    .font(.system(size: 12)).foregroundStyle(.secondary)
+                    .font(.system(size: 12)).foregroundStyle(.settingsMuted)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
             }
             // The searches Instant Links makes are the one thing that leaves the Mac.
             if status == .available, instantLinks {
                 Text(L10n.tr("Instant Links sends what it searches for to your search engine, as a search would."))
-                    .font(.system(size: 12)).foregroundStyle(.secondary)
+                    .font(.system(size: 12)).foregroundStyle(.settingsMuted)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
             }
             // Arc says Max sends data to its AI partners; here only what you ask ChatGPT leaves, to its site.
             if chatGPT {
                 Text(L10n.tr("ChatGPT in the Command Bar sends what you ask to chatgpt.com, as opening the page would."))
-                    .font(.system(size: 12)).foregroundStyle(.secondary)
+                    .font(.system(size: 12)).foregroundStyle(.settingsMuted)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -221,21 +225,23 @@ private struct MaxFooter: View {
 
 /// ChatGPT in the Command Bar's picture: the bar scoped to ChatGPT, its pill in Arc's #75A99C and "Send a Message…".
 private struct ChatGPTPicture: View {
-    private let teal = Color(red: 0x75 / 255, green: 0xA9 / 255, blue: 0x9C / 255)
+    private let teal = Color.look(.focalFill, Color(red: 0x75 / 255, green: 0xA9 / 255, blue: 0x9C / 255))
     var body: some View {
         ZStack {
-            teal.opacity(0.85)
+            Color.look(.surface, teal.opacity(0.85))
             HStack(spacing: 3) {
-                Image(systemName: "magnifyingglass").font(.system(size: 4.5, weight: .semibold)).foregroundStyle(Color(white: 0.75))
-                Text("ChatGPT").font(.system(size: 4.5, weight: .bold)).foregroundStyle(.white)
+                Image(systemName: "magnifyingglass").font(.system(size: 4.5, weight: .semibold)).foregroundStyle(Color.artGrey(0.75))
+                Text("ChatGPT").font(.system(size: 4.5, weight: .bold)).foregroundStyle(.artPaper)
+                    .fixedSize(horizontal: ForkIdentity.wearsItsLook, vertical: false)
                     .padding(.horizontal, 3).padding(.vertical, 1.5)
-                    .background(Capsule().fill(teal))
-                Text(L10n.tr("Send a Message…")).font(.system(size: 4.5, weight: .semibold)).foregroundStyle(Color(white: 0.6)).lineLimit(1).fixedSize()
+                    .background(ArtBar().fill(teal))
+                Text(L10n.tr("Send a Message…")).font(.system(size: 4.5, weight: .semibold)).foregroundStyle(Color.artGrey(0.6)).lineLimit(1)
+                    .fixedSize(horizontal: !ForkIdentity.wearsItsLook, vertical: true)
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, 5).padding(.vertical, 5)
             .frame(width: 72)
-            .background(RoundedRectangle(cornerRadius: 4, style: .continuous).fill(Color(red: 0.18, green: 0.17, blue: 0.15)))
+            .background(ArtBox(4).sheet(Color.look(.paper, Color(red: 0.18, green: 0.17, blue: 0.15))))
         }
     }
 }
@@ -244,21 +250,21 @@ private struct ChatGPTPicture: View {
 private struct AskOnPagePicture: View {
     var body: some View {
         ZStack {
-            Color(red: 0.96, green: 0.62, blue: 0.62)
+            Color.look(.surface, Color(red: 0.96, green: 0.62, blue: 0.62))
             VStack(alignment: .trailing, spacing: 0) {
-                RoundedRectangle(cornerRadius: 3, style: .continuous).fill(Color.white.opacity(0.9))
+                ArtBox(3).fill(Color.artPaper.opacity(0.9))
                     .frame(width: 48, height: 12)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 HStack(spacing: 3) {
-                    RoundedRectangle(cornerRadius: 1).fill(Color(white: 0.85)).frame(width: 30, height: 2)
+                    ArtBox(1, .circular).fill(Color.artGrey(0.85)).frame(width: 30, height: 2)
                     Spacer(minLength: 0)
-                    Text(L10n.tr("Ask")).font(.system(size: 4.5, weight: .semibold)).foregroundStyle(.white)
+                    Text(L10n.tr("Ask")).font(.system(size: 4.5, weight: .semibold)).foregroundStyle(.artPaper)
                         .padding(.horizontal, 4).padding(.vertical, 1.5)
-                        .background(RoundedRectangle(cornerRadius: 2, style: .continuous).fill(Color(red: 0.22, green: 0.24, blue: 1)))
+                        .background(ArtBox(2).fill(Color.look(.focalFill, Color(red: 0.22, green: 0.24, blue: 1))))
                 }
                 .padding(.horizontal, 4).padding(.vertical, 3)
                 .frame(width: 70)
-                .background(RoundedRectangle(cornerRadius: 3, style: .continuous).fill(Color.white))
+                .background(ArtBox(3).sheet())
                 .padding(.top, 5)
             }
             .frame(width: 70)
@@ -268,10 +274,10 @@ private struct AskOnPagePicture: View {
 
 /// Arc's Tidy Downloads picture: the "Download renamed to:" card on blue.
 private struct TidyDownloadsPicture: View {
-    private let grey = Color(white: 0.55)
+    private let grey = Color.artGrey(0.55)
     var body: some View {
         ZStack {
-            Color(red: 0.16, green: 0.20, blue: 0.93)
+            Color.look(.surface, Color(red: 0.16, green: 0.20, blue: 0.93))
             VStack(alignment: .leading, spacing: 1) {
                 HStack(spacing: 3) {
                     Text(L10n.tr("Download renamed to:")).font(.system(size: 4)).foregroundStyle(grey).lineLimit(1).fixedSize()
@@ -279,12 +285,12 @@ private struct TidyDownloadsPicture: View {
                     Image(systemName: "arrow.uturn.backward").font(.system(size: 4.5, weight: .semibold)).foregroundStyle(grey)
                     Image(systemName: "xmark").font(.system(size: 4.5, weight: .semibold)).foregroundStyle(grey)
                 }
-                Text("Navan Itinerary.pdf").font(.system(size: 6, weight: .medium)).foregroundStyle(.black).lineLimit(1).fixedSize()
+                Text("Navan Itinerary.pdf").font(.system(size: 6, weight: .medium)).foregroundStyle(.artInk).lineLimit(1).fixedSize()
                 Text("387494875.pdf").font(.system(size: 4.5)).strikethrough().foregroundStyle(grey).lineLimit(1).fixedSize()
             }
             .padding(.horizontal, 5).padding(.vertical, 4)
             .frame(width: 70)
-            .background(RoundedRectangle(cornerRadius: 4, style: .continuous).fill(Color.white))
+            .background(ArtBox(4).sheet())
         }
     }
 }
@@ -292,12 +298,12 @@ private struct TidyDownloadsPicture: View {
 /// Arc's Tidy Tab Titles picture: a renamed tab, "Double-click to rename" under it, sparkles round
 /// it, on mauve.
 private struct TidyTabTitlesPicture: View {
-    private let ink = Color(red: 0.42, green: 0.27, blue: 0.62)
+    private let ink = Color.look(.ink, Color(red: 0.42, green: 0.27, blue: 0.62))
     var body: some View {
         ZStack {
-            Color(red: 0.61, green: 0.48, blue: 0.62)
+            Color.look(.surface, Color(red: 0.61, green: 0.48, blue: 0.62))
             HStack(spacing: 4) {
-                RoundedRectangle(cornerRadius: 1.5).fill(Color(red: 0.32, green: 0.12, blue: 0.36))
+                ArtBox(1.5, .circular).fill(Color.look(.focalFill, Color(red: 0.32, green: 0.12, blue: 0.36)))
                     .frame(width: 8, height: 6)
                 VStack(alignment: .leading, spacing: 0) {
                     Text(L10n.tr("Interior Design Book")).font(.system(size: 6, weight: .medium)).foregroundStyle(ink)
@@ -307,9 +313,9 @@ private struct TidyTabTitlesPicture: View {
                 }
             }
             .padding(.horizontal, 5).padding(.vertical, 2.5)
-            .background(Capsule().fill(Color.white))
+            .background(ArtBar().sheet())
             ForEach(0..<9, id: \.self) { i in
-                Circle().fill(Color.white.opacity(i % 2 == 0 ? 0.9 : 0.6))
+                Circle().fill(Color.artPaper.opacity(i % 2 == 0 ? 0.9 : 0.6))
                     .frame(width: i % 3 == 0 ? 1.6 : 1.1, height: i % 3 == 0 ? 1.6 : 1.1)
                     .offset(x: [-33, -20, -6, 9, 22, 34, -26, 15, 30][i], y: [-12, 13, -14, 12, -13, 10, 9, -11, -6][i])
             }
@@ -321,15 +327,15 @@ private struct TidyTabTitlesPicture: View {
 private struct GroupEmojiPicture: View {
     var body: some View {
         ZStack {
-            Color(red: 0.96, green: 0.76, blue: 0.42)
+            Color.look(.surface, Color(red: 0.96, green: 0.76, blue: 0.42))
             HStack(spacing: 3) {
                 Text("✈️").font(.system(size: 7))
-                Text(L10n.tr("Weekend in Rome")).font(.system(size: 6, weight: .semibold)).foregroundStyle(Color.black.opacity(0.8))
+                Text(L10n.tr("Weekend in Rome")).font(.system(size: 6, weight: .semibold)).foregroundStyle(Color.artInk.opacity(0.8))
                     .lineLimit(1).fixedSize()
-                Image(systemName: "chevron.down").font(.system(size: 4, weight: .black)).foregroundStyle(Color.black.opacity(0.35))
+                Image(systemName: "chevron.down").font(.system(size: 4, weight: .black)).foregroundStyle(Color.artInk.opacity(0.35))
             }
             .padding(.horizontal, 5).padding(.vertical, 3)
-            .background(RoundedRectangle(cornerRadius: 3.5, style: .continuous).fill(Color.white))
+            .background(ArtBox(3.5).sheet())
         }
     }
 }
@@ -337,13 +343,13 @@ private struct GroupEmojiPicture: View {
 /// Add color to new tab groups' picture: three pages' colors, two blue and one amber, and the group's header in Dia's blue
 /// on its card, on light blue.
 private struct GroupAutoColorPicture: View {
-    private let blue = Color(.displayP3, red: 0x32 / 255, green: 0x77 / 255, blue: 0xAC / 255)
+    private let blue = Color.look(.accent, Color(.displayP3, red: 0x32 / 255, green: 0x77 / 255, blue: 0xAC / 255))
     var body: some View {
         ZStack {
-            Color(red: 0.72, green: 0.84, blue: 0.95)
+            Color.look(.surface, Color(red: 0.72, green: 0.84, blue: 0.95))
             HStack(spacing: 4) {
                 HStack(spacing: 1.5) {
-                    ForEach(Array([blue, Color(red: 0.89, green: 0.67, blue: 0.22), blue].enumerated()), id: \.offset) { _, c in
+                    ForEach(Array([blue, .look(.engraving, Color(red: 0.89, green: 0.67, blue: 0.22)), blue].enumerated()), id: \.offset) { _, c in
                         Circle().fill(c).frame(width: 4, height: 4)
                     }
                 }
@@ -351,46 +357,46 @@ private struct GroupAutoColorPicture: View {
                 Image(systemName: "chevron.down").font(.system(size: 4, weight: .black)).foregroundStyle(blue)
             }
             .padding(.horizontal, 5).padding(.vertical, 3)
-            .background(RoundedRectangle(cornerRadius: 3.5, style: .continuous).fill(Color.white))
+            .background(ArtBox(3.5).sheet())
         }
     }
 }
 
 /// Notify Me's picture: a notification banner with a bell, on amber.
 private struct NotifyMePicture: View {
-    private let ink = Color(red: 0.55, green: 0.36, blue: 0.10)
+    private let ink = Color.look(.ink, Color(red: 0.55, green: 0.36, blue: 0.10))
     var body: some View {
         ZStack {
-            Color(red: 0.99, green: 0.80, blue: 0.45)
+            Color.look(.surface, Color(red: 0.99, green: 0.80, blue: 0.45))
             HStack(spacing: 4) {
                 Image(systemName: "bell.badge.fill").font(.system(size: 8)).foregroundStyle(ink)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(L10n.tr("Price dropped")).font(.system(size: 5.5, weight: .semibold)).foregroundStyle(.black).lineLimit(1).fixedSize()
-                    RoundedRectangle(cornerRadius: 1).fill(Color(white: 0.8)).frame(width: 30, height: 2)
+                    Text(L10n.tr("Price dropped")).font(.system(size: 5.5, weight: .semibold)).foregroundStyle(.artInk).lineLimit(1).fixedSize()
+                    ArtBox(1, .circular).fill(Color.artGrey(0.8)).frame(width: 30, height: 2)
                 }
             }
             .padding(.horizontal, 5).padding(.vertical, 4)
             .frame(width: 70)
-            .background(RoundedRectangle(cornerRadius: 4, style: .continuous).fill(Color.white))
+            .background(ArtBox(4).sheet())
         }
     }
 }
 
 /// Tidy Group Names' picture: a folder row, "Group 1" struck through and its new name, with sparkles, on green.
 private struct TidyGroupNamesPicture: View {
-    private let ink = Color(red: 0.20, green: 0.42, blue: 0.33)
+    private let ink = Color.look(.ink, Color(red: 0.20, green: 0.42, blue: 0.33))
     var body: some View {
         ZStack {
-            Color(red: 0.70, green: 0.86, blue: 0.78)
+            Color.look(.surface, Color(red: 0.70, green: 0.86, blue: 0.78))
             HStack(spacing: 4) {
                 Image(systemName: "folder.fill").font(.system(size: 6.5)).foregroundStyle(ink)
                 Text(L10n.tr("Group 1")).font(.system(size: 5.5)).strikethrough().foregroundStyle(ink.opacity(0.55)).fixedSize()
                 Text(L10n.tr("Lisbon Trip")).font(.system(size: 6, weight: .medium)).foregroundStyle(ink).fixedSize()
             }
             .padding(.horizontal, 5).padding(.vertical, 3)
-            .background(Capsule().fill(Color.white))
+            .background(ArtBar().sheet())
             ForEach(0..<7, id: \.self) { i in
-                Circle().fill(Color.white.opacity(i % 2 == 0 ? 0.9 : 0.6))
+                Circle().fill(Color.artPaper.opacity(i % 2 == 0 ? 0.9 : 0.6))
                     .frame(width: i % 3 == 0 ? 1.6 : 1.1, height: i % 3 == 0 ? 1.6 : 1.1)
                     .offset(x: [-32, -18, -4, 11, 25, 34, -26][i], y: [-12, 13, -14, 12, -13, 9, 9][i])
             }
@@ -400,13 +406,13 @@ private struct TidyGroupNamesPicture: View {
 
 /// Arc's Tidy Tabs picture: the squiggle, the broom and a ✕ on lavender.
 private struct TidyTabsPicture: View {
-    private let ink = Color(red: 0.55, green: 0.52, blue: 0.72)
+    private let ink = Color.look(.ink, Color(red: 0.55, green: 0.52, blue: 0.72))
     var body: some View {
         ZStack {
-            Color(red: 0.84, green: 0.82, blue: 0.96)
+            Color.look(.surface, Color(red: 0.84, green: 0.82, blue: 0.96))
             HStack(spacing: 5) {
                 Squiggle()
-                    .stroke(Color(red: 0.70, green: 0.67, blue: 0.90), style: StrokeStyle(lineWidth: 1.1, lineCap: .round))
+                    .stroke(Color.look(.engraving, Color(red: 0.70, green: 0.67, blue: 0.90)), style: StrokeStyle(lineWidth: 1.1, lineCap: .round))
                     .frame(width: 40, height: 5)
                 Image(nsImage: BroomGlyph.image).renderingMode(.template).foregroundStyle(ink)
                 Image(systemName: "xmark").font(.system(size: 9, weight: .semibold)).foregroundStyle(ink)
@@ -420,56 +426,56 @@ private struct TidyTabsPicture: View {
 private struct InstantLinksPicture: View {
     var body: some View {
         ZStack {
-            Color(red: 0.96, green: 0.62, blue: 0.62)
+            Color.look(.surface, Color(red: 0.96, green: 0.62, blue: 0.62))
             HStack(spacing: 3) {
-                Image(systemName: "magnifyingglass").font(.system(size: 5, weight: .medium)).foregroundStyle(Color(white: 0.55))
-                RoundedRectangle(cornerRadius: 1).fill(Color(white: 0.8)).frame(width: 20, height: 2)
+                Image(systemName: "magnifyingglass").font(.system(size: 5, weight: .medium)).foregroundStyle(Color.artGrey(0.55))
+                ArtBox(1, .circular).fill(Color.artGrey(0.8)).frame(width: 20, height: 2)
                 Spacer(minLength: 0)
                 ForEach(["⇧", "↩"], id: \.self) { key in
-                    Text(key).font(.system(size: 5.5, weight: .semibold)).foregroundStyle(Color(white: 0.35))
+                    Text(key).font(.system(size: 5.5, weight: .semibold)).foregroundStyle(Color.artGrey(0.35))
                         .frame(width: 8, height: 8)
-                        .background(RoundedRectangle(cornerRadius: 2, style: .continuous).fill(Color(white: 0.92)))
+                        .background(ArtBox(2).fill(Color.artGrey(0.92)))
                 }
             }
             .padding(.horizontal, 5)
             .frame(width: 70, height: 16)
-            .background(Capsule().fill(Color.white))
+            .background(ArtBar().sheet())
         }
     }
 }
 
 /// Arc's 5-Second Previews picture: a summary card with bullet points on teal.
 private struct FiveSecondPreviewsPicture: View {
-    private let grey = Color(white: 0.55)
+    private let grey = Color.artGrey(0.55)
     var body: some View {
         ZStack {
-            Color(red: 0.10, green: 0.52, blue: 0.50)
+            Color.look(.surface, Color(red: 0.10, green: 0.52, blue: 0.50))
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 2) {
                     Image(systemName: "link").font(.system(size: 4)).foregroundStyle(grey)
-                    Text("news.ycombinator.com").font(.system(size: 4.5, weight: .medium)).foregroundStyle(.black).lineLimit(1).fixedSize()
+                    Text("news.ycombinator.com").font(.system(size: 4.5, weight: .medium)).foregroundStyle(.artInk).lineLimit(1).fixedSize()
                     Spacer(minLength: 0)
-                    Image(systemName: "sparkles").font(.system(size: 4)).foregroundStyle(Color(red: 0.55, green: 0.45, blue: 0.90))
+                    Image(systemName: "sparkles").font(.system(size: 4)).foregroundStyle(Color.look(.accent, Color(red: 0.55, green: 0.45, blue: 0.90)))
                 }
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 2) {
                         Circle().fill(grey).frame(width: 1.5, height: 1.5)
-                        RoundedRectangle(cornerRadius: 1).fill(grey.opacity(0.7)).frame(width: 44, height: 2)
+                        ArtBox(1, .circular).fill(grey.opacity(0.7)).frame(width: 44, height: 2)
                     }
                     HStack(spacing: 2) {
                         Circle().fill(grey).frame(width: 1.5, height: 1.5)
-                        RoundedRectangle(cornerRadius: 1).fill(grey.opacity(0.7)).frame(width: 50, height: 2)
+                        ArtBox(1, .circular).fill(grey.opacity(0.7)).frame(width: 50, height: 2)
                     }
                     HStack(spacing: 2) {
                         Circle().fill(grey).frame(width: 1.5, height: 1.5)
-                        RoundedRectangle(cornerRadius: 1).fill(grey.opacity(0.7)).frame(width: 34, height: 2)
+                        ArtBox(1, .circular).fill(grey.opacity(0.7)).frame(width: 34, height: 2)
                     }
                 }
                 .padding(.top, 1)
             }
             .padding(.horizontal, 5).padding(.vertical, 4)
             .frame(width: 70)
-            .background(RoundedRectangle(cornerRadius: 4, style: .continuous).fill(Color.white))
+            .background(ArtBox(4).sheet())
         }
     }
 }
@@ -495,6 +501,16 @@ private struct MaxBanner: View {
     private static let pink = Color(.sRGB, red: 1, green: 0.62, blue: 0.62)
 
     var body: some View {
+        if ForkIdentity.wearsItsLook {
+            BlasPlateBand(title: L10n.tr("Max"), beds: [.init(rock: .pages), .init(rock: .papers, share: 1.3), .init(rock: .videos, share: 0.6, isClay: true), .init(rock: .documents, share: 1.2)], seed: 3) {
+                BlasFossilShape().fill(.blas(.accent)).frame(width: 34, height: 34)
+            }
+        } else {
+            flowers
+        }
+    }
+
+    private var flowers: some View {
         ZStack {
             Self.blue
             // Flowers round the edges, some cut by them, clear of the mark and the word.

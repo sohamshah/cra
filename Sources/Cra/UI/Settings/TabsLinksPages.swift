@@ -190,13 +190,13 @@ struct BehaviorPage: View {
             .padding(.top, 9)
         }
         .sheet(isPresented: $showsAirTrafficControl) {
-            AirTrafficControlView().environment(store)
+            AirTrafficControlView().environment(store).settingsSheet()
         }
         .sheet(isPresented: $showsLinkHandlers) {
-            LinkHandlersView().environment(store)
+            LinkHandlersView().environment(store).settingsSheet()
         }
         .sheet(isPresented: $showsApps) {
-            InstalledAppsView().environment(store)
+            InstalledAppsView().environment(store).settingsSheet()
         }
         .onReceive(NotificationCenter.default.publisher(for: LinkHandlersView.show)) { _ in showsLinkHandlers = true }
     }

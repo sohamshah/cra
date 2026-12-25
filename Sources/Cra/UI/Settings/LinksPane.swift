@@ -128,6 +128,37 @@ private struct LinksHero: View {
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
+        if ForkIdentity.wearsItsLook { cutting } else { band }
+    }
+
+    /// The Little Window over beds of rock.
+    private var cutting: some View {
+        BlasBeds(beds: [.init(rock: .videos), .init(rock: .pages, share: 1.2), .init(rock: .posts, share: 0.6, isClay: true), .init(rock: .code)], seed: 5)
+            .frame(maxWidth: .infinity).frame(height: 118)
+            .overlay(alignment: .top) {
+                VStack(spacing: 0) {
+                    HStack(spacing: 6) {
+                        HStack(spacing: 5) { ForEach(0..<3) { _ in Circle().strokeBorder(.blas(.controlLine), lineWidth: 1).frame(width: 7, height: 7) } }
+                        Spacer(minLength: 0)
+                        Text(verbatim: "example.com").font(.system(size: BlasLook.Size.caption)).foregroundStyle(.blas(.muted))
+                        Spacer(minLength: 0)
+                        Text(L10n.tr("Open in Work ⌘O")).font(BlasType.slip(BlasLook.Size.caption)).foregroundStyle(.blas(.ink)).padding(.horizontal, 7).frame(height: 18)
+                            .overlay { Rectangle().strokeBorder(.blas(.controlLine), lineWidth: 1) }
+                    }
+                    .padding(.horizontal, 10).frame(height: 30)
+                    BlasRule()
+                    Spacer(minLength: 0)
+                }
+                .frame(width: 440, height: 110)
+                .background(.blas(.paper)).overlay { Rectangle().strokeBorder(.blas(.ink), lineWidth: 1) }
+                .padding(.top, 32)
+            }
+            .overlay(alignment: .bottom) { BlasRule() }
+            .clipped()
+            .accessibilityHidden(true)
+    }
+
+    private var band: some View {
         ZStack(alignment: .bottom) {
             (scheme == .dark ? Color(.sRGB, red: 0.87, green: 0.49, blue: 0.52) : Color(.sRGB, red: 1, green: 0.63, blue: 0.64))
             // The Little Window: a title bar with its address pill and "Open in" button, cut off by the band's edge.

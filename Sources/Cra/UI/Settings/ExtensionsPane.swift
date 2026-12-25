@@ -21,7 +21,7 @@ struct ExtensionsPane: View {
                 SettingsCard {
                     SettingsCardRow {
                         Text(L10n.tr("No extensions installed. Add one from the Chrome Web Store, a signed .crx file, or an unpacked extension folder (the kind Chrome’s “Load unpacked” takes)."))
-                            .font(.system(size: 13)).foregroundStyle(.secondary)
+                            .font(.system(size: 13)).foregroundStyle(.settingsMuted)
                             .fixedSize(horizontal: false, vertical: true)
                     } trailing: { EmptyView() }
                 }
@@ -58,7 +58,7 @@ struct ExtensionsPane: View {
                     .disabled(!store.settings.chromeEngine)
             }
             .padding(.top, 7.5)
-            if let error { SettingsFootnote(error).foregroundStyle(.red) }
+            if let error { SettingsFootnote(error).foregroundStyle(Color.settingsProblem) }
             SettingsFootnote(store.settings.chromeEngine
                              ? (extensions.needsRestart ? L10n.tr("Restart Cra to apply the change.") : L10n.tr("Extensions load when Cra starts."))
                              : L10n.tr("Extensions need System ▸ Environment ▸ Chrome extensions and DevTools."))
@@ -74,6 +74,7 @@ struct ExtensionsPane: View {
                     self.sharing = nil
                     if let picked { confirmShare(sharing.entry, home: sharing.home, profiles: picked) }
                 }
+                .settingsSheet()
             }
         }
     }
@@ -96,17 +97,17 @@ struct ExtensionsPane: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("\(e.name) \(e.version)").font(.system(size: 13))
                     if !e.description.isEmpty {
-                        Text(e.description).font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(2)
+                        Text(e.description).font(.system(size: 11)).foregroundStyle(.settingsMuted).lineLimit(2)
                     }
                     switch section {
                     case .shared:
-                        Text(profilesLine(e)).font(.system(size: 11)).foregroundStyle(.secondary)
+                        Text(profilesLine(e)).font(.system(size: 11)).foregroundStyle(.settingsMuted)
                         if let home = ExtensionsLayout.homeLine(e.extensionID, shares: extensions.shares, names: names) {
-                            Text(home).font(.system(size: 11)).foregroundStyle(.secondary)
+                            Text(home).font(.system(size: 11)).foregroundStyle(.settingsMuted)
                         }
                     case .craCopies:
                         // Which profiles load Cra's copy (discussion #595).
-                        Text(profilesLine(e)).font(.system(size: 11)).foregroundStyle(.secondary)
+                        Text(profilesLine(e)).font(.system(size: 11)).foregroundStyle(.settingsMuted)
                     case .profile:
                         EmptyView()
                     }
@@ -170,7 +171,7 @@ struct ExtensionsPane: View {
             if let logo = e.logo {
                 Image(nsImage: logo).resizable().interpolation(.high).aspectRatio(contentMode: .fit)
             } else {
-                Image(systemName: "puzzlepiece.extension").font(.system(size: 20)).foregroundStyle(.secondary)
+                Image(systemName: "puzzlepiece.extension").font(.system(size: 20)).foregroundStyle(.settingsMuted)
             }
         }
         .frame(width: side, height: side)

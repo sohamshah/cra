@@ -108,14 +108,14 @@ struct ShortcutChip: View {
     private static func color(_ t: ShortcutChipStyle.Tone) -> Color { Color(white: t.white, opacity: t.alpha) }
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: ShortcutChipStyle.corner, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: BlasLook.corner(ShortcutChipStyle.corner), style: .continuous)
         Button(action: start) {
             Text(keys)
                 .font(.system(size: ShortcutChipStyle.keysSize, weight: .medium))
-                .foregroundStyle(recording ? Color.settingsAccent : Self.color(style.keys))
+                .foregroundStyle(recording ? Color.settingsAccent : .look(.ink, Self.color(style.keys)))
                 .frame(width: 64, height: 24)
-                .background(shape.fill(Self.color(recording ? ShortcutChipStyle.recordingFill : style.fill)))
-                .overlay(shape.strokeBorder(Self.color(style.edge), lineWidth: 1))
+                .background(shape.fill(Color.look(recording ? .paper : .surface, Self.color(recording ? ShortcutChipStyle.recordingFill : style.fill))))
+                .overlay(shape.strokeBorder(Color.look(.rule, Self.color(style.edge)), lineWidth: 1))
                 .overlay(shape.strokeBorder(Color.settingsAccent.opacity(ShortcutChipStyle.accentEdge(hovering: hovering, recording: recording)), lineWidth: 1))
                 .contentShape(Rectangle())
         }

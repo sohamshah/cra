@@ -86,7 +86,7 @@ struct IconPane: View {
                 }
             }
             SettingsFootnote("Pick any image or drop one on “Your own icon”. It’s sized to match the other icons in the Dock, and a photo or a logo on a background fills the rounded tile. The Dock keeps the icon after Cra quits.")
-            if let error { SettingsFootnote(error).foregroundStyle(.red) }
+            if let error { SettingsFootnote(error).foregroundStyle(Color.settingsProblem) }
         }
     }
 
@@ -106,9 +106,9 @@ struct IconPane: View {
         }
         return VStack(spacing: 2) {
             IconArt(image: icons.dockLook(for: current), canvas: previewCanvas)
-            Text(L10n.tr("CURRENT ICON")).font(.heading(10, .semibold)).foregroundStyle(Color.settingsAccent)
+            if !ForkIdentity.wearsItsLook { Text(L10n.tr("CURRENT ICON")).font(.heading(10, .semibold)).foregroundStyle(Color.settingsAccent) }
             Text(name).font(.heading(14, .semibold))
-            Text(detail).font(.system(size: 11)).foregroundStyle(.secondary)
+            Text(detail).font(.system(size: 11)).foregroundStyle(.settingsMuted)
         }
         .multilineTextAlignment(.center)
         .lineLimit(2)
@@ -159,9 +159,9 @@ private struct IconArt: View {
             if let image {
                 Image(nsImage: image).resizable().interpolation(.high).aspectRatio(contentMode: .fit)
             } else {
-                RoundedRectangle(cornerRadius: tile * 14.3 / 64, style: .continuous)
-                    .strokeBorder(Color.secondary.opacity(0.5), style: StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
-                    .overlay(Image(systemName: "plus").font(.system(size: tile * 0.28, weight: .medium)).foregroundStyle(.secondary))
+                RoundedRectangle(cornerRadius: BlasLook.corner(tile * 14.3 / 64), style: .continuous)
+                    .strokeBorder(Color.look(.controlLine, .secondary.opacity(0.5)), style: StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
+                    .overlay(Image(systemName: "plus").font(.system(size: tile * 0.28, weight: .medium)).foregroundStyle(.settingsMuted))
                     .frame(width: tile, height: tile)
             }
         }
@@ -241,8 +241,8 @@ private struct PickableIconArt: View {
         let tile = tileCanvas * AppIconManager.gridBody
         IconArt(image: image, canvas: tileCanvas)
             .overlay {
-                RoundedRectangle(cornerRadius: tile * 14.3 / 64 + 4, style: .continuous)
-                    .strokeBorder(Color.settingsAccent, lineWidth: 2.5)
+                RoundedRectangle(cornerRadius: BlasLook.corner(tile * 14.3 / 64 + 4), style: .continuous)
+                    .strokeBorder(Color.settingsAccent, lineWidth: ForkIdentity.wearsItsLook ? 2 : 2.5)
                     .frame(width: tile + 9, height: tile + 9)
                     .opacity(selected ? 1 : 0)
             }
@@ -263,7 +263,7 @@ private struct IconTile: View {
                 PickableIconArt(image: image, selected: selected)
                 Text(name)
                     .font(.heading(11, selected ? .semibold : .regular))
-                    .foregroundStyle(selected ? Color.settingsAccent : Color.primary)
+                    .foregroundStyle(selected ? Color.settingsAccent : Color.look(.ink, .primary))
                     .lineLimit(1)
                     .minimumScaleFactor(0.85)
                     // "Fluted Glass" is a tile wide: a gap keeps it off its neighbour's name.
@@ -298,7 +298,7 @@ private struct IconRow<Trailing: View>: View {
                     PickableIconArt(image: image, selected: selected).padding(.leading, 8 + (tileWidth - tileCanvas) / 2)
                     VStack(alignment: .leading, spacing: 3) {
                         Text(name).font(.heading(14, .semibold))
-                        if selected {
+                        if selected, !ForkIdentity.wearsItsLook {
                             Text(L10n.tr("CURRENT ICON")).font(.heading(11, .semibold)).foregroundStyle(Color.settingsAccent)
                         }
                     }

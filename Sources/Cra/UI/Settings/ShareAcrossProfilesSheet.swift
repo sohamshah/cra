@@ -24,7 +24,7 @@ struct ShareAcrossProfilesSheet: View {
         VStack(alignment: .leading, spacing: 12) {
             Text(L10n.tr("Share “\(entry.name)” across Profiles")).font(.headline)
             Text(L10n.tr("The profiles you check use \(name(home))’s settings and sign-in for it, and Cra installs it from the Chrome Web Store where it’s missing. Websites’ cookies and logins stay each profile’s own."))
-                .font(.system(size: 12)).foregroundStyle(.secondary)
+                .font(.system(size: 12)).foregroundStyle(.settingsMuted)
                 .fixedSize(horizontal: false, vertical: true)
             VStack(alignment: .leading, spacing: 6) {
                 ForEach(ordered, id: \.folder) { p in
@@ -44,7 +44,7 @@ struct ShareAcrossProfilesSheet: View {
                 Spacer()
                 Button(L10n.tr("Cancel"), role: .cancel) { done(nil) }.keyboardShortcut(.cancelAction)
                 Button(L10n.tr("Share")) { done(ordered.map(\.folder).filter { $0 == home || picked.contains($0) }) }
-                    .keyboardShortcut(.defaultAction)
+                    .keyboardShortcut(.defaultAction).settingsMainButton()
                     .disabled(picked.isEmpty)
             }
         }

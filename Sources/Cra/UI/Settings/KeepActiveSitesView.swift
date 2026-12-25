@@ -37,7 +37,7 @@ struct KeepActiveSitesView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(copy.title).font(.system(size: 13, weight: .bold))
                     Text(copy.subtitle)
-                        .font(.system(size: 11)).foregroundStyle(.secondary)
+                        .font(.system(size: 11)).foregroundStyle(.settingsMuted)
                 }
                 Spacer(minLength: 8)
                 addMenu
@@ -45,7 +45,7 @@ struct KeepActiveSitesView: View {
                     Image(systemName: "xmark").font(.system(size: 15, weight: .light)).frame(width: 32, height: 32).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.settingsMuted)
                 .help(L10n.tr("Close"))
                 .keyboardShortcut(.cancelAction)
                 .padding(.leading, 24)
@@ -56,7 +56,7 @@ struct KeepActiveSitesView: View {
             sites
             Divider()
             Text(copy.footnote)
-                .font(.system(size: 11)).foregroundStyle(.secondary)
+                .font(.system(size: 11)).foregroundStyle(.settingsMuted)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.vertical, 14)
@@ -102,7 +102,7 @@ struct KeepActiveSitesView: View {
             .overlay {
                 if store.settings[keyPath: list].isEmpty {
                     Text(copy.empty)
-                        .font(.system(size: 12)).foregroundStyle(.secondary)
+                        .font(.system(size: 12)).foregroundStyle(.settingsMuted)
                         .multilineTextAlignment(.center)
                         .frame(maxWidth: 300)
                 }
@@ -117,9 +117,9 @@ struct KeepActiveSitesView: View {
 
     private func siteRow(_ id: UUID) -> some View {
         HStack(spacing: 8) {
-            Image(systemName: "globe").font(.system(size: 12)).foregroundStyle(.secondary)
+            Image(systemName: "globe").font(.system(size: 12)).foregroundStyle(.settingsMuted)
             TextField(L10n.tr("Address"), text: binding(id, \.host), prompt: Text("example.com"))
-                .textFieldStyle(.roundedBorder)
+                .settingsField()
                 .focused($focusedSite, equals: id)
                 .frame(width: 200)
             Picker(L10n.tr("Scope"), selection: binding(id, \.includesSubdomains)) {
@@ -131,7 +131,7 @@ struct KeepActiveSitesView: View {
             Button { removeSite(id) } label: {
                 Image(systemName: "minus.circle.fill").font(.system(size: 13))
                     .symbolRenderingMode(.palette)
-                    .foregroundStyle(.background, .secondary)
+                    .foregroundStyle(.background, .settingsMuted)
             }
             .buttonStyle(.plain)
             .accessibilityLabel(L10n.tr("Remove"))

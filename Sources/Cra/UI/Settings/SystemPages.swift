@@ -30,8 +30,8 @@ struct SystemAboutPage: View {
                         .help(L10n.tr("Copy the Cra version"))
                         .editorPointer(.link)
                         Text(EngineVersion.label(chromium: CraEngineRuntime.chromiumVersion()))
-                            .font(.system(size: 12)).foregroundStyle(.secondary)
-                        Text(AppPaths.supportDir.path).font(.system(size: 11)).foregroundStyle(.secondary)
+                            .font(.system(size: 12)).foregroundStyle(.settingsMuted)
+                        Text(AppPaths.supportDir.path).font(.system(size: 11)).foregroundStyle(.settingsMuted)
                             .textSelection(.enabled)
                     }
                     Spacer(minLength: 0)
@@ -52,7 +52,7 @@ struct SystemAboutPage: View {
                     HStack(spacing: 8) {
                         Button(L10n.tr("Check for Updates…")) { updater.checkForUpdates(nil) }
                             .disabled(!updater.isAvailable)
-                        Text(updater.lastCheckSummary).font(.system(size: 11)).foregroundStyle(.secondary)
+                        Text(updater.lastCheckSummary).font(.system(size: 11)).foregroundStyle(.settingsMuted)
                     }
                 } trailing: { EmptyView() }
                 SettingsCardDivider()
@@ -70,7 +70,7 @@ struct SystemAboutPage: View {
                     if let stable = updater.olderStable, let diskImage = stable.diskImageURL {
                         VStack(alignment: .leading, spacing: 6) {
                             Text(L10n.tr("Stable is Cra \(stable.version). This Mac stays on Cra \(Self.version) until Stable passes it, or you can install Stable now."))
-                                .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                                .foregroundStyle(.settingsMuted).fixedSize(horizontal: false, vertical: true)
                             Button(L10n.tr("Download Cra \(stable.version)")) { actions.openURL(diskImage) }
                         }
                     }
@@ -87,7 +87,7 @@ struct SystemAboutPage: View {
                                  detail: system.isInDock ? L10n.tr("Cra is in the Dock.") : DockTiles.keepInDockHint,
                                  trailing: {
                     if system.isInDock {
-                        Label(L10n.tr("In the Dock"), systemImage: "checkmark.circle.fill").font(.system(size: 13)).foregroundStyle(.secondary)
+                        Label(L10n.tr("In the Dock"), systemImage: "checkmark.circle.fill").font(.system(size: 13)).foregroundStyle(.settingsMuted)
                     }
                 })
                 SettingsCardDivider()
@@ -208,8 +208,8 @@ struct SystemEnvironmentPage: View {
                                  })
             }
         }
-        .sheet(isPresented: $showsSiteEngines) { SiteEnginesView() }
-        .sheet(isPresented: $showsKeepActiveSites) { KeepActiveSitesView().environment(store) }
+        .sheet(isPresented: $showsSiteEngines) { SiteEnginesView().settingsSheet() }
+        .sheet(isPresented: $showsKeepActiveSites) { KeepActiveSitesView().environment(store).settingsSheet() }
     }
 
     private var keepActiveDetail: String {

@@ -17,7 +17,7 @@ struct QuickActionsView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(L10n.tr("Quick Actions")).font(.heading(13, .bold))
                     Text(L10n.tr("Type an alias and any arguments in the command bar, then press Return."))
-                        .font(.system(size: 11)).foregroundStyle(.secondary)
+                        .font(.system(size: 11)).foregroundStyle(.settingsMuted)
                 }
                 Spacer()
                 Button { dismiss() } label: {
@@ -25,7 +25,7 @@ struct QuickActionsView: View {
                         .frame(width: 32, height: 32).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.settingsMuted)
                 .help(L10n.tr("Close"))
                 .keyboardShortcut(.cancelAction)
             }
@@ -44,7 +44,7 @@ struct QuickActionsView: View {
                     error = store.saveQuickAction(alias: alias, action: action, replacing: editing)
                     if error == nil { edit(nil) }
                 }
-                .keyboardShortcut(.defaultAction)
+                .keyboardShortcut(.defaultAction).settingsMainButton()
                 .disabled(alias.isEmpty || (kind == .url ? url : script).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
             if kind == .url {
@@ -55,11 +55,11 @@ struct QuickActionsView: View {
                     .clipShape(RoundedRectangle(cornerRadius: 6))
                     .accessibilityLabel(L10n.tr("Quick Action JavaScript"))
                 Text(L10n.tr("args: words after the alias · currentURL: page URL or null\nReturn an HTTP(S) URL, or null to search normally."))
-                    .font(.system(size: 11)).foregroundStyle(.secondary)
+                    .font(.system(size: 11)).foregroundStyle(.settingsMuted)
                     .fixedSize(horizontal: false, vertical: true)
             }
             if let error {
-                Text(error).font(.system(size: 11)).foregroundStyle(.red)
+                Text(error).font(.system(size: 11)).foregroundStyle(Color.settingsProblem)
             }
             Divider()
             ScrollView {
@@ -67,7 +67,7 @@ struct QuickActionsView: View {
                     ForEach(store.quickActions.entries.keys.sorted(), id: \.self) { name in
                         HStack {
                             Text(name).frame(width: 100, alignment: .leading)
-                            Text(summary(name)).foregroundStyle(.secondary)
+                            Text(summary(name)).foregroundStyle(.settingsMuted)
                             Spacer()
                             Button { edit(name) } label: { Image(systemName: "pencil") }
                                 .accessibilityLabel(L10n.tr("Edit \(name)"))
@@ -90,7 +90,7 @@ struct QuickActionsView: View {
             .overlay {
                 if store.quickActions.entries.isEmpty {
                     Text(L10n.tr("Add an alias above. Quick Actions stay on this Mac."))
-                        .font(.system(size: 12)).foregroundStyle(.secondary)
+                        .font(.system(size: 12)).foregroundStyle(.settingsMuted)
                         .multilineTextAlignment(.center)
                         .padding(.horizontal, 24)
                         .settingsLabelLines("Quick Actions empty", fontSize: 12)
