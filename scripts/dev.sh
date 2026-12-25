@@ -80,9 +80,10 @@ bootstrap() {
 
 # A separately launched CraDev (or a second watch process) must be quit before its
 # bundle is changed. Match helper names too: they may briefly outlive the main app.
+# Another checkout's copy, known by its own full path, is no reason to wait: only this bundle is replaced.
 dev_app_running() {
-  ps -axo comm= | awk -F/ -v name="$NAME" \
-    '$NF == name || index($NF, name " Helper") == 1 { found = 1 } END { exit !found }'
+  ps -axo comm= | awk -F/ -v name="$NAME" -v root="$ROOT/" \
+    '($NF == name || index($NF, name " Helper") == 1) && (substr($0, 1, 1) != "/" || index($0, root) == 1) { found = 1 } END { exit !found }'
 }
 
 # The engine and the bundle need rebuilding: a missing piece, or another engine or Sparkle than the bundle has.
