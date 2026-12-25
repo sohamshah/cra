@@ -2857,7 +2857,7 @@ final class BrowserManager: NSObject, @preconcurrency CraBrowserDelegate, WebKit
               rt.historyTitle.movedWithinPage(to: url, replaced: replaced, at: clock.now) else { return }
         // The document's title until the page sets the new page's, as Chromium's entry keeps it.
         store.recordVisit(url: url, title: browser.currentTitle, profile: store.profileID(item: id))
-        BlasHooks.arrived?(id, url, browser.currentTitle, true)
+        BlasHooks.arrived?(id, url, browser.currentTitle, true, store.profileID(item: id))
     }
 
     func browser(_ browser: CraBrowser, didFinishLoadingURL url: String, title: String, statusCode: Int) {
@@ -2895,7 +2895,7 @@ final class BrowserManager: NSObject, @preconcurrency CraBrowserDelegate, WebKit
         if url.hasPrefix("chrome://settings") { watchClearBrowsingData(browser, item: id) }
         store.recordVisit(url: url, title: title.isEmpty ? (store.item(id)?.tab?.savedTitle ?? "") : title, profile: store.profileID(item: id))
         // An error page or a refusal isn't something visited.
-        if statusCode < 400, runtimes[id]?.errorPageTitle.namesTab != false { BlasHooks.arrived?(id, url, title, false) }
+        if statusCode < 400, runtimes[id]?.errorPageTitle.namesTab != false { BlasHooks.arrived?(id, url, title, false, store.profileID(item: id)) }
         else if statusCode >= 400 { BlasHooks.missed?(id, url, statusCode) }
     }
 

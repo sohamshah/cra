@@ -44,6 +44,19 @@ struct Fixture {
         #expect(try await f.reader.visits(page: a).count == 2)
     }
 
+    @Test func aProfileFindsOnlyItsOwnPages() async throws {
+        let f = try Fixture()
+        for (id, address, profile) in [(1, "https://a.com/home", ""), (2, "https://b.com/work", "W"), (3, "https://c.com/both", ""), (4, "https://c.com/both", "W")] {
+            try await f.store.record(.init(id: Int64(id), address: address, title: "Heron", at: f.now, arrival: .typed, profile: profile))
+        }
+        _ = try await f.store.addNote("Heron", kind: .note, address: "https://d.com/kept", title: "Heron", at: f.now)
+        func found(_ profile: String?) async throws -> Set<String> { Set(try await f.reader.search("heron", quick: true, profile: profile).map(\.page.host)) }
+        #expect(try await found("") == ["a.com", "c.com", "d.com"])
+        #expect(try await found("W") == ["b.com", "c.com", "d.com"])
+        #expect(try await found("X") == ["d.com"])
+        #expect(try await found(nil) == ["a.com", "b.com", "c.com", "d.com"])
+    }
+
     @Test func whatTheRulesKeepOutNeverGetsIn() async throws {
         let f = try Fixture(rules: PrivacyRules(never: ["secret.com"], visitsOnly: ["quiet.com"], neverMentioning: ["project x"]))
         #expect(try await f.store.record(.init(id: 1, address: "https://secret.com/a", title: "", at: f.now, arrival: .typed)) == nil)

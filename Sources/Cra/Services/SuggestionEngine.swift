@@ -264,8 +264,8 @@ final class SuggestionEngine {
                                     faviconKey: site.host, symbol: "magnifyingglass", trailing: ChatGPTCommandBar.ask, score: 0),
                          at: ChatGPTCommandBar.askRowIndex(rowCount: items.count))
         }
-        // Blas: pages read before that the bar didn't find itself, under its best rows.
-        if let remembered = BlasHooks.remembered?(query) {
+        // Blas: pages read before, in this profile, that the bar didn't find itself, under its best rows.
+        if let remembered = BlasHooks.remembered?(query, barProfile) {
             let known = Set(items.compactMap { $0.url.map(Self.humanURL) })
             let rows = remembered.filter { !known.contains(Self.humanURL($0.url)) }.prefix(2).map {
                 Suggestion(id: "blas:\($0.url)", kind: .history, title: $0.title, subtitle: Self.humanURL($0.url), url: $0.url,
@@ -526,7 +526,7 @@ final class SuggestionEngine {
     /// The profile of the space the bar is in: its archive and history rows are that profile's (#609).
     private var barProfile: UUID?
 
-    private func profile(spaceShown: UUID?) -> UUID? { store.profileID(space: spaceShown ?? store.focusedSpaceID) }
+    func profile(spaceShown: UUID?) -> UUID? { store.profileID(space: spaceShown ?? store.focusedSpaceID) }
 
     private func currentStamps(profile: UUID?) -> (tab: TabStamp, archive: ArchiveStamp, history: HistoryStamp) {
         let currentOnly = store.settings.commandBarCurrentSpaceOnly

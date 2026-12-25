@@ -256,7 +256,7 @@ extension CommandBarController {
             guard let self, self.isOpen, self.query == typed else { return }
             self.relist()
         }
-        BlasHooks.look?(typed) { [weak self] in
+        BlasHooks.look?(typed, engine.profile(spaceShown: spaceShown)) { [weak self] in
             guard let self, self.isOpen, self.query == typed else { return }
             self.relist()
         }

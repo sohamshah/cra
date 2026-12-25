@@ -38,7 +38,7 @@ final class BlasService {
     @ObservationIgnored private var timer: Timer?
     @ObservationIgnored private var queue: AsyncStream<Change>.Continuation?
     @ObservationIgnored private var barReader: BlasReader?
-    @ObservationIgnored private var found: (query: String, rows: [BlasHooks.Remembered])?
+    @ObservationIgnored private var found: (query: String, profile: UUID?, rows: [BlasHooks.Remembered])?
     @ObservationIgnored private var looking: Task<Void, Never>?
     @ObservationIgnored private var working: Task<Void, Never>?
     @ObservationIgnored private var hasNews = false
@@ -100,16 +100,16 @@ extension BlasService {
         }
         // Tabs not opened since launch have no page to give them their icon.
         app.favicons.store(BlasMark.icon, forKeys: BlasAddress.Page.allCases.map(\.rawValue), persist: false)
-        BlasHooks.arrived = { [weak self] tab, url, title, within in self?.arrived(tab, url: url, title: title, within: within) }
+        BlasHooks.arrived = { [weak self] tab, url, title, within, profile in self?.arrived(tab, url: url, title: title, within: within, profile: profile) }
         BlasHooks.missed = { [weak self] tab, url, status in self?.missed(tab, url: url, status: status) }
         BlasHooks.typed = { [weak self] tab in self?.tracker.willLoadTyped(tab) }
-        BlasHooks.look = { [weak self] query, done in self?.look(query, done: done) }
+        BlasHooks.look = { [weak self] query, profile, done in self?.look(query, profile: profile, done: done) }
         BlasHooks.askURL = { [weak self] query in
             guard let self, self.problem == nil, query.split(separator: " ").count > 1 else { return nil }
             return BlasAddress(.ask, query: query, pass: self.pass).url
         }
-        BlasHooks.remembered = { [weak self] query in
-            guard let found = self?.found, found.query == query.trimmingCharacters(in: .whitespaces).lowercased() else { return [] }
+        BlasHooks.remembered = { [weak self] query, profile in
+            guard let found = self?.found, found.profile == profile, found.query == query.trimmingCharacters(in: .whitespaces).lowercased() else { return [] }
             return found.rows
         }
         let timer = Timer(timeInterval: Self.tick, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.tickNow() } }
@@ -132,13 +132,13 @@ extension BlasService {
 
     private func remembers(_ url: String) -> Bool { settings.recording && problem == nil && rules.remembering(url) != .never }
 
-    private func arrived(_ tab: UUID, url: String, title: String, within: Bool) {
+    private func arrived(_ tab: UUID, url: String, title: String, within: Bool, profile: UUID?) {
         guard let app, !app.store.isIncognito(item: tab) else { return }
         if let browser = browser(of: tab) { BlasNotice.remove(from: browser) }
         guard remembers(url) else { unseen[tab] = nil; send(tracker.closed(tab)); return }
         let item = app.store.item(tab)
         let space = app.store.spaceID(ofItem: tab).flatMap { app.store.space($0)?.title } ?? ""
-        let page = VisitTracker.Page(address: url, title: title, space: space, folder: folder(of: tab), profile: app.store.profileID(item: tab)?.uuidString ?? "")
+        let page = VisitTracker.Page(address: url, title: title, space: space, folder: folder(of: tab), profile: profile?.uuidString ?? "")
         let isNew = tracker.visit(in: tab) == nil
         if isNew, let opener = item?.tab?.referrerID { tracker.opened(tab, from: opener) }
         let restored = isNew && item?.tab?.referrerID == nil && (item.map { Date().timeIntervalSince($0.createdAt) > 600 } ?? false)
@@ -280,14 +280,14 @@ extension BlasService {
 
     // MARK: Command bar
 
-    private func look(_ raw: String, done: @escaping @MainActor () -> Void) {
+    private func look(_ raw: String, profile: UUID?, done: @escaping @MainActor () -> Void) {
         looking?.cancel()
         let query = raw.trimmingCharacters(in: .whitespaces).lowercased()
         guard settings.suggestsInCommandBar, query.count > 2, !query.contains("://"), let barReader else { return }
         looking = Task { [weak self] in
             try? await Task.sleep(nanoseconds: 40_000_000)
-            guard !Task.isCancelled, let hits = try? await barReader.search(query, limit: 6, quick: true), !Task.isCancelled else { return }
-            self?.found = (query, hits.filter { !$0.page.kind.isPassing && !$0.page.title.isEmpty }.map { .init(title: $0.page.title, url: $0.page.address) })
+            guard !Task.isCancelled, let hits = try? await barReader.search(query, limit: 6, quick: true, profile: profile?.uuidString ?? ""), !Task.isCancelled else { return }
+            self?.found = (query, profile, hits.filter { !$0.page.kind.isPassing && !$0.page.title.isEmpty }.map { .init(title: $0.page.title, url: $0.page.address) })
             done()
         }
     }

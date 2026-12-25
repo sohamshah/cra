@@ -172,17 +172,22 @@ public actor BlasReader {
         if let entity = query.entity {
             add("EXISTS(SELECT 1 FROM mentions m JOIN entities e ON e.id = m.entity WHERE m.page = p.id AND e.key LIKE ?)", "%\(EntityMention.key(entity))%")
         }
+        if let profile = query.profile {
+            add("(EXISTS(SELECT 1 FROM visits v WHERE v.page = p.id AND v.profile = ?) OR NOT EXISTS(SELECT 1 FROM visits v WHERE v.page = p.id))", profile)
+        }
         return (parts.isEmpty ? "1" : parts.joined(separator: " AND "), arguments)
     }
 
     /// Pages for what was typed: those with its words and those with its meaning, merged by rank, then moved by how much
     /// each was read and how lately. `quick` leaves meaning out (the command bar, at every key).
-    public func search(_ raw: String, limit: Int = 40, quick: Bool = false, now: Date = Date()) throws -> [SearchHit] {
-        try search(SearchQuery(raw, now: now), limit: limit, quick: quick, now: now)
+    public func search(_ raw: String, limit: Int = 40, quick: Bool = false, profile: String? = nil, now: Date = Date()) throws -> [SearchHit] {
+        var query = SearchQuery(raw, now: now)
+        query.profile = profile
+        return try search(query, limit: limit, quick: quick, now: now)
     }
 
     public func search(_ query: SearchQuery, limit: Int = 40, quick: Bool = false, now: Date = Date()) throws -> [SearchHit] {
-        let (filter, arguments) = filters(query)
+        let (filter, arguments) = filters(query), isNarrowed = query.hasFilters || query.profile != nil
         guard query.hasWords else {
             guard query.hasFilters else { return [] }
             return try db.rows("SELECT \(PageRecord.columns) FROM pages p WHERE \(filter) ORDER BY p.last_seen DESC LIMIT ?", with: arguments + [limit])
@@ -207,8 +212,8 @@ public actor BlasReader {
         var passages: [Int64: Int64] = [:]
         if !quick, query.phrases.isEmpty, let vector = embedder.vector(query.text) {
             try refreshIndex()
-            let near = index.nearest(vector, limit: query.hasFilters ? 2000 : pool, atLeast: 0.3)
-            let allowed: Set<Int64>? = query.hasFilters ? Set(try db.rows("SELECT p.id FROM pages p WHERE \(filter)", with: arguments).map { $0.int("id") }) : nil
+            let near = index.nearest(vector, limit: isNarrowed ? 2000 : pool, atLeast: 0.3)
+            let allowed: Set<Int64>? = isNarrowed ? Set(try db.rows("SELECT p.id FROM pages p WHERE \(filter)", with: arguments).map { $0.int("id") }) : nil
             var place = 0
             for hit in near where allowed?.contains(hit.page) ?? true {
                 ranks[hit.page, default: 0] += 0.8 / Double(20 + place) * Double(min(1, max(0.3, hit.score * 1.4)))

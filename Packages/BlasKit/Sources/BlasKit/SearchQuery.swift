@@ -16,6 +16,9 @@ public struct SearchQuery: Equatable, Sendable {
     /// Opened, never looked at for long.
     public var unread = false
     public var noted = false
+    /// Only pages opened in this profile ("" is Default), and those that came from elsewhere and no profile opened. Never
+    /// typed: the command bar asks for its own window's, as each profile keeps its history to itself.
+    public var profile: String?
 
     /// The words as a question, for the search by meaning.
     public var text: String { (words + phrases).joined(separator: " ") }

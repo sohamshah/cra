@@ -4,17 +4,20 @@ import Foundation
 /// know nothing else of it, so a merge from upstream meets a line here and there. Unset (in tests), nothing happens.
 @MainActor
 public enum BlasHooks {
-    /// A page loaded in a tab, or changed its own address (`within`). Never called for an Incognito page.
-    public static var arrived: ((_ tab: UUID, _ url: String, _ title: String, _ within: Bool) -> Void)?
+    /// A page loaded in a tab, or changed its own address (`within`), in this profile (nil is Default). Never called for an
+    /// Incognito page.
+    public static var arrived: ((_ tab: UUID, _ url: String, _ title: String, _ within: Bool, _ profile: UUID?) -> Void)?
     /// A tab's page didn't come: `status` is the server's refusal (404), or below zero why there was no answer at all
     /// (Chromium's net error). Never called for an Incognito page.
     public static var missed: ((_ tab: UUID, _ url: String, _ status: Int) -> Void)?
     /// An address was typed for the tab: no page led to the next one.
     public static var typed: ((_ tab: UUID) -> Void)?
-    /// Looks up what is typed in the command bar, and calls back once `remembered` has an answer for it.
-    public static var look: ((_ query: String, _ done: @escaping @MainActor () -> Void) -> Void)?
-    /// Remembered pages for what is typed in the command bar, best first: what the last look found.
-    public static var remembered: ((_ query: String) -> [Remembered])?
+    /// Looks up what is typed in the command bar of a window with this profile (nil is Default), and calls back once
+    /// `remembered` has an answer for it.
+    public static var look: ((_ query: String, _ profile: UUID?, _ done: @escaping @MainActor () -> Void) -> Void)?
+    /// Remembered pages for what is typed in the command bar, best first: what the last look found,
+    /// where it was for this profile.
+    public static var remembered: ((_ query: String, _ profile: UUID?) -> [Remembered])?
     /// The address that asks Blas what is typed, nil for what isn't a question worth asking.
     public static var askURL: ((_ query: String) -> String?)?
 
