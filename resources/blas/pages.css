@@ -290,6 +290,11 @@ html:not(#blas):not(#blas) body {
   color: var(--blas-ink);
 }
 
+/* A strong word in a text stays in the text's font. */
+html:not(#blas):not(#blas) :is(p, li, td, span) :is(b, strong) {
+  font-family: system-ui, sans-serif;
+}
+
 /* chrome://flags and chrome://chrome-urls name their colours on their one element. */
 html:not(#blas):not(#blas) :is(flags-app, chrome-urls-app) {
   --primary-color: var(--blas-ink);
@@ -309,6 +314,10 @@ html:not(#blas):not(#blas) :is(flags-app, chrome-urls-app) {
 html:not(#blas):not(#blas) .section-header {
   background: var(--blas-surface);
   border-top-color: var(--blas-rule);
+}
+
+html:not(#blas):not(#blas) .component-name {
+  font-family: system-ui, sans-serif;
 }
 
 /* chrome://version: Blas's name in place of Chromium's, in the same frame. */
