@@ -80,19 +80,15 @@ private struct DefaultBrowserBanner: View {
     let action: () -> Void
 
     var body: some View {
-        HStack(spacing: 12) {
-            Text(L10n.tr("Cra isn’t your default browser.")).font(.system(size: 13))
-            Button(action: action) {
-                Label(prompting ? L10n.tr("Confirm in the Dialog…") : L10n.tr("Make Cra your default"), systemImage: "heart.fill")
-                    .font(.system(size: 13, weight: .medium)).foregroundStyle(.white)
-                    .padding(.horizontal, 10).frame(height: 24)
-                    .background(RoundedRectangle(cornerRadius: 5.5, style: .continuous).fill(Color.settingsAccent))
-            }
-            .buttonStyle(.plain)
+        let callout = SettingsCallout(text: Text(L10n.tr("Cra isn’t your default browser.")),
+                                      title: prompting ? L10n.tr("Confirm in the Dialog…") : L10n.tr("Make Cra your default"), symbol: "heart.fill", action: action)
             .disabled(prompting)
+        if ForkIdentity.wearsItsLook {
+            callout
+        } else {
+            callout.padding(.leading, 16).padding(.trailing, 6).frame(height: 36)
+                .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(Color.primary.opacity(0.12)))
         }
-        .padding(.leading, 16).padding(.trailing, 6).frame(height: 36)
-        .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(Color.primary.opacity(0.12)))
     }
 }
 
@@ -143,7 +139,7 @@ private struct MemberCardColumn: View {
             }
             .buttonStyle(.plain)
             .font(.system(size: 16))
-            .foregroundStyle(.secondary)
+            .foregroundStyle(.settingsMuted)
         }
     }
 
@@ -158,7 +154,7 @@ private struct MemberCardColumn: View {
         guard let image = Self.render(card), let tiff = image.tiffRepresentation,
               let png = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:]) else { return }
         let panel = NSSavePanel()
-        panel.nameFieldStringValue = "My Cra Card.png"
+        panel.nameFieldStringValue = ForkIdentity.named("My Cra Card.png")
         panel.allowedContentTypes = [.png]
         guard panel.runModal() == .OK, let url = panel.url else { return }
         try? png.write(to: url)
@@ -191,7 +187,7 @@ private struct MemberNameEditor: View {
         VStack(alignment: .leading, spacing: 12) {
             Text(L10n.tr("Name on your card")).font(.headline)
             TextField(L10n.tr("Full name"), text: $draft, prompt: Text(macName))
-                .textFieldStyle(.roundedBorder)
+                .settingsField()
                 .frame(width: 240)
             HStack {
                 Button(L10n.tr("Reset")) { name = nil; showing = false }
@@ -203,7 +199,7 @@ private struct MemberNameEditor: View {
                     name = trimmed.isEmpty ? nil : trimmed
                     showing = false
                 }
-                .buttonStyle(.borderedProminent)
+                .settingsMainButton(prominent: true)
             }
         }
         .padding(16)
@@ -291,6 +287,59 @@ struct MemberCardFace: View {
     var hover: MemberCardTilt?
 
     var body: some View {
+        if ForkIdentity.wearsItsLook { slip } else { cras }
+    }
+
+    /// This fork's card: a slip of chalk with the fossil in its beds of rock, the member's name, and a dated stamp. It is an
+    /// object, as light in dark mode. What differs from member to member is how the beds lie.
+    private var slip: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            BlasBeds(beds: Self.beds[card.theme % Self.beds.count], seed: UInt64(card.theme + 1) &* 977, sag: 9, spacing: 0.9)
+                .overlay {
+                    if let clay = BlasPicture.clay { Image(nsImage: clay).resizable().interpolation(.high).aspectRatio(contentMode: .fit).frame(width: 252, height: 252) }
+                }
+                .overlay { if let hover { ArtLight(hover: hover) } }
+                .frame(height: 196).clipped()
+                .overlay { Rectangle().strokeBorder(.blas(.ink), lineWidth: 1) }
+            Text(card.name)
+                .font(BlasType.slip(BlasLook.Size.entry)).foregroundStyle(.blas(.ink))
+                .lineLimit(1).minimumScaleFactor(0.5)
+                .padding(.top, 16)
+            Text(card.nickname).font(.system(size: BlasLook.Size.note)).foregroundStyle(.blas(.muted)).padding(.top, 2)
+            Spacer(minLength: 0)
+            HStack(alignment: .bottom, spacing: 0) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(ForkIdentity.name).font(BlasType.slip(BlasLook.Size.label)).foregroundStyle(.blas(.ink))
+                    Text(card.since.formatted(.dateTime.day().month(.abbreviated).year())).font(.system(size: BlasLook.Size.caption)).monospacedDigit().foregroundStyle(.blas(.muted))
+                }
+                Spacer(minLength: 4)
+                HStack(spacing: 5) {
+                    ForEach(Array(card.stamps.enumerated()), id: \.offset) { i, stamp in
+                        BlasStamp(stamp: stamp).opacity(i == card.stamps.count - 1 ? 1 : BlasLook.Ink.edgeWeight)
+                    }
+                }
+            }
+            .padding(.top, 10)
+            .overlay(alignment: .top) { BlasRule() }
+        }
+        .padding(14)
+        .frame(width: Self.size.width, height: Self.size.height)
+        .background(.blas(.paper))
+        .overlay { Rectangle().strokeBorder(.blas(.rule), lineWidth: 1) }
+        .environment(\.colorScheme, .light)
+        .coordinateSpace(.named(Self.space))
+        .accessibilityElement(children: .combine)
+    }
+
+    /// As many as there are themes.
+    private static let beds: [[BlasBeds.Bed]] = [
+        [.init(rock: .pages, share: 1.2), .init(rock: .papers), .init(rock: .videos, share: 0.7), .init(rock: .documents, share: 1.1), .init(rock: .posts)],
+        [.init(rock: .videos), .init(rock: .documents, share: 1.2), .init(rock: .pages, share: 0.9), .init(rock: .code, share: 0.6), .init(rock: .papers, share: 1.2)],
+        [.init(rock: .papers, share: 1.1), .init(rock: .posts), .init(rock: .pages, share: 1.3), .init(rock: .videos, share: 0.6), .init(rock: .documents)],
+        [.init(rock: .documents), .init(rock: .videos, share: 0.8), .init(rock: .papers, share: 1.2), .init(rock: .posts, share: 0.7), .init(rock: .pages, share: 1.1)],
+    ]
+
+    private var cras: some View {
         VStack(alignment: .leading, spacing: 0) {
             art
             Text(card.name)
@@ -434,6 +483,27 @@ private struct MemberStamp: View {
     }
 }
 
+/// The fork's stamp: square, pressed in clay, a frame in a frame.
+private struct BlasStamp: View {
+    let stamp: MemberCard.Stamp
+
+    var body: some View {
+        let (figure, word) = switch stamp {
+        case .early(let year): ("’\(year % 100)", "Early")
+        case .months(let n): ("\(n)", n == 1 ? "Month" : "Months")
+        case .anniversary(let n): ("\(n)", n == 1 ? "Year" : "Years")
+        }
+        VStack(spacing: 0) {
+            Text(word).font(BlasType.slip(BlasLook.Size.stamp))
+            Text(figure).font(BlasType.slip(BlasLook.Size.field)).monospacedDigit()
+        }
+        .foregroundStyle(.blas(.accent))
+        .frame(width: 42, height: 42)
+        .overlay { Rectangle().strokeBorder(.blas(.accent), lineWidth: 1.2) }
+        .overlay { Rectangle().inset(by: 3).strokeBorder(.blas(.accent), lineWidth: 0.6) }
+    }
+}
+
 /// The diagonal lines in the card's date box.
 private struct Hatch: Shape {
     func path(in rect: CGRect) -> Path {
@@ -534,7 +604,7 @@ private struct ShareCraCard: View {
             }
             SettingsCardDivider()
             Text(L10n.tr("Cra is free and open source, and it grows by word of mouth. Know someone who’d like it? Send them the link."))
-                .font(.system(size: 13)).foregroundStyle(.secondary)
+                .font(.system(size: 13)).foregroundStyle(.settingsMuted)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, SettingsMetrics.cardRowInset)
                 .padding(.vertical, 10)
