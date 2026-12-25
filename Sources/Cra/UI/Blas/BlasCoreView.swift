@@ -108,13 +108,26 @@ struct BlasCorePiece: View {
 struct BlasCoreGap: View {
     let above: UInt64
     var width = BlasLook.core
+    /// The layer over it is out of the core and took its floor with it.
+    var isOut = false
     var body: some View {
         let core = BlasCore(width: width), room = core.sag + 6
         Canvas { context, size in
             BlasCoreDrawing.edges(core, from: room, to: size.height - room, dashed: true, in: context)
-            BlasCoreDrawing.floor(core, at: room, under: above, in: context)
+            if !isOut { BlasCoreDrawing.floor(core, at: room, under: above, in: context) }
         }
         .padding(.vertical, -room).frame(width: core.width).allowsHitTesting(false).accessibilityHidden(true)
+    }
+}
+
+/// Where the core was, beside a layer that is out of it: its sides, dashed.
+struct BlasCoreGuides: View {
+    var width = BlasLook.core
+    var body: some View {
+        HStack(spacing: 0) { side; Spacer(minLength: 0); side }.frame(width: width).allowsHitTesting(false).accessibilityHidden(true)
+    }
+    private var side: some View {
+        GeometryReader { place in Path { $0.move(to: .zero); $0.addLine(to: CGPoint(x: 0, y: place.size.height)) }.stroke(.blas(.controlLine), style: .init(lineWidth: 1.1, dash: [2.5, 3.5])) }.frame(width: 1.1)
     }
 }
 

@@ -117,6 +117,8 @@ public enum BlasLook {
     public static let notice: CGFloat = 660
     /// From this width a view has room for a second column.
     public static let wide: CGFloat = 820
+    /// From this width a layer's pages and its searches stand side by side.
+    public static let pair: CGFloat = 660
     /// The edges are square, as a plate's and a slip's are. Only what a finger's width is round: a chip's focus, an icon.
     public enum Radius {
         public static let icon: CGFloat = 2

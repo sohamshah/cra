@@ -24,6 +24,7 @@ import BlasKit
 ///   press:<button>     presses that button of it
 ///   place:<text>       "blas <label> place: <0 to 100> <words>": where reading stopped on the page whose address holds the text
 ///   layers             "blas <label> layers: weeks= months= pages= saved=", the last two of the newest month
+///   unfold:<n>         clicks the n-th layer in view; unfolded  "blas <label> unfolded: open= moving= part= frames= slowest=" (ms)
 ///   poster:<look>      writes the picture of all the layers, light or dark, to layers.png in the data folder
 ///   look               "blas <label> look: worn=<0|1> title=<font> label=<font> art=<drawings read>": whether the app wears the
 ///                      fork's look, and what its type and drawings came from (blas-look.scenario)
@@ -75,6 +76,10 @@ extension BlasService {
             case "layers":
                 guard let weeks = try? await reader.layers(by: .week), let months = try? await reader.layers(by: .month) else { return note(" layers: unreadable") }
                 note(" layers: weeks=\(weeks.count) months=\(months.count) pages=\(months.first?.pages ?? 0) saved=\(months.first?.saved ?? 0)")
+            case "unfold":
+                guard let row = BlasUnfolding.latest?.row(Int(text) ?? 0) else { return note(" unfold: none") }
+                NotificationCenter.default.post(name: BlasUnfolding.pressed, object: row)
+            case "unfolded": note(" unfolded: \(BlasUnfolding.latest?.readout ?? "none")")
             case "poster":
                 let png = (try? await reader.layers(by: .month)).flatMap { BlasPoster.png($0, names: true, dark: text == "dark") }
                 try? png?.write(to: paths.folder.appendingPathComponent("layers.png"))

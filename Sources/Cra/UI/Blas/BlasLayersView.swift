@@ -1,11 +1,9 @@
-import AppKit
 import BlasKit
 import CraCore
 import SwiftUI
-import UniformTypeIdentifiers
 
 /// Everything read, as a drilled core: a layer for each week or month, the newest on top, as thick as it has pages and
-/// patterned by what they were. A layer opens where it lies.
+/// patterned by what they were. A layer comes out of the core when it is clicked (BlasUnfold).
 struct BlasLayersView: View {
     @Environment(BlasFreshness.self) private var fresh
     let navigator: BlasNavigator
@@ -14,10 +12,12 @@ struct BlasLayersView: View {
     @State private var layers: [Layer]?
     @State private var months: [Layer] = []
     @State private var picked: Date?
-    @State private var contents: LayerContents?
+    @State private var unfolding = BlasUnfolding()
     @State private var loadedAt = Date.distantPast
     /// The layer the address names, until it is found and scrolled to.
     @State private var wanted: Date?
+    /// It is open when the view comes, so nothing moves.
+    @State private var opensWithView = false
     /// `2026-12-06` in the address is the week with that day in it, `2026-12` the month.
     init(navigator: BlasNavigator) {
         self.navigator = navigator
@@ -38,7 +38,7 @@ struct BlasLayersView: View {
         ScrollViewReader { scroll in
             page.onChange(of: layers) {
                 guard let layer = wanted.flatMap({ day in layers?.first { $0.start <= day && day < $0.end } }) else { return }
-                (wanted, picked) = (nil, layer.start)
+                (wanted, opensWithView, picked) = (nil, true, layer.start)
                 DispatchQueue.main.async { scroll.scrollTo(layer.id, anchor: .top) }
             }
         }
@@ -87,22 +87,36 @@ struct BlasLayersView: View {
 
     private var core: some View {
         // Read here and not in the rows: those are made late, and SwiftUI would not see that this view needs them.
-        let (shown, picked, contents) = (shown, picked, contents)
+        let shown = shown, picked = picked
+        unfolding.lay(shown.enumerated().map { index, layer in (layer.start, height(layer), index + 1 < shown.count && layer.gap > 0 ? Self.gap : 0) })
         return LazyVStack(alignment: .leading, spacing: 0) {
             ForEach(Array(shown.enumerated()), id: \.element.id) { index, layer in
-                let next = index + 1 < shown.count ? shown[index + 1] : nil
-                let under = next.map { layer.gap > 0 ? BlasCoreDrawing.seed(layer.start) &+ 1 : BlasCoreDrawing.seed($0.start) } ?? 1
-                BlasLayerRow(layer: layer, span: span, height: height(layer), dates: dates, coreWidth: coreWidth, under: under, isFirst: index == 0, isLast: next == nil,
-                             showsYear: index == 0 || Self.year(shown[index - 1].start) != Self.year(layer.start), isOpen: picked == layer.start,
-                             contents: picked == layer.start ? contents : nil, toggle: { self.picked = picked == layer.start ? nil : layer.start }, open: { navigator.go($0) }).id(layer.id)
-                if next != nil, layer.gap > 0 {
-                    BlasFacts("\(layer.gap) \(span == .week ? "week" : "month")\(layer.gap == 1 ? "" : "s") without pages")
-                        .frame(maxWidth: .infinity, minHeight: 46, alignment: .leading).padding(.leading, dates + coreWidth + 22)
-                        .background(alignment: .topLeading) { BlasCoreGap(above: under, width: coreWidth).padding(.leading, dates) }
+                let next = index + 1 < shown.count ? shown[index + 1] : nil, isWhole = layer.gap == 0
+                let under = next.map { isWhole ? BlasCoreDrawing.seed($0.start) : BlasCoreDrawing.seed(layer.start) &+ 1 } ?? 1
+                VStack(alignment: .leading, spacing: 0) {
+                    BlasLayerRow(layer: layer, span: span, height: height(layer), dates: dates, coreWidth: coreWidth, room: room, under: under,
+                                 own: unfolding.layer(layer.start), over: index > 0 && shown[index - 1].gap == 0 ? unfolding.layer(shown[index - 1].start) : nil,
+                                 below: isWhole ? next.map { unfolding.layer($0.start) } : nil, isFirst: index == 0, isLast: next == nil,
+                                 showsYear: index == 0 || Self.year(shown[index - 1].start) != Self.year(layer.start), isOpen: picked == layer.start,
+                                 toggle: { self.picked = self.picked == layer.start ? nil : layer.start }, open: { navigator.go($0) },
+                                 measured: { [unfolding] in unfolding.measured(layer.start, $0) })
+                    if next != nil, !isWhole {
+                        BlasFacts("\(layer.gap) \(span == .week ? "week" : "month")\(layer.gap == 1 ? "" : "s") without pages")
+                            .frame(maxWidth: .infinity, minHeight: Self.gap, alignment: .leading).padding(.leading, dates + coreWidth + 22)
+                            .background(alignment: .topLeading) { BlasCoreGap(above: under, width: coreWidth, isOut: unfolding.layer(layer.start).isOut).padding(.leading, dates) }
+                    }
                 }
+                // What is over a layer hides its face until it has come out.
+                .zIndex(Double(-index)).id(layer.id)
             }
-        }.padding(.bottom, 40)
+        }
+        .background { BlasUnfoldGround(unfolding: unfolding) }
+        .onReceive(NotificationCenter.default.publisher(for: BlasUnfolding.pressed)) { note in if let day = note.object as? Date { self.picked = self.picked == day ? nil : day } }
+        .padding(.bottom, 40)
     }
+    private static let gap: CGFloat = 46
+    /// For the words beside the core.
+    private var room: CGFloat { min(width, 1060) - dates - coreWidth }
 
     private func height(_ layer: Layer) -> CGFloat {
         BlasLook.layer.lowerBound + (BlasLook.layer.upperBound - BlasLook.layer.lowerBound) * pow(CGFloat(layer.pages) / CGFloat(max(1, most)), 0.8)
@@ -119,14 +133,18 @@ struct BlasLayersView: View {
         if let picked, !found.contains(where: { $0.start == picked }) { self.picked = nil }
         layers = found
         loadedAt = Date()
+        if picked != nil { await look() }
         if let year, !years.contains(year) { self.year = nil }
         // The picture has a layer a month, whatever is shown.
         if span == .month { months = found } else if let made = try? await reader.layers(by: .month) { months = made }
     }
     private func look() async {
-        contents = nil
-        guard let layer = layers?.first(where: { $0.start == picked }) else { return }
-        contents = try? await service.reader?.contents(from: layer.start, to: layer.end)
+        guard let picked, let layer = layers?.first(where: { $0.start == picked }) else { return unfolding.close() }
+        let isThere = opensWithView
+        unfolding.press(picked, isThere: isThere)
+        guard let contents = try? await service.reader?.contents(from: layer.start, to: layer.end), !Task.isCancelled else { return }
+        unfolding.fill(picked, contents, isThere: isThere)
+        opensWithView = false
     }
 }
 
@@ -134,42 +152,69 @@ private struct BlasLayerRow: View {
     let layer: Layer
     let span: LayerSpan
     let height: CGFloat
-    let dates: CGFloat, coreWidth: CGFloat
+    let dates: CGFloat, coreWidth: CGFloat, room: CGFloat
     let under: UInt64
+    /// Its own opening, and those of the layers it touches: where one of them comes out, this one's end is bare.
+    let own: BlasUnfold
+    let over: BlasUnfold?, below: BlasUnfold?
     let isFirst: Bool, isLast: Bool, showsYear: Bool, isOpen: Bool
-    let contents: LayerContents?
     var toggle: () -> Void
     var open: (BlasAddress) -> Void
+    var measured: (CGFloat) -> Void
     @State private var hovered = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
+        ZStack(alignment: .topLeading) {
             Button(action: toggle) {
                 HStack(alignment: .top, spacing: 0) {
-                    date.frame(width: words, alignment: .leading)
-                    VStack(alignment: .leading, spacing: 4) {
+                    date.modifier(BlasStays(layer: own, gap: 0, height: 60)).frame(width: lead, alignment: .leading)
+                    ZStack(alignment: .topLeading) {
+                        words(names, lines: height > 70 ? 2 : 1).modifier(BlasTurned(layer: own, whenOpen: false))
                         // Open, its names are listed below, so it says which one it is.
-                        Text(isOpen ? Self.name(layer, span) : names).font(.system(size: BlasLook.Size.lead, weight: .semibold)).lineLimit(height > 70 && !isOpen ? 2 : 1).underline(hovered, color: .blas(.controlLine))
-                        BlasFacts(facts).lineLimit(1)
+                        if own.isOut { words(Self.name(layer, span), lines: 1).modifier(BlasTurned(layer: own, whenOpen: true)) }
                     }
                     Spacer(minLength: 0)
                 }
                 .multilineTextAlignment(.leading)
-                .padding(.top, 9).frame(maxWidth: .infinity, minHeight: isOpen ? 0 : height, alignment: .topLeading).contentShape(Rectangle())
+                .padding(.top, 9).frame(maxWidth: .infinity, minHeight: own.isOut ? BlasUnfolding.head : height, alignment: .topLeading).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .onHover { hovered = $0 }
             .accessibilityLabel("\(Self.name(layer, span)), \(facts). \(names)")
             .accessibilityHint(isOpen ? "Closes the layer" : "Opens the layer")
             .accessibilityAddTraits(isOpen ? .isSelected : [])
-            if isOpen { inside.padding(.leading, words).padding(.top, 12).padding(.bottom, 26) }
+            if let contents = own.contents { inside(contents).padding(.leading, lead).padding(.top, BlasUnfolding.head + 6).padding(.bottom, 34) }
         }
-        .frame(minHeight: height, alignment: .topLeading)
-        .background(alignment: .topLeading) {
-            BlasCorePiece(layer: layer, under: under, width: coreWidth, isFirst: isFirst, isLast: isLast, picked: isOpen).padding(.leading, dates)
-        }
+        .modifier(BlasUnfoldingHeight(layer: own, closed: height, measured: measured))
+        .background(alignment: .topLeading) { piece.padding(.leading, dates) }
         // From the core's edge to its words, as in a log of a drilling.
         .overlay(alignment: .topLeading) { BlasRule().padding(.leading, dates + coreWidth) }
+    }
+
+    private func words(_ title: String, lines: Int) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title).font(.system(size: BlasLook.Size.lead, weight: .semibold)).lineLimit(lines).underline(hovered, color: .blas(.controlLine))
+            BlasFacts(facts).lineLimit(1)
+        }
+    }
+
+    /// In its place, or out of the core with both its faces to be seen, and the rest of the core on dashed lines.
+    private var piece: some View {
+        let core = BlasCore(width: coreWidth), gap = isFirst ? 0 : BlasUnfolding.gap(core)
+        return ZStack(alignment: .topLeading) {
+            if own.isOut { BlasCoreGuides(width: coreWidth) }
+            ZStack {
+                BlasCorePiece(layer: layer, under: under, width: coreWidth, isFirst: isFirst || own.isOut || over?.isOut == true, isLast: isLast || own.isOut || below?.isOut == true)
+                if own.isOut {
+                    BlasCorePiece(layer: layer, under: under, width: coreWidth, isFirst: true, isLast: true, picked: true).modifier(BlasClayed(layer: own))
+                    Color.clear.contentShape(Rectangle()).onTapGesture(perform: toggle).help("Put this layer back")
+                }
+            }
+            .frame(width: coreWidth, height: height)
+            // Loose under the pointer.
+            .offset(x: hovered && !own.isOut && !ReduceMotion.isOn ? 4 : 0).animation(.easeOut(duration: Design.Motion.hover), value: hovered)
+            .modifier(BlasStays(layer: own, gap: gap, height: height))
+        }
     }
 
     private var date: some View {
@@ -179,7 +224,7 @@ private struct BlasLayerRow: View {
         }
     }
     /// Where they begin.
-    private var words: CGFloat { dates + coreWidth + (coreWidth < BlasLook.core ? 12 : 22) }
+    private var lead: CGFloat { dates + coreWidth + (coreWidth < BlasLook.core ? 12 : 22) }
     static func name(_ layer: Layer, _ span: LayerSpan) -> String {
         span == .week ? "Week of \(layer.start.formatted(date: .long, time: .omitted))" : layer.start.formatted(.dateTime.month(.wide).year())
     }
@@ -188,137 +233,41 @@ private struct BlasLayerRow: View {
         "\(layer.pages.formatted()) page\(layer.pages == 1 ? "" : "s")" + (layer.saved > 0 ? " · \(layer.saved) saved" : "")
     }
 
-    @ViewBuilder private var inside: some View {
+    @ViewBuilder private func inside(_ contents: LayerContents) -> some View {
+        // The pages beside the rest where there is room, so that the core has less far to go.
+        let isWide = room - 22 >= BlasLook.pair, hasMore = !contents.searches.isEmpty || contents.hosts.count > 1
         VStack(alignment: .leading, spacing: 20) {
-            BlasFlow(spacing: 14) {
-                ForEach(layer.beds, id: \.kind) { bed in
-                    if let rock = BlasRock(rawValue: bed.kind.rawValue) { HStack(spacing: 7) { BlasRockSample(rock: rock); BlasFacts("\(rock.name) \(bed.pages.formatted())") } }
-                }
-            }
-            if !layer.names.isEmpty { BlasFlow { ForEach(layer.names) { name in BlasChip(entity: name) { open(BlasAddress(.name, id: name.id)) } } } }
-            if let contents {
-                if !contents.notes.isEmpty {
-                    BlasSection(title: "Saved") {
-                        ForEach(contents.notes, id: \.note.id) { item in BlasNoteText(note: item.note) }
+            VStack(alignment: .leading, spacing: 14) {
+                BlasFlow(spacing: 14) {
+                    ForEach(layer.beds, id: \.kind) { bed in
+                        if let rock = BlasRock(rawValue: bed.kind.rawValue) { HStack(spacing: 7) { BlasRockSample(rock: rock); BlasFacts("\(rock.name) \(bed.pages.formatted())") } }
                     }
                 }
-                BlasSection(title: "Read most") { BlasRows(contents.pages) { page in BlasPageRow(page: page, dense: true, show: { open(BlasAddress(.page, id: page.id)) }) } }
-                if !contents.searches.isEmpty {
-                    BlasSection(title: "Searched for") { BlasFlow { ForEach(contents.searches, id: \.self) { query in Button { open(BlasAddress(.search, query: query)) } label: { Text(query).lineLimit(1) }.buttonStyle(BlasChipStyle()) } } }
-                }
-                if contents.hosts.count > 1 {
-                    BlasSection(title: "Sites") { BlasFlow { ForEach(contents.hosts, id: \.host) { site in
-                        Button { open(BlasAddress(.search, query: "site:\(site.host) \(dated)")) } label: { HStack(spacing: 6) { Text(site.host).lineLimit(1); BlasFacts("\(site.pages)") } }.buttonStyle(BlasChipStyle())
-                    } } }
-                }
-                Button(span == .week ? "Search This Week" : "Search This Month") { open(BlasAddress(.search, query: dated + " ")) }.buttonStyle(BlasButton())
+                if !layer.names.isEmpty { BlasFlow { ForEach(layer.names) { name in BlasChip(entity: name) { open(BlasAddress(.name, id: name.id)) } } } }
+            }.modifier(BlasUncovered(layer: own, turn: 0))
+            if !contents.notes.isEmpty {
+                BlasSection(title: "Saved") { ForEach(contents.notes, id: \.note.id) { item in BlasNoteText(note: item.note) } }.modifier(BlasUncovered(layer: own, turn: 1))
             }
+            if isWide, hasMore {
+                HStack(alignment: .top, spacing: 30) { most(contents); more(contents).frame(width: BlasLook.pair * 0.42) }
+            } else { most(contents); more(contents) }
+        }.frame(maxWidth: .infinity, alignment: .leading)
+    }
+    private func most(_ contents: LayerContents) -> some View {
+        BlasSection(title: "Read most") { BlasRows(contents.pages) { page in BlasPageRow(page: page, dense: true, show: { open(BlasAddress(.page, id: page.id)) }) } }.modifier(BlasUncovered(layer: own, turn: 1))
+    }
+    private func more(_ contents: LayerContents) -> some View {
+        VStack(alignment: .leading, spacing: 20) {
+            if !contents.searches.isEmpty {
+                BlasSection(title: "Searched for") { BlasFlow { ForEach(contents.searches, id: \.self) { query in Button { open(BlasAddress(.search, query: query)) } label: { Text(query).lineLimit(1) }.buttonStyle(BlasChipStyle()) } } }.modifier(BlasUncovered(layer: own, turn: 2))
+            }
+            if contents.hosts.count > 1 {
+                BlasSection(title: "Sites") { BlasFlow { ForEach(contents.hosts, id: \.host) { site in
+                    Button { open(BlasAddress(.search, query: "site:\(site.host) \(dated)")) } label: { HStack(spacing: 6) { Text(site.host).lineLimit(1); BlasFacts("\(site.pages)") } }.buttonStyle(BlasChipStyle())
+                } } }.modifier(BlasUncovered(layer: own, turn: 3))
+            }
+            Button(span == .week ? "Search This Week" : "Search This Month") { open(BlasAddress(.search, query: dated + " ")) }.buttonStyle(BlasButton()).modifier(BlasUncovered(layer: own, turn: 4))
         }.frame(maxWidth: .infinity, alignment: .leading)
     }
     private var dated: String { "since:\(BlasReader.dayName(layer.start)) before:\(BlasReader.dayName(layer.end))" }
-}
-
-/// All the layers on one sheet, to keep or to print: a layer for each month.
-struct BlasPoster: View {
-    let layers: [Layer]
-    let showsNames: Bool
-    static let size = CGSize(width: 1200, height: 1800)
-    @Environment(\.colorScheme) private var scheme
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .top) {
-                BlasDrawing(art: BlasPicture.lockup, tone: .ink).frame(width: 210)
-                Spacer()
-                VStack(alignment: .trailing, spacing: 6) {
-                    Text(range).font(BlasType.slip(BlasLook.Size.posterText))
-                    Text("\(layers.count) months").font(BlasType.slip(BlasLook.Size.posterText)).foregroundStyle(.blas(.muted))
-                }
-            }
-            Text("Layers").font(BlasType.slip(BlasLook.Size.poster)).padding(.top, 46)
-            Text("\(layers.reduce(0) { $0 + $1.new }.formatted()) pages").font(BlasType.slip(BlasLook.Size.day)).foregroundStyle(.blas(.muted)).padding(.top, 2)
-            drawing.padding(.top, 34)
-            BlasRule().padding(.top, 26)
-            HStack(spacing: 0) {
-                ForEach(BlasRock.allCases, id: \.self) { rock in
-                    HStack(spacing: 11) { BlasRockSample(rock: rock, size: CGSize(width: 46, height: 28)); Text(rock.name).font(BlasType.slip(BlasLook.Size.intro)).fixedSize() }
-                    if rock != BlasRock.allCases.last { Spacer(minLength: 0) }
-                }
-            }.padding(.top, 22)
-        }
-        .padding(76)
-        .frame(width: Self.size.width, height: Self.size.height, alignment: .top)
-        .foregroundStyle(.blas(.ink)).background(.blas(.canvas))
-        .overlay { Rectangle().strokeBorder(.blas(.rule), lineWidth: 1).padding(30) }
-    }
-
-    private var range: String {
-        guard let first = layers.last?.start, let last = layers.first?.start else { return "" }
-        return "\(first.formatted(.dateTime.month(.wide).year())) to \(last.formatted(.dateTime.month(.wide).year()))"
-    }
-
-    private var drawing: some View {
-        Canvas { context, size in
-            let core = BlasCore(width: 440), top = core.sag + 4, room = size.height - top - core.sag - 8, left: CGFloat = 128
-            // As thick as they have pages, and none too thin for its month.
-            let least = min(30, room / CGFloat(max(1, layers.count)) * 0.6), parts = layers.map { pow(CGFloat($0.pages), 0.8) }, sum = max(1, parts.reduce(0, +))
-            var y = top, inside = context
-            inside.translateBy(x: left, y: 0)
-            for (index, layer) in layers.enumerated() {
-                let height = least + (room - least * CGFloat(layers.count)) * parts[index] / sum
-                let under = index + 1 < layers.count ? BlasCoreDrawing.seed(layers[index + 1].start) : 1
-                BlasCoreDrawing.draw(layer, core: core, top: y, height: height, under: under, isFirst: index == 0, picked: false, dark: scheme == .dark, in: inside)
-                if index == 0 { BlasCoreDrawing.face(core, at: y, in: inside) }
-                if index == layers.count - 1 { BlasCoreDrawing.floor(core, at: y + height, under: under, in: inside) }
-                var leader = Path()
-                leader.move(to: CGPoint(x: left + core.width, y: y)); leader.addLine(to: CGPoint(x: size.width, y: y))
-                context.stroke(leader, with: .color(.blas(.rule)), lineWidth: 1)
-                let isNewYear = index == 0 || BlasLayersView.year(layers[index - 1].start) != BlasLayersView.year(layer.start)
-                context.draw(Self.text(layer.start.formatted(.dateTime.month(.abbreviated)), BlasType.slip(BlasLook.Size.intro), .muted), at: CGPoint(x: left - 18, y: y + 5), anchor: .topTrailing)
-                if isNewYear { context.draw(Self.text(layer.start.formatted(.dateTime.year()), BlasType.slip(BlasLook.Size.posterText), .ink), at: CGPoint(x: 0, y: y + 2), anchor: .topLeading) }
-                let column = left + core.width + 26
-                context.draw(Self.text(layer.pages.formatted(), .system(size: BlasLook.Size.intro).monospacedDigit(), .muted), at: CGPoint(x: size.width, y: y + 6), anchor: .topTrailing)
-                if showsNames, height >= 27 {
-                    context.draw(Self.text(Self.fitted(layer.names.map(\.name), to: size.width - column - 70), .system(size: BlasLook.Size.intro), .ink), at: CGPoint(x: column, y: y + 6), anchor: .topLeading)
-                }
-                y += height
-            }
-        }
-        .frame(maxHeight: .infinity)
-    }
-
-    private static func text(_ words: String, _ font: Font, _ tone: BlasLook.Tone) -> Text { Text(words).font(font).foregroundColor(.blas(tone)) }
-
-    /// As many whole names as there is room for on one line.
-    private static func fitted(_ names: [String], to width: CGFloat) -> String {
-        let font = NSFont.systemFont(ofSize: BlasLook.Size.intro)
-        var line = ""
-        for name in names {
-            let longer = line.isEmpty ? name : line + ", " + name
-            if (longer as NSString).size(withAttributes: [.font: font]).width > width { continue }
-            line = longer
-        }
-        return line
-    }
-
-    @MainActor static func png(_ layers: [Layer], names: Bool, dark: Bool) -> Data? {
-        let renderer = ImageRenderer(content: BlasPoster(layers: layers, showsNames: names).environment(\.colorScheme, dark ? .dark : .light))
-        renderer.scale = 2
-        return renderer.cgImage.flatMap { NSBitmapImageRep(cgImage: $0).representation(using: .png, properties: [:]) }
-    }
-
-    @MainActor static func save(_ layers: [Layer]) {
-        let names = NSButton(checkboxWithTitle: "Include names", target: nil, action: nil), dark = NSButton(checkboxWithTitle: "Dark", target: nil, action: nil)
-        names.state = .on
-        dark.state = NSApp.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? .on : .off
-        let row = NSStackView(views: [names, dark])
-        row.spacing = 18
-        row.edgeInsets = NSEdgeInsets(top: 12, left: 20, bottom: 12, right: 20)
-        let panel = NSSavePanel()
-        panel.nameFieldStringValue = "Layers \(BlasReader.dayName(Date())).png"
-        panel.allowedContentTypes = [.png]
-        panel.accessoryView = row
-        guard panel.runModal() == .OK, let url = panel.url else { return }
-        do { try png(layers, names: names.state == .on, dark: dark.state == .on)?.write(to: url) } catch { BlasService.shared.app?.main?.showToast("The picture can't be saved") }
-    }
 }
