@@ -223,6 +223,8 @@ class SpokenOnTheMac(unittest.TestCase):
     def test_every_label_voiceover_reads_goes_through_l10n(self):
         found = []
         for path in sorted((ROOT / "Sources/Cra/UI").rglob("*.swift")):
+            if path.parent.name == "Blas":
+                continue  # the fork's own features, in English only (l10n.NOT_SHOWN)
             found += [f"{path.name}: {text}" for text in self.english_in(path.read_text(encoding="utf-8"))]
         self.assertEqual(found, [])
 

@@ -444,8 +444,9 @@ SHOWN = re.compile(
     r"\b(?:toolTip|stringValue|placeholderString|messageText|informativeText|prompt|title|subtitle|message|"
     r"alternateTitle|attributedTitle)\s*=(?!=)\s*|"
     r"\b(?:toast|message|informativeText|tooltip|placeholder|prompt):\s*)(?:[^\n]*\?(?:[^\n]*:)?\s*)?$")
-# What an agent is told, scripted commands' readouts, and the page of Cra's own measures (cra://design).
-NOT_SHOWN = re.compile(r"/(?:MCP(?!AgentInstaller)\w*(?:\+\w+)?|BrowserHeadersService|AppDelegate\+DebugURL\d*|DesignGalleryWindow)\.swift$")
+# What an agent is told, scripted commands' readouts, and the page of Cra's own measures (cra://design). The fork's own
+# features (Memory and the assistant, in the two Blas folders) are in English only (docs/blas.md).
+NOT_SHOWN = re.compile(r"/Blas/[^/]+\.swift$|/(?:MCP(?!AgentInstaller)\w*(?:\+\w+)?|BrowserHeadersService|AppDelegate\+DebugURL\d*|DesignGalleryWindow)\.swift$")
 
 # CraCore UI-facing constants/properties outside Mobile/ and Perf/ (already in PLAIN_SOURCES).
 CORE_APP = "Packages/CraCore/Sources/CraCore"
