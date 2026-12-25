@@ -18,6 +18,8 @@ LIST = os.path.join(ROOT, "Tests", "fork-names.tsv")
 CRAS = re.compile(r"\b(?:Cra|CRA|Crab)\b|crabrowser\.app|crabrowser/cra|discord\.gg|cra-mark")
 # Named where it is written: ForkIdentity's helpers, and a function that names what it is given.
 NAMED = re.compile(r"\bone:\s*$|\b(?:ForkIdentity\.named|(?:MCPCommandLine\.)?own|SiteLinks\.tagged|Failure|Subcommand|Report)\((?:[^()\"]*?(?:\w+:\s*)?)$")
+# What looks up the text it is given: L10n's calls, and a view, a row or a modifier with a title.
+LOOKS_UP = re.compile(r"(?:\bL10n\.\w+|\b[A-Z]\w+|\.\w+|detail:|title:)\s*\(?\s*(?:\"[^\"]*\",\s*)?$")
 # Nobody reads these in the app: the log, a crash's last words, a scenario's readout.
 LOGGED = re.compile(r"\b(?:CraLog\.\w+|NSLog|os_log|print|debugPrint|fatalError|precondition\w*|assert\w*|fputs|note|log)\((?:String\(format:\s*)?$")
 # Chromium's own protocol for Cra (engine/chromium): method names, not words.
@@ -68,7 +70,9 @@ def sources():
             else:
                 text = words.key_of(literal)
             own = re.sub(r"\\\(.*?\)", "", text)
-            if not CRAS.search(own) or METHOD.match(text) or text in looked_up or text.replace("%%lld", "%lld") in looked_up:
+            if not CRAS.search(own) or METHOD.match(text):
+                continue
+            if (text in looked_up or text.replace("%%lld", "%lld") in looked_up) and LOOKS_UP.search(before):
                 continue
             line_start = code.rfind("\n", 0, at) + 1
             if NAMED.search(before) or LOGGED.search(before) or "CraLog." in code[line_start:at] or "NSLog(" in code[line_start:at]:

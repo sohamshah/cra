@@ -64,7 +64,7 @@ public enum PerfPageText {
 
     public static func name(_ kind: PerfProcessKind) -> String {
         switch kind {
-        case .browser: return "Cra"
+        case .browser: return ForkIdentity.appName
         case .renderer: return L10n.tr("Pages")
         case .gpu: return L10n.tr("GPU")
         case .utility: return L10n.tr("Network, storage, audio")

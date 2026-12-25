@@ -5,11 +5,13 @@ Sources/Cra/App/EngineFramework.swift	*	the engine's file name
 Sources/Cra/Services/BrowserManager.swift	*	the log
 Sources/Cra/Services/ChromiumFilterLists.swift	*	a native messaging manifest, which nobody opens
 Sources/Cra/Services/CraLog.swift	*	the log
+Sources/Cra/Services/ExtensionStore.swift	Cra	the domain of an error, which nobody reads
 Sources/Cra/Services/InstalledApps.swift	Cra Apps.localized	the folder the engine writes web apps to
 Sources/Cra/Services/MCPCommandLineSetup.swift	*	named as one message in install(agentsEnabled:)
 Sources/Cra/Services/MCPServer.swift	*	named where it leaves (MCPProtocol.error, MCPProtocol.content)
 Sources/Cra/Services/MCPServer+Repl.swift	*	named where it leaves (MCPProtocol.content)
 Sources/Cra/Services/SafeStorage.swift	*	the Keychain item: another name would lose saved sign-ins
+Sources/Cra/Services/SharingService.swift	Cra	the name it sends to Cra's server: Blas sends it nothing (Sharing.mayReport)
 Sources/Cra/Services/StagedUpdateFiles.swift	*	the engine's file name
 Sources/Cra/UI/BrandMark.swift	*	Cra's mark, which BrandMark.own replaces
 Sources/Cra/UI/PortraitCapturePopover.swift	cra-mark-mono	Cra's mark, where the look isn't worn
@@ -26,11 +28,15 @@ Packages/CraCore/Sources/CraCore/CustomBlocklists.swift	*	the first line of a ca
 Packages/CraCore/Sources/CraCore/DiagnosticsRedaction.swift	*	macOS names a crash report after the program's file, which is Cra in both
 Packages/CraCore/Sources/CraCore/ForkIdentity.swift	*	the credit, and Cra's side of each pair
 Packages/CraCore/Sources/CraCore/KagiSessionLink.swift	*	the Keychain item: another name would lose the link
+Packages/CraCore/Sources/CraCore/L10nCatalog.swift	Cra	the word that it replaces
+Packages/CraCore/Sources/CraCore/MCPAgentSetup.swift	Cra	the name of the program's file, before its arguments
 Packages/CraCore/Sources/CraCore/MCPCommandLine.swift	*	named in Failure, Report, usage and skill; the client's name is what an approval is kept by
 Packages/CraCore/Sources/CraCore/MCPCommandLineInstall.swift	*	how it knows a script it wrote before
 Packages/CraCore/Sources/CraCore/MCPProtocol.swift	*	named in tool(), error() and content()
 Packages/CraCore/Sources/CraCore/MCPSession.swift	*	named in instructions(allowsRepl:replOnly:)
 Packages/CraCore/Sources/CraCore/MemberCard.swift	Crab	Fossil in Blas
+Packages/CraCore/Sources/CraCore/SettingsSearch.swift	Send anonymous data to Cra	the row that Blas doesn't have, by its key
+Packages/CraCore/Sources/CraCore/SettingsSync.swift	Cra	the folder that sync and Export write
 Packages/CraCore/Sources/CraCore/Sharing.swift	https://crabrowser.app	Cra's server: Blas sends it nothing (Sharing.mayReport)
 Packages/CraCore/Sources/CraCore/Sharing.swift	Cra-	macOS names a crash report after the program's file, which is Cra in both
 Packages/CraCore/Sources/CraCore/SiteLinks.swift	*	Cra's side of each pair (SiteLinks.own, HelpMenuLinks.own)

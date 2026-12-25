@@ -571,7 +571,7 @@ extension AppDelegate {
         // routes Services and Shortcuts-app keyboard shortcuts through, and whether it is the Cra menu's Services row.
         if let label = dict["servicesMenu"] {
             let services = NSApp.servicesMenu
-            let craMenu = NSApp.mainMenu?.items.first { $0.title == "Cra" }?.submenu
+            let craMenu = NSApp.mainMenu?.items.first { $0.title == ForkIdentity.appName }?.submenu
             let row = craMenu?.items.first { $0.title == AppMenu.servicesTitle }
             let same = row?.submenu != nil && row?.submenu === services
             CraLog.note("services menu \(label): registered=\(services == nil ? 0 : 1) row=\(row == nil ? "none" : same ? "Services" : "other")")
