@@ -126,13 +126,12 @@ html:not(#blas):not(#blas) {
   --color-button-background-prominent-disabled: var(--blas-hover);
   --color-button-background-tonal-disabled: var(--blas-hover);
 
-  /* The menu at the side. A row's ground is drawn, because its end is round: it stops where the round part begins, and the
-   * one that is open has a clay bar where the row starts. */
+  /* The menu at the side. The row that is open has a clay bar where it starts. */
   --blas-start: 90deg;
   --color-nav-menu-item: var(--blas-ink);
   --color-nav-menu-item-selected: var(--blas-accent);
-  --color-nav-menu-item-background-hover: linear-gradient(var(--blas-start), var(--blas-hover) calc(100% - 20px), transparent 0);
-  --color-nav-menu-item-background-selected: linear-gradient(var(--blas-start), var(--blas-accent) 3px, var(--blas-surface) 0 calc(100% - 20px), transparent 0);
+  --color-nav-menu-item-background-hover: var(--blas-hover);
+  --color-nav-menu-item-background-selected: linear-gradient(var(--blas-start), var(--blas-accent) 3px, var(--blas-surface) 0);
   --color-tab-nav-item-selected: var(--blas-accent);
 
   /* Parts of one page. */

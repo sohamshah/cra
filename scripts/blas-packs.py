@@ -608,6 +608,29 @@ def dress_pages(resources):
     return f"{pages} pages, {len(errors)} of them in place of a page"
 
 
+def edit_scripts(resources):
+    """The few edits inside the pages' scripts (scripts/blas_page_scripts.py)."""
+    sys.path.insert(0, os.path.join(ROOT, "scripts"))
+    import blas_page_scripts as scripts
+    with open(os.path.join(BRAND, FOSSIL), encoding="utf-8") as f:
+        drawing = f.read()
+    sign = re.search(r'viewBox="([^"]*)"', drawing)[1], re.search(r'<path[^>]* d="([^"]*)"', drawing)[1]
+    pack, count = Pack(os.path.join(resources, "resources.pak")), 0
+    texts = {id: unpacked(v) for id, v in pack.resources.items() if v[:len(PNG)] != PNG}
+    for name, mark in scripts.SCRIPTS.items():
+        id = only(pack, f"script of {name}", [id for id, text in texts.items() if mark.encode() in text])
+        text = texts[id].decode("utf-8")
+        try:
+            new = scripts.edited(name, text, sign)
+        except scripts.Unknown as problem:
+            raise Problem(f"{pack.path}: {problem}") from None
+        if new != text:
+            pack.resources[id] = packed(new.encode("utf-8"), pack.resources[id])
+            count += 1
+    pack.save()
+    return f"{count} scripts"
+
+
 def left_in(path):
     """What in a language's pack still says Cra, but for the lines that name the copyright's holders."""
     found = []
@@ -645,6 +668,7 @@ def main(arguments):
         print("blas-packs: drew", draw_icons(resources, given[1]))
         print("blas-packs: toned", tone_drawings(resources))
         print("blas-packs: dressed", dress_pages(resources))
+        print("blas-packs: edited", edit_scripts(resources))
     except Problem as problem:
         print("blas-packs:", problem, file=sys.stderr)
         return 1
