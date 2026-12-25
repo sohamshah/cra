@@ -32,6 +32,8 @@ final class BlasService {
     /// Pages that came up in tabs out of sight: visited once the tab is looked at.
     @ObservationIgnored private var unseen: [UUID: (page: VisitTracker.Page, within: Bool, restored: Bool)] = [:]
     @ObservationIgnored private var titles: [UUID: String] = [:]
+    /// The words last written down as each tab's place (BlasService+Pages).
+    @ObservationIgnored var places: [UUID: String] = [:]
     @ObservationIgnored private var lastTick = Date()
     @ObservationIgnored private var timer: Timer?
     @ObservationIgnored private var queue: AsyncStream<Change>.Continuation?
@@ -99,6 +101,7 @@ extension BlasService {
         // Tabs not opened since launch have no page to give them their icon.
         app.favicons.store(BlasMark.icon, forKeys: BlasAddress.Page.allCases.map(\.rawValue), persist: false)
         BlasHooks.arrived = { [weak self] tab, url, title, within in self?.arrived(tab, url: url, title: title, within: within) }
+        BlasHooks.missed = { [weak self] tab, url, status in self?.missed(tab, url: url, status: status) }
         BlasHooks.typed = { [weak self] tab in self?.tracker.willLoadTyped(tab) }
         BlasHooks.look = { [weak self] query, done in self?.look(query, done: done) }
         BlasHooks.askURL = { [weak self] query in
@@ -131,6 +134,7 @@ extension BlasService {
 
     private func arrived(_ tab: UUID, url: String, title: String, within: Bool) {
         guard let app, !app.store.isIncognito(item: tab) else { return }
+        if let browser = browser(of: tab) { BlasNotice.remove(from: browser) }
         guard remembers(url) else { unseen[tab] = nil; send(tracker.closed(tab)); return }
         let item = app.store.item(tab)
         let space = app.store.spaceID(ofItem: tab).flatMap { app.store.space($0)?.title } ?? ""
@@ -146,6 +150,7 @@ extension BlasService {
         unseen[tab] = nil
         titles[tab] = title
         send(tracker.arrived(tab, at: page, within: within, restored: restored, now: Date()))
+        dress(tab, at: url, within: within)
         lookInFront()
     }
 
@@ -173,7 +178,7 @@ extension BlasService {
         return pageInFront
     }
 
-    private func browser(of tab: UUID) -> CraBrowser? {
+    func browser(of tab: UUID) -> CraBrowser? {
         if let runtime = app?.runtime(for: tab) { return runtime.discarded ? nil : runtime.browser }
         return app?.littleWindows.first(where: { $0.blasID == tab })?.browser
     }
@@ -185,7 +190,7 @@ extension BlasService {
         // A tab closed before anybody looked at it.
         for tab in unseen.keys where app.store.item(tab) == nil { unseen[tab] = nil }
         for tab in tracker.tracked where browser(of: tab) == nil {
-            titles[tab] = nil
+            (titles[tab], places[tab]) = (nil, nil)
             send(tracker.closed(tab))
         }
         let anyInput = CGEventType(rawValue: ~0)!
@@ -194,6 +199,7 @@ extension BlasService {
             if let waiting = unseen.removeValue(forKey: tab) {
                 titles[tab] = waiting.page.title
                 send(tracker.arrived(tab, at: waiting.page, within: waiting.within, restored: waiting.restored, now: now))
+                dress(tab, at: waiting.page.address, within: waiting.within)
             }
             let title = browser.currentTitle
             if tracker.visit(in: tab) != nil, !title.isEmpty, titles[tab] != title, browser.currentURL == tracker.address(in: tab) {
@@ -208,9 +214,14 @@ extension BlasService {
 
     private func look(at tab: UUID, _ browser: CraBrowser, for elapsed: TimeInterval) {
         guard tracker.visit(in: tab) != nil, !(browser is NativePage) else { return }
-        browser.evaluate(inIsolatedWorld: PageScript.world, params: BlasPageScript.parameters(BlasPageScript.depth)) { [weak self] answer, _ in
-            let depth = (BlasPageScript.value(answer) as? NSNumber)?.doubleValue ?? 0
-            DispatchQueue.main.async { self?.send(self?.tracker.looked(at: tab, for: elapsed, depth: depth) ?? []) }
+        browser.evaluate(inIsolatedWorld: PageScript.world, params: BlasPageScript.parameters(BlasMarks.depth)) { [weak self, weak browser] answer, _ in
+            let value = BlasPageScript.value(answer) as? String
+            DispatchQueue.main.async {
+                guard let self else { return }
+                let seen = BlasMarks.object(value)
+                self.send(self.tracker.looked(at: tab, for: elapsed, depth: (seen["depth"] as? NSNumber)?.doubleValue ?? 0))
+                if let url = browser?.currentURL, url == self.tracker.address(in: tab) { self.follow(seen, in: tab, at: url) }
+            }
         }
     }
 
@@ -441,16 +452,8 @@ extension BlasService {
     /// What the page in front says, for a question about it. nil when there is none, or it must not be read.
     func readPageInFront() async -> (address: String, title: String, text: String, selection: String)? {
         guard let (_, browser) = pageInFront, !browser.isIncognito, !(browser is NativePage), browser.currentURL.hasPrefix("http") || browser.currentURL.hasPrefix("file:") else { return nil }
-        func evaluate(_ script: String) async -> Any? {
-            await withCheckedContinuation { waiting in
-                browser.evaluate(inIsolatedWorld: PageScript.world, params: BlasPageScript.parameters(script)) { answer, _ in
-                    nonisolated(unsafe) let value = BlasPageScript.value(answer)
-                    waiting.resume(returning: value)
-                }
-            }
-        }
-        let selection = await evaluate(BlasPageScript.selection) as? String ?? ""
-        let answer = BlasPageScript.reading(await evaluate(BlasPageScript.reading))
+        let selection = BlasMarks.object(await evaluate(BlasMarks.selection, in: browser))["text"] as? String ?? ""
+        let answer = BlasPageScript.reading(await evaluate(BlasPageScript.reading, in: browser))
         if case .pdf(let url) = answer {
             var text = "", title = browser.currentTitle
             if let known = try? await reader?.page(address: url), known.words > 0 { (text, title) = ((try? await reader?.text(known.id)) ?? "", known.displayTitle) }
@@ -504,14 +507,4 @@ extension BlasService {
     func open(_ address: BlasAddress) { app?.main?.openTab(address.url) }
     func open(page address: String) { app?.main?.openTab(address) }
     func ask(_ question: String) { open(BlasAddress(.ask, query: question, pass: question.isEmpty ? "" : pass)) }
-
-    /// Keeps the selection as a highlight on its page.
-    func saveSelection() {
-        Task {
-            guard let page = await readPageInFront(), !page.selection.isEmpty else { NSSound.beep(); return }
-            guard rules.remembering(page.address) != .never else { app?.main?.showToast("This site is kept out of your memory"); return }
-            perform { try await $0.addNote(page.selection, kind: .highlight, address: page.address, title: page.title, at: Date()) }
-            app?.main?.showToast("Saved to Memory")
-        }
-    }
 }

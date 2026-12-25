@@ -188,7 +188,7 @@ public actor BlasStore {
     // MARK: Notes
 
     @discardableResult
-    public func addNote(_ text: String, kind: NoteRecord.Kind, address raw: String?, title: String = "", at: Date) throws -> Int64? {
+    public func addNote(_ text: String, kind: NoteRecord.Kind, address raw: String?, title: String = "", lead: String = "", at: Date) throws -> Int64? {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return nil }
         return try db.transaction {
@@ -198,7 +198,7 @@ public actor BlasStore {
                 guard rules.remembering(raw) != .never else { return nil }
                 page = try upsertPage(address, raw: raw, title: title, at: at, space: "", folder: "", source: "browsed")
             }
-            try db.run("INSERT INTO notes(page, kind, text, at) VALUES (?,?,?,?)", page, kind.rawValue, String(text.prefix(20_000)), at)
+            try db.run("INSERT INTO notes(page, kind, text, lead, at) VALUES (?,?,?,?,?)", page, kind.rawValue, String(text.prefix(20_000)), String(lead.suffix(200)), at)
             let id = db.lastInsertID
             if let page { try refreshNotes(page) }
             return id
@@ -216,6 +216,23 @@ public actor BlasStore {
     private func refreshNotes(_ page: Int64) throws {
         try db.run("UPDATE documents SET notes = coalesce((SELECT group_concat(text, char(10)) FROM notes WHERE page = ?1), '') WHERE page = ?1", page)
     }
+
+    // MARK: Where reading stopped
+
+    /// The words at which reading of a page stands now, and how far down it they are. Read to its end, it has no such place;
+    /// nor has a page whose text isn't kept, such as one with a password field.
+    public func stopped(at words: String, depth: Double, address raw: String, when: Date) throws {
+        guard allowsText(raw), !words.isEmpty, let key = PageAddress(raw)?.key else { return }
+        guard depth < Self.finished else {
+            try db.run("DELETE FROM places WHERE page = (SELECT id FROM pages WHERE key = ?)", key)
+            return
+        }
+        try db.run("""
+            INSERT INTO places(page, words, depth, at) SELECT id, ?2, ?3, ?4 FROM pages WHERE key = ?1 AND words > 0
+            ON CONFLICT(page) DO UPDATE SET words = excluded.words, depth = excluded.depth, at = excluded.at
+            """, key, String(words.prefix(200)), depth, when)
+    }
+    public static let finished = 0.94
 
     public func star(_ on: Bool, page: Int64) throws { try db.run("UPDATE pages SET starred = ? WHERE id = ?", on, page) }
 
@@ -284,6 +301,7 @@ public actor BlasStore {
         try db.run("DELETE FROM links WHERE page = ?", page)
         try db.run("DELETE FROM mentions WHERE page = ?", page)
         try db.run("DELETE FROM facts WHERE page = ?", page)
+        try db.run("DELETE FROM places WHERE page = ?", page)
         try db.run("UPDATE pages SET about = '', summary = '', author = '', tags = '', image = '', words = 0, text_hash = '', linked = 0, embedded = 0 WHERE id = ?", page)
         try db.run("UPDATE documents SET body = '', about = '' WHERE page = ?", page)
     }

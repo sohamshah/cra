@@ -28,8 +28,11 @@ public enum SpaceColorPresets {
         public let seconds: [String]?
         public let thirds: [String]?
 
+        /// What each swatch is called, where it has a name of its own.
+        public var names: [String]?
+
         /// Arc's asset name of swatch `i` (ColorPickerBrand4), which its accessibility label names.
-        public func name(_ i: Int) -> String { "ColorPicker\(group)\(i + 1)" }
+        public func name(_ i: Int) -> String { names?[i] ?? "ColorPicker\(group)\(i + 1)" }
 
         /// What each swatch puts on the pad: one colour, or three.
         public var swatches: [[String]] {
@@ -41,8 +44,13 @@ public enum SpaceColorPresets {
         public var wheel: SpaceColorWheel.Wheel { seconds == nil ? .complimentary : .analogous }
     }
 
+    /// This fork's own first page, where it wears its look: a potter's glazes and slips.
+    public static let glaze = Page(group: "Glaze", colors: BlasLook.Glaze.allCases.map(\.hex), seconds: nil, thirds: nil, names: BlasLook.Glaze.allCases.map(\.name))
+    /// The pages the editor shows.
+    public static let pages = ForkIdentity.wearsItsLook ? [glaze] + arcs : arcs
+
     /// Arc's five pages (offline Arc 1.171, AX + captures): Brand, Brand sets, Pastel, Drab, Greyscale.
-    public static let pages: [Page] = [
+    public static let arcs: [Page] = [
         Page(group: "Brand", colors: brand, seconds: nil, thirds: nil),
         Page(group: "Brand", colors: brand, seconds: brandPairs, thirds: brandThirds),
         Page(group: "Pastel", colors: pastel, seconds: nil, thirds: nil),
@@ -118,7 +126,8 @@ public enum SpaceColorPresets {
 
     /// A new space's theme: one of Arc's bright colours, one colour on Auto.
     public static func newSpaceTheme(index: Int = Int.random(in: 0..<9)) -> SpaceTheme {
-        SpaceThemeVariants.theme(key: [brand[index % brand.count]], intensity: 0.8, noise: 0, appearance: "auto")
+        if ForkIdentity.wearsItsLook { return SpaceThemeVariants.theme(key: [glaze.colors[index % glaze.colors.count]], intensity: 0.8, noise: BlasLook.Glaze.grain, appearance: "auto") }
+        return SpaceThemeVariants.theme(key: [brand[index % brand.count]], intensity: 0.8, noise: 0, appearance: "auto")
     }
 }
 

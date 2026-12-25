@@ -21,7 +21,7 @@ struct BlasTodayView: View {
 
     var body: some View {
         BlasColumn(crumbs: ["Journal"], spacing: 0, width: 1180) {
-            BlasHeader(number: "01", kind: "Daily record", title: "Daily journal", intro: "The pages of each day, in the order you read them.",
+            BlasHeader(number: BlasPlace.of(.today).number, kind: "Daily record", title: "Daily journal", intro: "The pages of each day, in the order you read them.",
                        edition: date.formatted(.dateTime.month(.wide).year()), count: recorded)
             if !activity.isEmpty { BlasActivity(days: activity, selected: date) { date = $0 }.padding(.bottom, 20) }
             HStack(alignment: .top, spacing: 17) {

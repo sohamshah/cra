@@ -186,14 +186,18 @@ struct BlasFlow: Layout {
         }
     }
     private func place(_ subviews: Subviews, width: CGFloat) -> (points: [CGPoint], size: CGSize) {
-        var points: [CGPoint] = [], x: CGFloat = 0, y: CGFloat = 0, row: CGFloat = 0
+        var points: [CGPoint] = [], heights: [CGFloat] = [], x: CGFloat = 0, y: CGFloat = 0, row: CGFloat = 0, first = 0
+        // A row is as high as its highest, and the others stand in its middle.
+        func end() { for i in first..<points.count { points[i].y += (row - heights[i]) / 2 }; first = points.count }
         for view in subviews {
             let size = view.sizeThatFits(ProposedViewSize(width: width, height: nil))
-            if x > 0, x + size.width > width { x = 0; y += row + spacing; row = 0 }
+            if x > 0, x + size.width > width { end(); x = 0; y += row + spacing; row = 0 }
             points.append(CGPoint(x: x, y: y))
+            heights.append(size.height)
             x += size.width + spacing
             row = max(row, size.height)
         }
+        end()
         return (points, CGSize(width: width, height: y + row))
     }
 }

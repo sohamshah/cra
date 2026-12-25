@@ -64,8 +64,13 @@ Web pages come first in a browser, so the strong elements stay in the Dock and i
 
 - Memory pages have a quiet ground, thin rules, square edges and numbered figures. The names of pages stand out more than the decoration.
 - In the graph, a solid line joins related things and a dashed line is a visit trail.
+- Drawings made from data use the same ink and lines as the engravings. In *Layers*, the pattern of a bed shows the kind of page, and clay shows only the layer that is open. A shell beside a name has one chamber for each month.
+- On a web page, clay marks the text that you saved. A slip at the foot of the page has one line, one or two buttons and a close button.
+- In a narrow page, the rail folds to the mark and the numbers.
 - An empty page keeps its frame. It shows the blank slip, says what will be there, and gives one next step.
 - Text in the app uses direct labels: "Open Page", "Related pages", "No pages recorded yet". The line "Reading leaves a trace." is for launch material only.
 - The opening, *Impression*, is one silent second. It plays once, at the first launch. With Reduce Motion on, it does not play.
 
-Use these views and values for a new page: `BlasStyle.swift` has the colours, type, labels, plates, buttons and fields, and `BlasComponents.swift` has the rows, chips and sections.
+The space editor has nine glazes: chalk, ash, celadon, chun, shino, terracotta, iron red, cobalt and tenmoku. They are for the user's spaces and are never used in Memory, where clay is the only hue.
+
+Use these views and values for a new page: `BlasStyle.swift` has the colours, type, labels, plates, buttons and fields, `BlasComponents.swift` has the rows, chips and sections, and `BlasCoreView.swift` has the drawings made from data.

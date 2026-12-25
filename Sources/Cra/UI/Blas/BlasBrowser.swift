@@ -30,11 +30,12 @@ final class BlasNavigator {
     var title: String {
         switch address.page {
         case .today: ForkIdentity.memory
+        case .layers: "Layers"
         case .search: address.query.isEmpty ? "Search" : "\(address.query) – Search"
         case .ask: "Ask"
         case .graph: "Graph"
         case .names: "People & Topics"
-        case .name, .page: heading.isEmpty ? ForkIdentity.memory : heading
+        case .name, .page, .copy: heading.isEmpty ? ForkIdentity.memory : heading
         case .notes: "Notes"
         case .later: "Later"
         case .settings: "Memory Settings"

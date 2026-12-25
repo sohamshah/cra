@@ -18,7 +18,7 @@ struct BlasSettingsView: View {
 
     var body: some View {
         BlasColumn(crumbs: ["Settings"]) {
-            BlasHeader(number: "08", kind: "Memory", title: "Settings", intro: "What is recorded, who answers, and what is kept.").padding(.bottom, -8)
+            BlasHeader(number: BlasPlace.of(.settings).number, kind: "Memory", title: "Settings", intro: "What is recorded, who answers, and what is kept.").padding(.bottom, -8)
             BlasSection(title: "Recording") {
                 Toggle("Remember the pages I visit", isOn: $service.settings.recording)
                 note("Everything is kept on this Mac, in \(service.paths.database.path). Incognito windows, sign-in pages and pages with a password field are never read.")
@@ -75,6 +75,12 @@ struct BlasSettingsView: View {
                 note("Asks each page's site for it again, a few pages at a time and without your cookies. Addresses that hold a key or a sign-in are left out. This one does use the network; it is off until you turn it on.")
                 Toggle("Keep a backup of the last three days", isOn: $service.settings.backups)
                 note("Summaries and the journal are written by the model on this Mac, after the keyboard has been still for a while. Nothing read is sent anywhere.")
+            }
+            BlasSection(title: "On pages") {
+                Toggle("Mark the text I saved", isOn: $service.settings.marksPages)
+                Toggle("Offer to continue a long page where I stopped", isOn: $service.settings.offersPlace)
+                Toggle("Offer the kept text when a page is gone", isOn: $service.settings.helpsWhenGone)
+                note("Select text and press ⌥⌘S to save it. Press the same keys on saved text to remove it. The Web Archive is asked for a page only when you press its button.")
             }
             BlasSection(title: "Command bar") { Toggle("Suggest remembered pages", isOn: $service.settings.suggestsInCommandBar) }
             BlasSection(title: "Import and export") {

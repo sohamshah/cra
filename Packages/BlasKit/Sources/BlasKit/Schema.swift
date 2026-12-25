@@ -184,6 +184,17 @@ enum Schema {
         DROP INDEX mentions_entity;
         CREATE INDEX mentions_entity ON mentions(entity, page, weight);
         """,
+        // Where reading stopped on a long page, by the words that stood there. And the words before a highlight, which tell
+        // it from the same words elsewhere on its page.
+        """
+        CREATE TABLE places(
+            page INTEGER PRIMARY KEY REFERENCES pages(id) ON DELETE CASCADE,
+            words TEXT NOT NULL,
+            depth REAL NOT NULL,
+            at REAL NOT NULL
+        );
+        ALTER TABLE notes ADD COLUMN lead TEXT NOT NULL DEFAULT '';
+        """,
     ]
 
     static func migrate(_ db: SQLite) throws {

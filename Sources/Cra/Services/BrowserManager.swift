@@ -2896,6 +2896,7 @@ final class BrowserManager: NSObject, @preconcurrency CraBrowserDelegate, WebKit
         store.recordVisit(url: url, title: title.isEmpty ? (store.item(id)?.tab?.savedTitle ?? "") : title, profile: store.profileID(item: id))
         // An error page or a refusal isn't something visited.
         if statusCode < 400, runtimes[id]?.errorPageTitle.namesTab != false { BlasHooks.arrived?(id, url, title, false) }
+        else if statusCode >= 400 { BlasHooks.missed?(id, url, statusCode) }
     }
 
     /// A page that loaded without reporting a title names the tab by its own `document.title` (#1560): one without a
@@ -2936,6 +2937,7 @@ final class BrowserManager: NSObject, @preconcurrency CraBrowserDelegate, WebKit
         // network wait or a proxy that is down, told apart from a render (#136).
         log(id, "\(site(url, id, browser)) failed to load: net error \(errorCode), proxy \(ExtensionStore.shared.proxyLine(inProfile: profile))")
         guard !browser.isIncognito else { return }
+        BlasHooks.missed?(id, url, errorCode)
         guard let wait = ExtensionPageRetry.delay(url: url, errorCode: errorCode, attempt: rt.extensionPageRetries, isOn: { ext in
             ExtensionStore.shared.entries(inProfile: profile).contains { $0.extensionID == ext }
         }) else { return }

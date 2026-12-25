@@ -232,10 +232,15 @@ struct BlasButton: ButtonStyle {
             .font(BlasType.slip(BlasLook.Size.button))
             .lineLimit(1)
             .foregroundStyle(isMain ? .blas(.canvas) : .blas(.ink))
+            .offset(y: configuration.isPressed ? 1 : 0)
             .padding(.horizontal, 12).frame(minHeight: 28)
-            .background(isMain ? Color.blas(.ink) : hovered || configuration.isPressed ? .blas(.hover) : .clear)
+            .background {
+                let ground = isMain ? Color.blas(.ink) : hovered || configuration.isPressed ? .blas(.hover) : .clear
+                // Pressed, its face lies lower than its edge, as a stamp's print does in clay.
+                if configuration.isPressed { Rectangle().fill(ground.shadow(.inner(color: .black.opacity(isMain ? BlasLook.Ink.engraving : BlasLook.Ink.edge), radius: 2.5, y: 2))) } else { ground }
+            }
             .overlay { if !isMain { Rectangle().strokeBorder(.blas(.controlLine), lineWidth: 1) } }
-            .opacity(!enabled ? 0.45 : isMain && (hovered || configuration.isPressed) ? 0.86 : 1)
+            .opacity(!enabled ? 0.45 : isMain && hovered && !configuration.isPressed ? 0.86 : 1)
             .contentShape(Rectangle())
             .onHover { hovered = $0 }
     }

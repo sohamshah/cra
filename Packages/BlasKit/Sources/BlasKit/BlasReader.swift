@@ -99,6 +99,12 @@ public actor BlasReader {
 
     public func notes(page: Int64) throws -> [NoteRecord] { try db.rows("SELECT * FROM notes WHERE page = ? ORDER BY at", page).map(NoteRecord.init) }
 
+    /// Where reading of a page stopped, nil when it was read to its end or is too short to have a place.
+    public struct Place: Sendable, Equatable { public let words: String; public let depth: Double; public let at: Date }
+    public func place(page: Int64) throws -> Place? {
+        try db.first("SELECT words, depth, at FROM places WHERE page = ?", page).map { Place(words: $0.text("words"), depth: $0.double("depth"), at: $0.date("at") ?? .distantPast) }
+    }
+
     public func recentNotes(limit: Int = 100) throws -> [(note: NoteRecord, page: PageRecord?)] {
         try db.rows("SELECT * FROM notes ORDER BY at DESC LIMIT ?", limit).map { row in
             let note = NoteRecord(row)

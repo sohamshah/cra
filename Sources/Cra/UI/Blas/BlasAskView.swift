@@ -57,7 +57,7 @@ struct BlasAskView: View {
                 Text("Ask about this page").font(BlasType.slip(BlasLook.Size.panelTitle)).accessibilityAddTraits(.isHeader)
                 Text("Or about anything else you have read.").font(.system(size: BlasLook.Size.body)).foregroundStyle(.blas(.muted))
             } else {
-                BlasHeader(number: "03", kind: "Questions and answers", title: "Ask", intro: "Answers come from the pages you visited, and each one lists them.")
+                BlasHeader(number: BlasPlace.of(.ask).number, kind: "Questions and answers", title: "Ask", intro: "Answers come from the pages you visited, and each one lists them.")
             }
             if conversation.usesPage {
                 VStack(alignment: .leading, spacing: 0) { ForEach(conversation.commands.prefix(7)) { command in BlasRule(); row(command) } }.padding(.top, 4)
@@ -154,7 +154,7 @@ private struct BlasTurnView: View {
                     if showsSteps { ForEach(Array(turn.steps.enumerated()), id: \.offset) { _, step in Text(step).font(.system(size: BlasLook.Size.caption)).foregroundStyle(.blas(.muted)) } }
                 }
                 if !turn.text.isEmpty { BlasMarkdown(text: turn.text, numbers: numbers, narrow: compact) }
-                if working { ProgressView().controlSize(.small).accessibilityLabel("Answering") }
+                if working { BlasWorking() }
                 if let failure = turn.failure { Label(failure, systemImage: "exclamationmark.circle").font(.system(size: BlasLook.Size.note)).foregroundStyle(.blas(.accent)).textSelection(.enabled) }
                 if !turn.sources.isEmpty {
                     VStack(alignment: .leading, spacing: 0) {

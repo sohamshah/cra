@@ -57,6 +57,9 @@ public enum BlasLook {
         public static let numeral: CGFloat = 24
         public static let empty: CGFloat = 28
         public static let panelTitle: CGFloat = 20
+        /// On the picture of all the layers, which is a sheet of 1200 by 1800.
+        public static let poster: CGFloat = 112
+        public static let posterText: CGFloat = 21
         /// Blas Slip: what is pressed, and what names a part of a view.
         public static let place: CGFloat = 14
         public static let button: CGFloat = 13
@@ -76,6 +79,20 @@ public enum BlasLook {
         /// From this size the mark shows its clay; below it is flat.
         public static let clayFrom: CGFloat = 100
     }
+    /// Colours for a space, by the glaze or the clay each one is. Outside the memory a space's colour is the user's own.
+    public enum Glaze: String, CaseIterable, Sendable {
+        case chalk, ash, celadon, chun, shino, terracotta, ironRed, cobalt, tenmoku
+
+        public var hex: String {
+            switch self {
+            case .chalk: "#EFE4D4"; case .ash: "#C7BB9C"; case .celadon: "#A3C2B0"; case .chun: "#8FAABF"; case .shino: "#E7B28C"
+            case .terracotta: "#AC593A"; case .ironRed: "#7E2F22"; case .cobalt: "#2F4B7C"; case .tenmoku: "#3D2720"
+            }
+        }
+        public var name: String { self == .ironRed ? "Iron red" : rawValue.capitalized }
+        /// The grain a new space gets with it.
+        public static let grain = 0.3
+    }
     /// The two cuts of Blas Slip. The logo's own weight fills in at small sizes, so there it is drawn lighter and more open.
     public enum Cut: String, CaseIterable, Sendable {
         case display = "Display", text = "Text"
@@ -86,6 +103,18 @@ public enum BlasLook {
     public static let rail: CGFloat = 202
     /// The kit's least width for the lockup is 100.
     public static let railLockup: CGFloat = 122
+    /// In a page narrower than `narrow` the rail has only the mark and the numbers.
+    public static let foldedRail: CGFloat = 54
+    public static let narrow: CGFloat = 640
+    /// The core in Layers, and where there is little room; the least height of a layer, with room for its two lines, and of
+    /// the thickest.
+    public static let core: CGFloat = 172
+    public static let narrowCore: CGFloat = 76
+    public static let layer: ClosedRange<CGFloat> = 50...128
+    /// A shell beside a name.
+    public static let shell: CGFloat = 196
+    /// The widest slip over a page.
+    public static let notice: CGFloat = 660
     /// From this width a view has room for a second column.
     public static let wide: CGFloat = 820
     /// The edges are square, as a plate's and a slip's are. Only what a finger's width is round: a chip's focus, an icon.

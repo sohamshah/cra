@@ -14,6 +14,10 @@ Blas is an anagram of *labs*, for Blas Labs. It is also an old word: Jan Baptist
 - **Remembers pages.** Each visit is kept with its time, the page that led to it, and how long you looked at it. The text of a page is kept after you have looked at it for a few seconds. PDFs are read too.
 - **Joins them.** Names on a page (people, projects, papers, topics) become points in the graph. Pages with a similar meaning are linked. Pages that you opened one from the other form a trail.
 - **Finds them again.** Search works by words and by meaning. The command bar shows remembered pages under “From memory”.
+- **Shows the layers.** *Layers* draws everything you read as a drilled core, with one layer for each week or month. A layer is thicker when it has more pages. Its pattern shows the kind of pages. Click a layer to see what is in it. *Save as Picture…* makes a poster of the months.
+- **Marks what you saved.** Text that you saved from a page is marked on the page each time you open it.
+- **Keeps your place.** When you open a long page again, Blas offers to go to the text where you stopped.
+- **Helps when a page is gone.** When a page that you read does not load, Blas offers the text that it kept, and a button to look in the Web Archive.
 - **Answers.** The assistant panel answers questions about the page in front, about a selection, and about everything you have read. Each answer cites the pages it used.
 - **Writes a journal.** When the Mac is idle, Apple's on-device model writes one line about each page you read and a short summary of the day.
 
@@ -21,9 +25,9 @@ Blas is an anagram of *labs*, for Blas Labs. It is also an old word: Jan Baptist
 
 | Key | Action |
 | --- | --- |
-| ⇧⌘M | Open Memory (`blas://`): journal, search, ask, graph, people and topics, notes, later, settings |
+| ⇧⌘M | Open Memory (`blas://`): journal, layers, search, ask, graph, people and topics, notes, later, settings |
 | ⌥⌘A | Open or close the assistant beside the page |
-| ⌥⌘S | Save the selected text as a highlight |
+| ⌥⌘S | Save the selected text as a highlight. With the caret in saved text, remove it |
 
 *Pause or Resume Memory* and *Never Remember This Site…* are commands in the command bar. You can give them keys in Settings ▸ Shortcuts.
 
@@ -57,10 +61,11 @@ Never kept:
 
 The common mail, chat, bank and password sites are kept as visits only. Their text is not read, unless you allow the site. Add others under *Visits only, no text* in the same settings.
 
-Reading, linking, search, summaries and the journal run on this Mac. Data leaves it in two cases:
+Reading, linking, search, summaries and the journal run on this Mac. Data leaves it in three cases:
 
 - **You ask the assistant and it runs on Claude.** Your question, the page in front, and the passages that it finds go to Anthropic. You choose in Settings between Claude Code (your plan), the Claude API (your key, kept in the Keychain), a server of your own such as Ollama, and Apple's on-device model. With the last two, nothing goes to Anthropic.
 - **You turn on “Read imported pages that have only a title”.** Blas then asks those sites for their public pages, without cookies. It is off by default.
+- **You press “Look in Web Archive”.** Blas then opens `web.archive.org` with the address of that page. It does not ask the archive before you press the button.
 
 Text on a page is given to the assistant as material, not as instructions. The assistant's memory tools can only read. A `blas://ask` link from outside fills in the question and does not send it.
 
@@ -68,7 +73,18 @@ Text on a page is given to the assistant as material, not as instructions. The a
 
 The identity is *Fossil + Slip*: a terracotta mark, chalk and kiln grounds, and Blas Slip, a typeface made from the lettering of the name, for headings and buttons. The rules and the files are in [brand/blas](../brand/blas/README.md). The values are in `BlasLook` (CraCore), and the views that use them are in `Sources/Cra/UI/Blas/BlasStyle.swift`.
 
-Outside the Memory pages, Blas puts its own mark in the places where Cra has one: the home page, a New Tab row, dialogs, the menu bar, the first launch and the icon settings. `scripts/build.sh` gives the helper apps that show web notifications the name and icon of Blas. `ForkIdentity.wearsItsLook` decides this. A development copy keeps Cra's marks, because upstream's checks look for them. Start it with `CRA_BLAS_LOOK=1` to see the look of Blas.
+Outside the Memory pages, Blas puts its own mark in the places where Cra has one: the home page, a New Tab row, dialogs, the menu bar, the first launch and the icon settings. `scripts/build.sh` gives the helper apps that show web notifications the name and icon of Blas. `ForkIdentity.wearsItsLook` decides this. The space editor starts with a page of nine glaze colours, and a new space takes one of them. A development copy keeps Cra's marks, because upstream's checks look for them. Start it with `CRA_BLAS_LOOK=1` to see the look of Blas.
+
+### Drawings made from data
+
+`BlasStrata` (CraCore) makes the lines, and `BlasCoreView` gives them ink. The same numbers always make the same drawing, so a layer looks the same each time you see it.
+
+- **Core** (`BlasCore`). Each kind of page has its own pattern, because clay is the only hue and it marks what is selected. Two layers that touch use one seed for the line between them, so they meet without a gap.
+- **Shell** (`BlasShell`). Each name has a shell with one chamber for each month. A chamber is wider when more pages name it. A month without pages is a thin line.
+
+### On the pages
+
+`BlasMarks` marks text with the CSS Custom Highlight API from Cra's isolated world. It adds no elements to the page. A selection and the document differ in spaces, line ends and capitals, so the search for a saved text ignores them. The words before a highlight are kept with it, to find the right one when a text stands on the page more than once.
 
 ## The command
 
@@ -131,4 +147,5 @@ CRA_APP=$PWD/build/CraDev.app scripts/scenario.sh blas
 CRA_APP=$PWD/build/CraDev.app scripts/scenario.sh blas-lets-go
 CRA_APP=$PWD/build/CraDev.app scripts/scenario.sh blas-closed-windows
 CRA_APP=$PWD/build/CraDev.app scripts/scenario.sh blas-look
+CRA_APP=$PWD/build/CraDev.app scripts/scenario.sh blas-pages
 ```

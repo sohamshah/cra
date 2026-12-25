@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Forty notes on lime mortar</title>
+<style>p { font: 18px/1.6 serif; max-width: 34em } em { text-transform: uppercase }</style></head>
+<body><main><article>
+<h1>Forty notes on lime mortar</h1>
+<p id="first">Lime sets slowly. Lime sets by taking carbon back from the air, and <em>a wall is hard only after a year</em>.</p>
+<div id="notes"></div>
+</article></main>
+<script>
+  const words = ["The mason wets the stone before the bed is laid", "Frost lifts a joint that was pointed too late in the year", "Sharp sand makes a mortar that holds", "Too much water leaves it weak and full of holes"]
+  notes.innerHTML = Array.from({ length: 40 }, (_, i) => `<p id="n${i + 1}">Note ${i + 1}. ${words.map((w, j) => words[(i + j) % 4] + ", as page " + (i * 4 + j + 1) + " of the handbook says").join(". ")}. Lime sets slowly.</p>`).join("")
+</script></body></html>

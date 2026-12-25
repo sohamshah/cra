@@ -79,6 +79,7 @@ struct SpaceStyleEditor: View {
                             .buttonStyle(ColorPillButtonStyle())
                             // Arc: "Set space color to Catalog color: … ColorPickerBrandN".
                             .accessibilityLabel(L10n.tr("Set space color to \(page.name(i))"))
+                            .help(page.names?[i] ?? "")
                             // Only the page shown takes a click or is read out.
                             .allowsHitTesting(p == swatchPage)
                             .accessibilityHidden(p != swatchPage)

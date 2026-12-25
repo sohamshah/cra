@@ -158,6 +158,8 @@ public struct NoteRecord: Identifiable, Hashable, Sendable, Codable {
     public var kind: Kind
     public var text: String
     public var at: Date
+    /// Of a highlight, the words before it on its page.
+    public var lead: String
 
     init(_ row: SQLRow) {
         id = row.int("id")
@@ -165,6 +167,7 @@ public struct NoteRecord: Identifiable, Hashable, Sendable, Codable {
         kind = Kind(rawValue: row.text("kind")) ?? .note
         text = row.text("text")
         at = row.date("at") ?? .distantPast
+        lead = row.text("lead")
     }
 }
 

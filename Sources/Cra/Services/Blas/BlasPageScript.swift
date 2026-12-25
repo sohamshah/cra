@@ -75,11 +75,6 @@ enum BlasPageScript {
     })()
     """#
 
-    /// How far down the page has been seen, 0 to 1.
-    static let depth = "(() => { const e = document.scrollingElement; return e ? Math.min(1, (e.scrollTop + innerHeight) / Math.max(1, e.scrollHeight)) : 0 })()"
-
-    static let selection = "(() => { const s = String(getSelection() || '').trim(); return s.slice(0, 20000) })()"
-
     static func parameters(_ expression: String) -> String {
         (try? JSONSerialization.data(withJSONObject: ["expression": expression, "returnByValue": true])).map { String(decoding: $0, as: UTF8.self) } ?? "{}"
     }

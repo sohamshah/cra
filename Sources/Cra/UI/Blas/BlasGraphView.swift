@@ -25,7 +25,7 @@ struct BlasGraphView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     BlasCrumbs(parts: ["Graph"] + (centre.map { [$0.name] } ?? []))
-                    BlasHeader(number: "04", kind: "Reading atlas", title: centre?.name ?? "Reading trails", intro: "Follow the links between the things you read.",
+                    BlasHeader(number: BlasPlace.of(.graph).number, kind: "Reading atlas", title: centre?.name ?? "Reading trails", intro: "Follow the links between the things you read.",
                                edition: entity == nil ? spanName : "Around one name", count: graph.nodes.isEmpty ? "" : "\(graph.nodes.count) entries · \(graph.edges.count) connections")
                     if isEmpty {
                         BlasEmptyPlate(label: "The first entry", title: "No connections recorded yet",

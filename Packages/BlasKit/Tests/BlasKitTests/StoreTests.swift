@@ -308,12 +308,14 @@ struct Fixture {
         let path = f.reader.path
         await f.store.close(); await f.reader.close()
         let old = try SQLite(path: path)
-        try old.script("DROP INDEX pages_undigested; DROP INDEX mentions_entity; CREATE INDEX mentions_entity ON mentions(entity, page); DELETE FROM settings WHERE name = 'lastPassage'; PRAGMA user_version = 1;")
+        try old.script("DROP TABLE places; ALTER TABLE notes DROP COLUMN lead; DROP INDEX pages_undigested; DROP INDEX mentions_entity; CREATE INDEX mentions_entity ON mentions(entity, page); DELETE FROM settings WHERE name = 'lastPassage'; PRAGMA user_version = 1;")
         old.close()
         let store = try BlasStore(path: path), reader = try BlasReader(path: path, embedder: Fixture.embedder)
         #expect(try await reader.search("underwater animals").first?.id == page)
         let plan = try SQLite(path: path, readOnly: true).rows("EXPLAIN QUERY PLAN SELECT id FROM pages p WHERE p.digested = 0 AND p.words > 80 ORDER BY p.last_seen DESC").map { $0.text("detail") }.joined()
         #expect(plan.contains("pages_undigested"))
+        _ = try await store.addNote("Loud", kind: .highlight, address: "https://a.com/x", lead: "reefs", at: f.now)
+        #expect(try await reader.notes(page: page).map(\.lead) == ["reefs"])
     }
 }
 
@@ -329,6 +331,87 @@ struct Fixture {
         #expect(trails[1].steps.map(\.depth) == [0, 1, 2] && trails[1].steps[1].page.id == a && trails[1].searches == ["sourdough starter"])
         let day = try await f.reader.day(f.now + 5)
         #expect(day.visits >= 3 && day.hours.reduce(0, +) == day.seconds)
+    }
+
+    /// A UTC calendar whose weeks start on Monday.
+    private var calendar: Calendar { var c = Calendar(identifier: .iso8601); c.timeZone = .gmt; return c }
+    private static let day = 86400.0
+
+    @Test func aSubjectIsNamedOnceInALayer() {
+        func name(_ id: Int64, _ name: String, _ pages: Int) -> Entity { Entity(id: id, kind: .topic, name: name, pages: pages) }
+        let told = BlasReader.told([name(1, "Bell", 9), name(2, "Bell founding", 8), name(3, "founding", 8), name(4, "Claude", 40), name(5, "Claude Code", 9), name(6, "Bella", 3)], most: 4)
+        #expect(told.map(\.name) == ["Bell founding", "Claude", "Claude Code", "Bella"])
+    }
+
+    @Test func readingLiesInLayers() async throws {
+        let f = try Fixture()   // Friday 15 January 2027
+        let start = -20 * Self.day
+        for i in 0..<4 { try await f.visit("https://reef.org/\(i)", "Reef \(i)", id: Int64(i + 1), after: start + Double(i) * 60, text: "Coral reefs.", tags: ["Coral reefs"]) }
+        try await f.visit("https://arxiv.org/abs/2401.01234", "A paper", id: 5, after: start + 4000)
+        try await f.visit("https://google.com/search?q=reefs", "reefs", id: 6, after: start + 4100)
+        // Two weeks without a page, then two of this week's, one of them from before.
+        try await f.visit("https://github.com/a/b", "a/b", id: 7)
+        try await f.visit("https://reef.org/0", "Reef 0", id: 8, after: 30)
+        _ = try await f.store.addNote("Reefs are loud.", kind: .highlight, address: "https://reef.org/0", at: f.now + 60)
+        try await f.link()
+        let layers = try await f.reader.layers(by: .week, calendar: calendar)
+        #expect(layers.map(\.pages) == [2, 5])
+        #expect(layers.map(\.new) == [1, 5])
+        #expect(layers.map(\.gap) == [2, 0] && layers.map(\.saved) == [1, 0])
+        // The kind read last lies on top; a search is no reading.
+        #expect(layers[1].beds == [.init(kind: .papers, pages: 1), .init(kind: .pages, pages: 4)])
+        #expect(layers[1].names.first?.name == "Coral reefs")
+        #expect(layers[1].returns == 6.0 / 5 && calendar.component(.weekday, from: layers[0].start) == 2)
+        #expect(try await f.reader.layers(by: .month, calendar: calendar).map(\.pages) == [2, 5])
+
+        let inside = try await f.reader.contents(from: layers[1].start, to: layers[1].end)
+        #expect(inside.pages.count == 5 && inside.hosts.first?.host == "reef.org" && inside.searches == ["reefs"] && inside.notes.isEmpty)
+        #expect(try await f.reader.contents(from: layers[0].start, to: layers[0].end).notes.map(\.note.text) == ["Reefs are loud."])
+    }
+
+    @Test func aNameGrowsByTheMonth() async throws {
+        let f = try Fixture()
+        try await f.visit("https://a.org/1", "One", id: 1, after: -70 * Self.day, text: "Coral reefs.", tags: ["Coral reefs"])
+        for i in 2...3 { try await f.visit("https://a.org/\(i)", "Page \(i)", id: Int64(i), text: "Coral reefs.", tags: ["Coral reefs"]) }
+        try await f.link()
+        let reef = try #require(try await f.reader.entities(matching: "coral reef").first)
+        #expect(try await f.reader.growth(entity: reef.id, now: f.now + 40 * Self.day, calendar: calendar).map(\.pages) == [1, 0, 2, 0])
+        #expect(try await f.reader.growth(entity: 999, calendar: calendar).isEmpty)
+    }
+
+    @Test func theLastWordsReadAreKept() async throws {
+        let f = try Fixture(rules: PrivacyRules(visitsOnly: ["quiet.com"]))
+        let page = try await f.visit("https://a.com/long", "Long", id: 1, text: "Half way down. A little further.")
+        try await f.store.stopped(at: "Half way down", depth: 0.5, address: "https://a.com/long?utm_source=x", when: f.now)
+        try await f.store.stopped(at: "A little further", depth: 0.6, address: "https://a.com/long", when: f.now + 5)
+        #expect(try await f.reader.place(page: page) == .init(words: "A little further", depth: 0.6, at: f.now + 5))
+        // At its end there is nothing to go on with.
+        try await f.store.stopped(at: "The end", depth: 0.97, address: "https://a.com/long", when: f.now + 9)
+        #expect(try await f.reader.place(page: page) == nil)
+        // Its words are the page's: a site whose text isn't kept has none, nor a page never recorded.
+        let quiet = try await f.visit("https://quiet.com/a", "Quiet", id: 2, text: "Private")
+        try await f.visit("https://b.com/", "Sign in", id: 3)
+        try await f.store.stopped(at: "Private", depth: 0.5, address: "https://quiet.com/a", when: f.now)
+        try await f.store.stopped(at: "Unknown", depth: 0.5, address: "https://b.com/", when: f.now)
+        #expect(try await f.reader.place(page: quiet) == nil)
+        #expect(try await f.store.db.count("SELECT count(*) FROM places") == 0)
+    }
+
+    @Test func aHighlightKnowsWhatStoodBeforeIt() async throws {
+        let f = try Fixture()
+        let page = try await f.visit("https://a.com/x", "X", id: 1)
+        _ = try await f.store.addNote("the same words", kind: .highlight, address: "https://a.com/x", lead: "secondtime", at: f.now)
+        #expect(try await f.reader.notes(page: page).map(\.lead) == ["secondtime"])
+    }
+
+    @Test func keptTextReadsAsAPage() {
+        let long = String(repeating: "Coral reefs are loud at night. ", count: 6).trimmingCharacters(in: .whitespaces)
+        let blocks = KeptText.blocks("How reefs sound\n\(long)\n\nThe loudspeaker study\n\(long)\nRead more", title: "How reefs sound at night", highlights: ["reefs are loud"])
+        #expect(blocks.map(\.kind) == [.text, .heading, .text, .text])
+        #expect(blocks[1].text == "The loudspeaker study" && blocks[0].marks.map { String(blocks[0].text[$0]) } == ["reefs are loud"])
+        #expect(KeptText.blocks("").isEmpty)
+        #expect(KeptText.archive(of: "https://a.com/x?y=1", on: Date(timeIntervalSince1970: 1_746_230_400)) == "https://web.archive.org/web/20250503/https://a.com/x?y=1")
+        #expect(KeptText.archive(of: "http://localhost:3000/", on: Date()) == nil && KeptText.archive(of: "file:///a.b", on: Date()) == nil)
     }
 
     @Test func openedAndLeftIsForLater() async throws {

@@ -13,7 +13,7 @@ struct BlasSearchView: View {
 
     var body: some View {
         BlasColumn(crumbs: ["Search"], spacing: 0) {
-            BlasHeader(number: "02", kind: "Pages by word and meaning", title: "Search", intro: "Every page you visited and what it said.", count: hits.map { "\($0.count) page\($0.count == 1 ? "" : "s")" } ?? "")
+            BlasHeader(number: BlasPlace.of(.search).number, kind: "Pages by word and meaning", title: "Search", intro: "Every page you visited and what it said.", count: hits.map { "\($0.count) page\($0.count == 1 ? "" : "s")" } ?? "")
             HStack(spacing: 10) {
                 Image(systemName: "magnifyingglass").foregroundStyle(.blas(.muted))
                 TextField("Search the pages you read", text: $query).textFieldStyle(.plain).font(.system(size: BlasLook.Size.field)).focused($typing)
@@ -65,7 +65,7 @@ struct BlasNamesView: View {
     private let service = BlasService.shared
     var body: some View {
         BlasColumn(crumbs: ["People & Topics"], spacing: 0) {
-            BlasHeader(number: "05", kind: "Index of names", title: "People & Topics", intro: "Names found on the pages you read, by how much you read about them.",
+            BlasHeader(number: BlasPlace.of(.names).number, kind: "Index of names", title: "People & Topics", intro: "Names found on the pages you read, by how much you read about them.",
                        count: names.isEmpty ? "" : names.count < Self.limit ? "\(names.count) name\(names.count == 1 ? "" : "s")" : "The first \(Self.limit) names")
             BlasFlow {
                 chip("All", nil)
@@ -114,19 +114,29 @@ struct BlasNameView: View {
     @State private var pages: [PageRecord] = []
     @State private var beside: [Entity] = []
     @State private var facts: [Fact] = []
+    @State private var months: [(month: Date, pages: Int)] = []
+    @State private var width: CGFloat = 900
     private let service = BlasService.shared
     var body: some View {
         BlasColumn(crumbs: ["People & Topics"] + (entity.map { [$0.name] } ?? [])) {
             if let entity {
-                VStack(alignment: .leading, spacing: 9) {
-                    HStack(spacing: 7) { BlasGlyph(shape: BlasShape(entity.kind)); BlasLabel(BlasText.one(.entity(entity.kind))) }
-                    Text(entity.name).font(BlasType.slip(BlasLook.Size.name(entity.name))).fixedSize(horizontal: false, vertical: true).textSelection(.enabled).accessibilityAddTraits(.isHeader)
-                    if !entity.about.isEmpty { Text(entity.about).font(.system(size: BlasLook.Size.intro)).foregroundStyle(.blas(.muted)).fixedSize(horizontal: false, vertical: true) }
-                    HStack(spacing: 8) {
-                        Button("Show in Graph") { navigator.go(BlasAddress(.graph, id: id)) }
-                        Button("Ask") { navigator.go(BlasAddress(.ask, query: "What have I read about \(entity.name)?", pass: service.pass)) }
-                        Button("Hide This Name") { let id = id; service.perform { try await $0.hide(entity: id) }; navigator.go(BlasAddress(.names)) }.help("Leaves it out of the graph and the lists")
-                    }.buttonStyle(BlasButton()).padding(.top, 8)
+                // Beside the name, or under it where there is no room.
+                let layout = width >= 620 ? AnyLayout(HStackLayout(alignment: .top, spacing: 30)) : AnyLayout(VStackLayout(alignment: .leading, spacing: 22))
+                layout {
+                    VStack(alignment: .leading, spacing: 9) {
+                        HStack(spacing: 7) { BlasGlyph(shape: BlasShape(entity.kind)); BlasLabel(BlasText.one(.entity(entity.kind))) }
+                        Text(entity.name).font(BlasType.slip(BlasLook.Size.name(entity.name))).fixedSize(horizontal: false, vertical: true).textSelection(.enabled).accessibilityAddTraits(.isHeader)
+                        if !entity.about.isEmpty { Text(entity.about).font(.system(size: BlasLook.Size.intro)).foregroundStyle(.blas(.muted)).fixedSize(horizontal: false, vertical: true) }
+                        BlasFlow(spacing: 8) {
+                            Button("Show in Graph") { navigator.go(BlasAddress(.graph, id: id)) }
+                            Button("Ask") { navigator.go(BlasAddress(.ask, query: "What have I read about \(entity.name)?", pass: service.pass)) }
+                            Button("Hide This Name") { let id = id; service.perform { try await $0.hide(entity: id) }; navigator.go(BlasAddress(.names)) }.help("Leaves it out of the graph and the lists")
+                        }.buttonStyle(BlasButton()).padding(.top, 8)
+                    }.frame(maxWidth: .infinity, alignment: .leading)
+                    BlasGrowth(months: months) { month in
+                        let next = Calendar.current.date(byAdding: .month, value: 1, to: month) ?? month
+                        navigator.go(BlasAddress(.search, query: "about:\"\(entity.name)\" since:\(BlasReader.dayName(month)) before:\(BlasReader.dayName(next))"))
+                    }
                 }.padding(.top, 26)
                 if !facts.isEmpty {
                     BlasSection(title: "What the pages say") {
@@ -145,6 +155,7 @@ struct BlasNameView: View {
                 BlasSection(title: "Pages", note: "\(entity.pages)") { BlasRows(pages) { page in BlasPageRow(page: page, note: page.summary, show: { navigator.go(BlasAddress(.page, id: page.id)) }) } }
             }
         }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .task(id: "\(id) \(fresh.revision)") {
             guard let reader = service.reader else { return }
             entity = (try? await reader.entity(id)) ?? nil
@@ -152,6 +163,7 @@ struct BlasNameView: View {
             pages = (try? await reader.pages(entity: id)) ?? []
             beside = (try? await reader.companions(entity: id)) ?? []
             facts = (try? await reader.facts(entity: id)) ?? []
+            months = (try? await reader.growth(entity: id)) ?? []
         }
     }
 }
@@ -181,8 +193,9 @@ struct BlasPageView: View {
                     Text(page.displayTitle).font(BlasType.slip(BlasLook.Size.name(page.displayTitle))).fixedSize(horizontal: false, vertical: true).textSelection(.enabled).accessibilityAddTraits(.isHeader)
                     HStack(spacing: 7) { BlasIcon(page: page, size: 14); Text(page.address).lineLimit(1).truncationMode(.middle).textSelection(.enabled) }.font(.system(size: BlasLook.Size.note)).foregroundStyle(.blas(.muted))
                     BlasFacts(facts(page))
-                    HStack(spacing: 8) {
+                    BlasFlow(spacing: 8) {
                         Button("Open Page") { service.open(page: page.address) }.buttonStyle(BlasButton(isMain: true)).keyboardShortcut(.defaultAction)
+                        if page.words > 0 { Button("Read Kept Copy") { navigator.go(BlasAddress(.copy, id: id)) }.buttonStyle(BlasButton()) }
                         Button(page.starred ? "Remove Star" : "Star") { let id = id, on = !page.starred; service.perform { try await $0.star(on, page: id) } }.buttonStyle(BlasButton())
                     }.padding(.top, 8)
                 }.padding(.top, 26)
@@ -293,7 +306,7 @@ struct BlasNotesView: View {
     private let service = BlasService.shared
     var body: some View {
         BlasColumn(crumbs: ["Notes"], spacing: 0) {
-            BlasHeader(number: "06", kind: "Highlights and notes", title: "Notes", intro: "Text you saved from pages, and what you wrote about them.", count: notes.isEmpty ? "" : "\(notes.count) note\(notes.count == 1 ? "" : "s")")
+            BlasHeader(number: BlasPlace.of(.notes).number, kind: "Highlights and notes", title: "Notes", intro: "Text you saved from pages, and what you wrote about them.", count: notes.isEmpty ? "" : "\(notes.count) note\(notes.count == 1 ? "" : "s")")
             if loaded, notes.isEmpty { BlasEmptyPlate(label: "The first note", title: "No notes recorded yet", detail: "Select text on a page and press ⌥⌘S. The text is kept here with its page.") }
             ForEach(notes, id: \.note.id) { item in
                 VStack(alignment: .leading, spacing: 8) {
@@ -313,7 +326,7 @@ struct BlasLaterView: View {
     private let service = BlasService.shared
     var body: some View {
         BlasColumn(crumbs: ["Later"], spacing: 0) {
-            BlasHeader(number: "07", kind: "Unread and read before", title: "Later", intro: "Links you opened and did not read, and pages to read again.", count: waiting.isEmpty ? "" : "\(waiting.count) unread")
+            BlasHeader(number: BlasPlace.of(.later).number, kind: "Unread and read before", title: "Later", intro: "Links you opened and did not read, and pages to read again.", count: waiting.isEmpty ? "" : "\(waiting.count) unread")
             VStack(alignment: .leading, spacing: 32) {
                 BlasSection(title: "Opened, not read", note: "last 30 days") {
                     if waiting.isEmpty { BlasEmpty(title: "No unread pages", detail: "A link you open in a tab and do not read is listed here.") }

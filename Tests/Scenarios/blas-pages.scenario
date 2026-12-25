@@ -1,0 +1,69 @@
+# What this fork's memory adds to a page: a saved text is marked where it stands and still is after a reload, a long page
+# offers the place where reading stopped, and a page that doesn't come offers what was kept of it.
+budget rss=1400 stalls50=60
+pace 0.4
+env CRA_BLAS_FAKE_MODEL=1
+arg --host-resolver-rules=MAP reef.example 127.0.0.1, MAP lost.example ~NOTFOUND
+
+cra://open?url=http://reef.example:${PORT}/blas-long.html
+until-log cra://debug?blas=page:blas-long&label=long blas long page: title=Forty notes on lime mortar visits=1 seconds=[0-9]+ words=[1-9][0-9]{3} 
+cra://debug?blas=notice&label=first
+expect-log blas first notice: none$
+
+# Saved: capitals that only the stylesheet makes, over an inline element. Marked at once.
+cra://debug?pageEval=select&js=(getSelection().selectAllChildren(document.querySelector('em')),String(getSelection()))
+cra://debug?blas=save&label=save
+until-log cra://debug?blas=marks&label=marked blas marked marks: 1$
+# The same text again is no second one: it is let go, and Undo is there. Then it is kept once more.
+cra://debug?blas=save&label=save
+until-log cra://debug?blas=marks&label=none blas none marks: 0$
+cra://debug?blas=save&label=save
+until-log cra://debug?blas=marks&label=again blas again marks: 1$
+# The words stand on this page 41 times; the one picked is the one marked.
+cra://debug?pageEval=second&js=((n,i)=>(getSelection().setBaseAndExtent(n,i,n,i-(-17)),String(getSelection())))(document.getElementById('n7').lastChild,document.getElementById('n7').lastChild.data.lastIndexOf('Lime'))
+expect-log page eval second: Lime sets slowly\.
+cra://debug?blas=save&label=save
+until-log cra://debug?blas=marks&label=two blas two marks: 2$
+cra://action/reload
+until-log cra://debug?blas=marks&label=reloaded blas reloaded marks: 2$
+# The caret in a marked text, and the same keys: it is let go, there and in the memory.
+cra://debug?pageEval=caret&js=(n=>(getSelection().collapse(n,n.data.lastIndexOf('Lime')-(-6)),1))(document.getElementById('n7').lastChild)
+expect-log page eval caret: 1$
+cra://debug?blas=save&label=save
+until-log cra://debug?blas=marks&label=one blas one marks: 1$
+cra://debug?blas=state&label=kept
+expect-log blas kept: .* notes=1 
+
+# Read down to about the middle, left, and come back to.
+cra://debug?pageEval=down&js=(document.getElementById('n20').scrollIntoView(),1)
+until-log cra://debug?blas=place:blas-long&label=place blas place place: [4-6][0-9] Note 2[0-9]\. 
+cra://open?url=http://reef.example:${PORT}/blas-reef.html
+wait 1
+cra://open?url=http://reef.example:${PORT}/blas-long.html
+until-log cra://debug?blas=notice&label=back blas back notice: Continue where you stopped\? \| Earlier today you had read [4-6][0-9]% of this page\. \| Continue Reading$
+cra://debug?blas=press:Continue%20Reading&label=go
+wait 1.5
+cra://debug?pageEval=there&js=(scrollY>innerHeight*2)
+expect-log page eval there: 1$
+cra://debug?blas=notice&label=gone
+expect-log blas gone notice: none$
+
+# The server has no such page any more; and a host that isn't there at all.
+cra://debug?blas=know:http://reef.example:${PORT}/blas-was-here.html&label=know
+cra://debug?blas=know:http://lost.example/notes.html&label=know
+wait 1
+cra://open?url=http://reef.example:${PORT}/blas-was-here.html
+until-log cra://debug?blas=notice&label=missing blas missing notice: This page may be gone \| Last seen on .* Its text is in your memory\. \| Read Kept Copy \| Look in Web Archive$
+cra://open?url=http://lost.example/notes.html
+until-log cra://debug?blas=notice&label=lost blas lost notice: This page did not load \| .* \| Read Kept Copy \| Look in Web Archive$
+cra://debug?blas=press:Read%20Kept%20Copy&label=read
+until-log cra://debug?blas=tabs&label=copy blas copy tab: blas://copy\?id=[0-9]+ title=Kept for later \(kept copy\)
+# One never read has nothing to offer.
+cra://open?url=http://reef.example:${PORT}/blas-never-was.html
+wait 1.5
+cra://debug?blas=notice&label=unknown
+expect-log blas unknown notice: none$
+
+# All of it lies in this week's layer.
+cra://debug?blas=layers&label=week
+expect-log blas week layers: weeks=1 months=1 pages=4 saved=1$

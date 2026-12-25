@@ -6,6 +6,9 @@ import Foundation
 public enum BlasHooks {
     /// A page loaded in a tab, or changed its own address (`within`). Never called for an Incognito page.
     public static var arrived: ((_ tab: UUID, _ url: String, _ title: String, _ within: Bool) -> Void)?
+    /// A tab's page didn't come: `status` is the server's refusal (404), or below zero why there was no answer at all
+    /// (Chromium's net error). Never called for an Incognito page.
+    public static var missed: ((_ tab: UUID, _ url: String, _ status: Int) -> Void)?
     /// An address was typed for the tab: no page led to the next one.
     public static var typed: ((_ tab: UUID) -> Void)?
     /// Looks up what is typed in the command bar, and calls back once `remembered` has an answer for it.
@@ -22,10 +25,33 @@ public enum BlasHooks {
     }
 }
 
+/// A page that didn't come although it is remembered, and what to say of it.
+public enum BlasLoss: Equatable, Sendable {
+    /// The Mac has no network; the server says that the page isn't there; anything else.
+    case offline, gone, failed
+
+    /// nil where nothing is lost: a load the user stopped or a filter blocked, a page that wants a sign-in or refuses.
+    public init?(status: Int) {
+        switch status {
+        case -106: self = .offline
+        case 404, 410: self = .gone
+        case 451, 500...599: self = .failed
+        // ERR_ABORTED, ERR_NETWORK_ACCESS_DENIED, and those for a request that was blocked.
+        case -3, -10, -29 ... -20: return nil
+        case ..<0: self = .failed
+        default: return nil
+        }
+    }
+
+    public var title: String {
+        switch self { case .offline: "You are offline"; case .gone: "This page may be gone"; case .failed: "This page did not load" }
+    }
+}
+
 /// The addresses of Blas's own pages: `blas://search?q=attention`, `blas://name?id=12`.
 public struct BlasAddress: Equatable, Sendable {
     public static let scheme = "blas"
-    public enum Page: String, CaseIterable, Sendable { case today, search, ask, graph, names, name, page, notes, later, settings }
+    public enum Page: String, CaseIterable, Sendable { case today, layers, search, ask, graph, names, name, page, copy, notes, later, settings }
 
     public var page: Page
     public var query: String

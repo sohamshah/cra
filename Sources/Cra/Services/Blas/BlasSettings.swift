@@ -34,6 +34,11 @@ struct BlasSettings: Codable, Equatable {
     /// Asks sites again for pages brought in with only their titles (PageFetcher). It goes to the network, so it is asked for.
     var fillsIn = false
     var backups = true
+    /// On the pages themselves: what was saved from them is marked, a long one offers the place where reading stopped, and
+    /// one that doesn't come offers its kept text.
+    var marksPages = true
+    var offersPlace = true
+    var helpsWhenGone = true
     var exportFolder = ""
 
     init() {}
@@ -53,6 +58,9 @@ struct BlasSettings: Codable, Equatable {
         suggestsInCommandBar = value(.suggestsInCommandBar, standard.suggestsInCommandBar)
         fillsIn = value(.fillsIn, standard.fillsIn)
         backups = value(.backups, standard.backups)
+        marksPages = value(.marksPages, standard.marksPages)
+        offersPlace = value(.offersPlace, standard.offersPlace)
+        helpsWhenGone = value(.helpsWhenGone, standard.helpsWhenGone)
         exportFolder = value(.exportFolder, standard.exportFolder)
     }
 }
