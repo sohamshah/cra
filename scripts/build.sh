@@ -166,7 +166,8 @@ REUSE_FW=0
 REUSE_SPARKLE=0
 FW_NAME="Cra Framework"
 ENGINE_STAMP_SRC="$CRA_ENGINE_FRAMEWORKS/.cra-source"
-if [ "$IDENTITY" = "-" ] && [ -z "${CRA_APP_ICON:-}" ] && [ -f "$ENGINE_STAMP_SRC" ] && \
+# Blas never takes its last build's copy: the engine's stamp says nothing about what blas-packs.py wrote into it.
+if [ "$IDENTITY" = "-" ] && [ -z "${CRA_APP_ICON:-}" ] && [ "${CRA_APP_NAME:-}" != Blas ] && [ -f "$ENGINE_STAMP_SRC" ] && \
    [ -d "$FINAL_APP/Contents/Frameworks/$FW_NAME.framework" ] && \
    cmp -s "$ENGINE_STAMP_SRC" "$FINAL_APP/Contents/Resources/.engine-source" 2>/dev/null; then
   clone_tree "$FINAL_APP/Contents/Frameworks/$FW_NAME.framework" "$APP/Contents/Frameworks/$FW_NAME.framework"
@@ -187,6 +188,11 @@ else
       plutil -replace CFBundleDisplayName -string "$CRA_APP_NAME" "$helper/Contents/Resources/base.lproj/InfoPlist.strings"
     fi
   done
+  # The engine's own pages (chrome://history, settings, the error pages) come with Cra's name, icon and look in them. Blas
+  # puts its own there, in this copy and before it is signed (docs/blas.md, "The engine's pages").
+  if [ "${CRA_APP_NAME:-}" = Blas ]; then
+    scripts/blas-packs.py "$APP/Contents/Frameworks/$FW_NAME.framework/Versions/Current/Resources" "$APP/Contents/Resources/AppIcon.icns"
+  fi
   # What the next ad-hoc build compares to reuse this signed copy; never in a Developer ID build.
   if [ "$IDENTITY" = "-" ] && [ -f "$ENGINE_STAMP_SRC" ]; then cp "$ENGINE_STAMP_SRC" "$APP/Contents/Resources/.engine-source"; fi
 fi
