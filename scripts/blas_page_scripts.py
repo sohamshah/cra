@@ -1,5 +1,5 @@
 """What the stylesheets in resources/blas can't reach on the engine's pages: styles written inside a component's script, a
-sentence and a sign. scripts/blas-packs.py uses this.
+few words and a sign. scripts/blas-packs.py uses this.
 
 Only values of CSS, words that a person reads and one drawing are here. No line may change what a script does: no
 condition, id, address or check, and not the meaning of a warning. Each line says which pages have the text and how often,
@@ -88,10 +88,19 @@ EDITS = [
     ("flag", 1, "select{background:var(--input-background);border:none;color:var(--primary-color)}",
      "select{background:var(--input-background);border:1px solid var(--blas-control-line);color:var(--primary-color)}"),
     ("flag", 1, "select{background:var(--link-color);color:white}", "select{background:var(--link-color);color:var(--blas-canvas)}"),
-    # The words for an extension that Blas keeps for several profiles. "Managed by Cra" beside them stays as it is: the engine
-    # itself says it, and the script compares it.
+    # The words for an extension that Blas keeps for several profiles. SHOWN has the words the engine itself gives for it.
     ("extensions", 2, "Cra manages this extension. Remove it, or choose its profiles, in Cra’s Settings ▸ Extensions.",
      "Blas manages this extension. Remove it, or choose its profiles, in Blas’s Settings ▸ Extensions."),
+]
+# "Managed by Cra" comes from the engine's compiled code, and the script compares it to know such an extension. So the
+# comparisons stay, and the name changes only where the page shows the words: the sign beside the switch, what a screen
+# reader says for it, and the source of the extension.
+RENAMED = '.replace("Managed by Cra","Managed by Blas")'
+SHOWN = [
+    ("extensions", 1, 'tooltip-text="${this.data.controlledInfo?.text||""}"', 'tooltip-text="${(this.data.controlledInfo?.text||"")' + RENAMED + '}"'),
+    ("extensions", 1, 'icon-aria-label="${this.data.controlledInfo?.text||""}"', 'icon-aria-label="${(this.data.controlledInfo?.text||"")' + RENAMED + '}"'),
+    ("extensions", 1, "if(this.data.locationText){return this.data.locationText}", "if(this.data.locationText){return this.data.locationText" + RENAMED + "}"),
+    ("extensions", 1, "return this.data.locationText||getItemSourceString(", "return this.data.locationText?" + RENAMED + "||getItemSourceString("),
 ]
 # Chrome's sign beside "About Blas", in each of the settings' four sets of signs: nothing but a name and one path.
 SIGN = re.compile(r'<g id="chrome-product"(?: viewBox="[\d. -]+")?>\s*<path d="[-\d.,\sA-Za-z]+">\s*</path>\s*</g>')
@@ -104,7 +113,7 @@ class Unknown(Exception):
 
 def mark(sign):
     """The end of an edited script: which edits it has."""
-    return f"\n/* Blas {hashlib.sha256(repr((EDITS, SIGNS, sign)).encode()).hexdigest()[:12]} */"
+    return f"\n/* Blas {hashlib.sha256(repr((EDITS, SHOWN, SIGNS, sign)).encode()).hexdigest()[:12]} */"
 
 
 ANY_MARK = re.compile(r"\n/\* Blas [0-9a-f]{12} \*/ *\Z")
@@ -126,7 +135,7 @@ def edited(name, text, sign):
             raise Unknown(f"the script of {name}: expected {times} times, found {found}: {what}")
 
     new = text
-    for pages, times, theirs, ours in EDITS:
+    for pages, times, theirs, ours in EDITS + SHOWN:
         if name in pages.split():
             expect(new.count(theirs), times, theirs)
             new = new.replace(theirs, ours)

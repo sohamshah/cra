@@ -123,7 +123,7 @@ The script does these things, in this order:
 - **Icon.** It replaces Cra's icon at each size, and Chrome's sign at the top of a dark page. Small blue signs get the muted tone.
 - **Drawings.** Blue becomes clay, and the other colours become stone. Red stays, because it warns. The logos of Chromium and Google stay as they are.
 - **Look.** It adds `resources/blas/palette.css` and `pages.css` to the end of Chromium's `md_colors.css`, which the pages load first. The error pages can load no file, so each one gets `palette.css` and `errors.css` inside it. The page for a dangerous site keeps its red.
-- **Scripts.** Some corners and font weights are written inside the scripts of the pages, where a stylesheet cannot reach. `scripts/blas_page_scripts.py` has a table of exact texts, and how often each one occurs. It changes only CSS values, one sentence and one sign.
+- **Scripts.** Some corners and font weights are written inside the scripts of the pages, where a stylesheet cannot reach. `scripts/blas_page_scripts.py` has a table of exact texts, and how often each one occurs. It changes only CSS values, the words for a shared extension and one sign.
 
 Blas Slip needs an address that the pages may load, and a pack cannot get a new one. The font takes the place of `checkbox_black.png`, a picture that no page uses. The two fonts follow the weight of a text: from 500 it is Blas Slip, and below 500 it is the Mac's own font.
 
@@ -133,10 +133,9 @@ The script stops the build when a page, a stylesheet or a text is not where it e
 scripts/blas-packs.py --check "build/Blas/Blas.app/Contents/Frameworks/Cra Framework.framework/Versions/Current/Resources"
 ```
 
-Two names stay on these pages:
+The engine's compiled code gives the words *Managed by Cra* for an extension that you share between profiles, and the page compares them. So the script leaves the comparisons and puts *Blas* only where the page shows the words. To change the words in the engine itself, edit `engine/chromium/patches/extension-managed-by-cra.patch` and build Chromium with `scripts/build-chromium.sh`.
 
-- *Managed by Cra*, on an extension that you share between profiles. It is compiled into the framework, and the page compares it.
-- *Chrome*, where Chromium's own texts say it. Many of them name a store or a service of Google. Only the offer on the certificate page changes, because it means this browser.
+The name *Chrome* stays where Chromium's own texts say it. Many of them name a store or a service of Google. Only the offer on the certificate page changes, because it means this browser.
 
 ## The name
 

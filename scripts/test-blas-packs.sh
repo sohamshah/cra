@@ -188,11 +188,11 @@ if importlib.util.find_spec("blas_page_scripts"):
     drawn = '<g id="chrome-product" viewBox="0 -960 960 960"><path d="M1.5-2 3"></path></g>'
     for name, mark in scripts.SCRIPTS.items():
         own = [mark, 'text==="Managed by Cra"'] + [drawn] * scripts.SIGNS.get(name, 0)
-        for on, times, theirs, _ in scripts.EDITS:
+        for on, times, theirs, _ in scripts.EDITS + scripts.SHOWN:
             own += [theirs] * times if name in on.split() else []
         script = "\n".join(own)
         new = scripts.edited(name, script, sign)
-        for on, times, theirs, ours in scripts.EDITS:
+        for on, times, theirs, ours in scripts.EDITS + scripts.SHOWN:
             if name in on.split():
                 same(f"the script of {name}: {theirs}", (new.count(theirs), new.count(ours) >= times), (0, True))
         same(f"the length of the script of {name}, which V8's cache goes by", len(new) != len(script), True)
@@ -206,6 +206,8 @@ if importlib.util.find_spec("blas_page_scripts"):
             sys.exit(f"FAIL a text too many in the script of {name} went unseen")
     for _, _, theirs, ours in scripts.EDITS:
         same(f"code in the table: {theirs}", re.search(r"==|=>|\$\{|://|function|\breturn\b", theirs + ours), None)
+    for _, _, theirs, ours in scripts.SHOWN:
+        same(f"nothing but the name in: {theirs}", re.sub(r"\((this\.data\.controlledInfo\?\.text\|\|\"\")\)", r"\1", ours.replace("?" + scripts.RENAMED, "").replace(scripts.RENAMED, "")), theirs)
     scripts.EDITS = [("flag", 1, "x" * len(scripts.mark(sign)), "")]
     script = scripts.EDITS[0][2] + ".experiment-name"
     new = scripts.edited("flag", script, sign)
