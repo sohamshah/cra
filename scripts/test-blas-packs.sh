@@ -87,8 +87,8 @@ for lang, old, new in [("en", "Chrome's highest", "Blas's highest"), ("fi", "Chr
                        ("hr", "Chromeovu", "Blasovu"), ("tr", "Chrome'un", "Blas'ın"), ("ja", "Chrome の", "Blas の")]:
     same(f"this browser called Chrome in {lang}", packs.renamed_chrome(old, lang), new)
 
-HOLDERS, CREDIT, OFFER = "The Cra Authors", "Cra is made possible by the Chromium open source project", "Turn it on to get Chrome's highest level of security"
-english = {1: "Cra", 2: HOLDERS, 3: "Copyright {0,date,y} The Cra Authors", 4: CREDIT, 5: OFFER, 6: gzip.compress(b"Quit Cra", mtime=0), 7: "Chrome Web Store"}
+CREDIT, OFFER = "Cra is made possible by the Chromium open source project", "Turn it on to get Chrome's highest level of security"
+english = {1: "Cra", 2: "The Cra Authors", 3: "Copyright {0,date,y} The Cra Authors", 4: CREDIT, 5: OFFER, 6: gzip.compress(b"Quit Cra", mtime=0), 7: "Chrome Web Store"}
 pack("Resources/en.lproj/locale.pak", english)
 pack("Resources/fi.lproj/locale.pak", {**english, 1: "Craissa", 5: "Chromen"})
 resources = os.path.join(folder, "Resources")
@@ -96,7 +96,7 @@ packs.in_parallel = lambda work, items, *more: [work(item, *more) for item in it
 packs.name_packs(resources)
 named = os.path.join(resources, "en.lproj/locale.pak")
 same("the texts of a pack", [text(named, id) for id in range(1, 8)], [
-    "Blas", "Blas Labs and The Cra Authors", "Copyright {0,date,y} Blas Labs and The Cra Authors", "Blas is made possible by the Chromium open source project",
+    "Blas", "The Blas Authors", "Copyright {0,date,y} The Blas Authors", "Blas is made possible by the Chromium open source project",
     "Turn it on to get Blas's highest level of security", "Quit Blas", "Chrome Web Store"])
 same("a compressed text stays compressed", packs.Pack(named).resources[6][:2], packs.GZIP)
 same("a declined name in a pack", text(os.path.join(resources, "fi.lproj/locale.pak"), 1), "Blasissa")

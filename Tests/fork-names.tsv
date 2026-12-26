@@ -26,7 +26,7 @@ Sources/Cra/UI/Windows/MainWindowController+WindowDelegate.swift	*	the log
 Packages/CraCore/Sources/CraCore/BlocklistRules.swift	*	the first line of a cached file: another one would fetch every list again
 Packages/CraCore/Sources/CraCore/CustomBlocklists.swift	*	the first line of a cached file
 Packages/CraCore/Sources/CraCore/DiagnosticsRedaction.swift	*	macOS names a crash report after the program's file, which is Cra in both
-Packages/CraCore/Sources/CraCore/ForkIdentity.swift	*	the credit, and Cra's side of each pair
+Packages/CraCore/Sources/CraCore/ForkIdentity.swift	*	Cra's side of each pair
 Packages/CraCore/Sources/CraCore/KagiSessionLink.swift	*	the Keychain item: another name would lose the link
 Packages/CraCore/Sources/CraCore/L10nCatalog.swift	Cra	the word that it replaces
 Packages/CraCore/Sources/CraCore/MCPAgentSetup.swift	Cra	the name of the program's file, before its arguments

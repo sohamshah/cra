@@ -86,7 +86,7 @@ The rest of the browser wears the same look: the command bar, the open tab, menu
 - The colours of a space stay as the user set them. In Little Window, a page's own colour also stays, and only the inks and the button change.
 - `BlasLook.corner(_:)` gives the radius of a corner: Cra's value in Cra, and 2 pt at most in Blas. Write each new radius through it.
 - `ForkIdentity.wearsItsLook` guards each change, so a copy without the look is the same as Cra. Upstream's checks run on that copy.
-- `L10n` puts *Blas* in place of *Cra* in each text of the app. `ForkIdentity.named(_:)` does the same for text that no `L10n` call gives. `scripts/test-fork-names.sh` fails when a new text says Cra without a reason in `Tests/fork-names.tsv`. The credit to Cra stays.
+- `L10n` puts *Blas* in place of *Cra* in each text of the app. `ForkIdentity.named(_:)` does the same for text that no `L10n` call gives. `scripts/test-fork-names.sh` fails when a new text says Cra without a reason in `Tests/fork-names.tsv`.
 - The texts of Memory and the assistant are in English only. `scripts/l10n.py` does not check the two `Blas` folders for that reason. Text that you add to Cra's own files needs `L10n.tr`, as upstream's does.
 
 ### Settings
@@ -119,7 +119,7 @@ History, settings, downloads, extensions, bookmarks, passwords, flags and the er
 
 The script does these things, in this order:
 
-- **Name.** It puts *Blas* in the texts of every language, with the endings that the language uses. The credit to the Chromium project stays. The copyright lines name Blas Labs and The Cra Authors.
+- **Name.** It puts *Blas* in the texts of every language, with the endings that the language uses. The credit to the Chromium project stays. The copyright lines name The Blas Authors, as Chromium's name The Chromium Authors.
 - **Icon.** It replaces Cra's icon at each size, and Chrome's sign at the top of a dark page. Small blue signs get the muted tone.
 - **Drawings.** Blue becomes clay, and the other colours become stone. Red stays, because it warns. The logos of Chromium and Google stay as they are.
 - **Look.** It adds `resources/blas/palette.css` and `pages.css` to the end of Chromium's `md_colors.css`, which the pages load first. The error pages can load no file, so each one gets `palette.css` and `errors.css` inside it. The page for a dangerous site keeps its red.
@@ -139,7 +139,7 @@ The name *Chrome* stays where Chromium's own texts say it. Many of them name a s
 
 ## The name
 
-`ForkIdentity` (CraCore) has the name, the links and the credit. A new text needs no work, because `L10n` puts *Blas* where the text says *Cra*. A text that `L10n` does not look up must use `ForkIdentity.appName` or `ForkIdentity.named(…)`. `scripts/name-app.py` does the same for the texts in `Info.plist` and in the AppleScript dictionary when `scripts/build.sh` makes the app.
+`ForkIdentity` (CraCore) has the name and the links. A new text needs no work, because `L10n` puts *Blas* where the text says *Cra*. A text that `L10n` does not look up must use `ForkIdentity.appName` or `ForkIdentity.named(…)`. `scripts/name-app.py` does the same for the texts in `Info.plist` and in the AppleScript dictionary when `scripts/build.sh` makes the app.
 
 Some names stay, because another name would lose your data or point to a thing that is not there:
 
@@ -147,7 +147,7 @@ Some names stay, because another name would lose your data or point to a thing t
 - the Keychain items `Cra Safe Storage` and `Cra Kagi Session Link`
 - the folder `Cra` that sync and *Export* write in the folder that you choose, and `~/Applications/Cra Apps`, which the engine makes for sites that you install as apps
 - `cra://` commands, the `cra.` functions in an agent's script, and `CRA_` variables
-- the credit to Cra in About, and the licences
+- Cra's licence, in `LICENSE` and in the app at `Contents/Resources/licenses/Cra.txt`. MIT asks for this notice in every copy. No screen of the app shows it
 
 `scripts/fork-names.py` reads each text in the code and fails when one says *Cra* without a reason. The reasons are in `Tests/fork-names.tsv`. Run it after a merge from upstream.
 

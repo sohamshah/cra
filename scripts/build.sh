@@ -153,6 +153,11 @@ cp "$ICON_OUT/segments-glass.png" "$APP/Contents/Resources/app-icons/segments-gl
 LAYERED_OUT="$(scripts/layered-app-icons.sh)"
 cp -R "$LAYERED_OUT/"*.prefPane "$LAYERED_OUT/"*.png "$APP/Contents/Resources/app-icons/"
 [ -d resources/licenses ] && cp -R resources/licenses "$APP/Contents/Resources/licenses"
+# A fork's app carries the licence of the code it was made from: MIT asks for the notice in every copy.
+if [ "${CRA_APP_NAME:-Cra}" != Cra ]; then
+  mkdir -p "$APP/Contents/Resources/licenses"
+  cp LICENSE "$APP/Contents/Resources/licenses/Cra.txt"
+fi
 # Cra's own text in other languages (#240): every language's file, shipped or not (shipped.txt says which).
 cp -R resources/l10n "$APP/Contents/Resources/l10n"
 [ -d resources/fonts ] && cp -R resources/fonts "$APP/Contents/Resources/fonts"

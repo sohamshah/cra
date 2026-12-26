@@ -4115,7 +4115,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             .applicationName: L10n.tr("Cra"),
             .applicationVersion: version,
             .version: "\(build) · Chromium \(CraEngineRuntime.chromiumVersion())",
-        ].merging(ForkIdentity.wearsItsLook ? [.credits: NSAttributedString(string: ForkIdentity.credit)] : [:]) { $1 })
+        ])
     }
 }
 

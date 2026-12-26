@@ -11,7 +11,6 @@ public enum ForkIdentity {
     /// The symbol name its mark goes by where a row takes a symbol: a suggestion from memory, a command.
     public static let symbol = "blas.fossil"
     public static let bundleID = "com.blaslabs.blas"
-    public static let credit = "Built on Cra, github.com/crabrowser/cra (MIT)."
     /// Under Application Support: its own, so an installed Cra and this never share a profile.
     public static let dataFolder = "Blas"
     public static let keychainService = "com.blaslabs.blas.assistant"

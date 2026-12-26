@@ -33,9 +33,6 @@ struct SystemAboutPage: View {
                             .font(.system(size: 12)).foregroundStyle(.settingsMuted)
                         Text(AppPaths.supportDir.path).font(.system(size: 11)).foregroundStyle(.settingsMuted)
                             .textSelection(.enabled)
-                        if ForkIdentity.wearsItsLook {
-                            Text(verbatim: ForkIdentity.credit).font(.system(size: Design.TypeSize.caption)).foregroundStyle(.settingsMuted).textSelection(.enabled)
-                        }
                     }
                     Spacer(minLength: 0)
                     if ForkIdentity.wearsItsLook, let source = URL(string: ForkIdentity.home) {

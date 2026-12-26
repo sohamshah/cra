@@ -6,7 +6,8 @@ so this rewrites its resource packs inside the app: scripts/build.sh runs it bef
     scripts/blas-packs.py --check <Resources>           changes nothing, and fails on what still says Cra or shows its icon
 
 A second run changes nothing. Only packs of version 5 are read; another version, or a pack that doesn't add up, stops it.
-Code, ids and addresses are not touched. The credit to the Chromium project stays, and a copyright line keeps its holders.
+Code, ids and addresses are not touched. The credit to the Chromium project stays. The copyright lines name the browser's authors, as
+Chromium's name The Chromium Authors; Cra's own notice is in the app's licenses.
 """
 import base64
 import colorsys
@@ -24,7 +25,6 @@ import tempfile
 import zlib
 
 NAME = "Blas"
-COMPANY = "Blas Labs"
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # Cra's own icon as upstream put it into the engine, a file for each size.
 CRA_ICONS = os.path.join(ROOT, "engine/chromium/branding/theme")
@@ -184,41 +184,24 @@ def renamed_chrome(text, lang):
     return CHROME.sub(word, text).replace("Blas'un", "Blas'\u0131n")
 
 
-def with_company(text):
-    """A line that names the copyright's holders, with this fork's beside them: MIT keeps The Cra Authors in it."""
-    if "The Cra Authors" in text:
-        return text.replace("The Cra Authors", COMPANY + " and The Cra Authors")
-    if "„Cra“ autoriams" in text:
-        return text.replace("„Cra“", COMPANY + " ir „Cra“")
-    year = "{0,date,y}"
-    if year in text and not re.search(r"\w[^{]*Cra", text[:text.index(year)]):
-        return re.sub(re.escape(year) + r"[\s.–-]*", lambda m: m[0] + COMPANY + ", ", text, count=1)
-    return re.sub(r"^((?:Copyright )?)", lambda m: m[1] + COMPANY + ", ", text)
-
-
 def kinds(english):
-    """Which texts of the English pack credit the Chromium project, which name the copyright's holders, and which call
-    this browser Chrome. The ids are the same in every language."""
+    """Which texts of the English pack credit the Chromium project, and which call this browser Chrome. The ids are the same
+    in every language."""
     texts = {id: unpacked(v).decode("utf-8") for id, v in english.resources.items()}
     credits = {id for id, t in texts.items() if "open source project" in t and "Chromium" in t}
-    holders = {id for id, t in texts.items() if "The Cra Authors" in t}
-    if not credits or len(holders) != 2:
-        raise Problem(f"{english.path}: expected the credit to Chromium and two lines with The Cra Authors, "
-                      f"found {len(credits)} and {len(holders)}")
+    if not credits:
+        raise Problem(f"{english.path}: expected the credit to Chromium, found none")
     chromes = {id for id, t in texts.items() if CHROMES in t or CHROMES.replace("Chrome", NAME) in t}
     if len(chromes) != 1:
         raise Problem(f"{english.path}: expected one text with \"{CHROMES}\", found {len(chromes)}")
-    return credits, holders, chromes
+    return credits, chromes
 
 
-def name_pack(path, credits, holders, chromes):
+def name_pack(path, credits, chromes):
     """Names one language's pack: how many of its texts changed, and words that look like the name in a form not known."""
     pack, lang, changed, strange = Pack(path), language(path), 0, set()
     for id, value in pack.resources.items():
-        if id in holders:
-            text = value.decode("utf-8")
-            new = text if COMPANY in text else with_company(text)
-        elif id in chromes:
+        if id in chromes:
             text = unpacked(value).decode("utf-8")
             new = renamed_chrome(text, lang)
         else:
@@ -632,11 +615,11 @@ def edit_scripts(resources):
 
 
 def left_in(path):
-    """What in a language's pack still says Cra, but for the lines that name the copyright's holders."""
+    """What in a language's pack still says Cra."""
     found = []
     for id, value in Pack(path).resources.items():
         text = unpacked(value).decode("utf-8", "replace")
-        if COMPANY not in text and CRA.search(text):
+        if CRA.search(text):
             found.append(f"{os.path.basename(os.path.dirname(path))} {id}: {text[:90]}")
     return found
 
@@ -662,7 +645,7 @@ def main(arguments):
             for line in found:
                 print("blas-packs:", line, file=sys.stderr)
             if not found:
-                print("blas-packs: nothing says Cra but the copyright lines, and no picture is its icon")
+                print("blas-packs: nothing says Cra, and no picture is its icon")
             return 1 if found else 0
         print("blas-packs: named", name_packs(resources))
         print("blas-packs: drew", draw_icons(resources, given[1]))
