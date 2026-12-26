@@ -1,0 +1,45 @@
+# Tidy in this fork (docs/blas.md): a split view is a row to sort and stays whole, a tab alone gets no header, a message says
+# what the run did, and its Undo brings all of it back. The fake model groups by site.
+env CRA_BLAS_LOOK=1
+env CRA_TIDY_FAKE_MODEL=1
+env CRA_BLAS_FAKE_MODEL=1
+seed settings.json {"hasSeenImportPrompt":true,"toolbarDefaultMigrated":true,"showToolbar":false,"tidyTabs":true}
+seed windows.json {"sidebarWidth":347}
+arg --host-resolver-rules=MAP nts.live 127.0.0.1
+budget rss=1100 stalls50=60
+pace 0.4
+cra://debug?windowSize=1200x800
+
+cra://open?url=${MUSIC}/page.html?n=movie1
+cra://open?url=${MUSIC}/page.html?n=movie2
+cra://open?url=${PAGE}?n=shop1
+cra://open?url=${PAGE}?n=shop2
+cra://open?url=file://${FIXTURES}/Pages/page.html?n=alone
+expect-log loaded file:
+cra://open?url=${PAGE}?n=left
+expect-log GET /page.html\?n=left
+wait 1
+cra://action/addSplitView
+cra://navigate?url=${PAGE}?n=right
+expect-log GET /page.html\?n=right
+wait 1
+cra://debug?split=made
+expect-log split made: panes=\S+n=left \| \S+n=right 
+
+# Six rows, one of them the split view: two movies, two shops and the split beside them, and one page alone.
+cra://debug?tidy=1
+expect-log Tidy Tabs: completed 6 tabs, 3 proposed groups, 2 new, 0 joined$
+expect-log blas: Sorted 5 tabs into 2 groups$
+cra://debug?toastButtons=done
+expect-log toast buttons done: .*Undo
+cra://debug?split=kept
+expect-log split kept: panes=\S+n=left \| \S+n=right 
+until-log cra://debug?snapshot=GroupHeaderRowView,1&out=/dev/null snapshot: GroupHeaderRowView,1 at
+cra://debug?snapshot=GroupHeaderRowView,2&out=/dev/null
+expect-log snapshot: no visible GroupHeaderRowView,2$
+
+cra://debug?toastPress=Undo
+until-log cra://debug?snapshot=GroupHeaderRowView&out=/dev/null snapshot: no visible GroupHeaderRowView$
+cra://debug?split=back
+expect-log split back: panes=\S+n=left \| \S+n=right 
+cra://debug?checkStore=1

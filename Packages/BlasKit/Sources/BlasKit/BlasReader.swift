@@ -51,6 +51,25 @@ public actor BlasReader {
         return ids.compactMap { found[$0] }
     }
 
+    /// What each address's page is about: its own description, or what a model made of it, or how it begins. Nothing for a page
+    /// that only other profiles have opened.
+    public func abouts(_ addresses: [String], profile: String) throws -> [String: String] {
+        var found: [String: String] = [:]
+        for address in Set(addresses) {
+            guard let key = PageAddress(address)?.key, let row = try db.first("""
+                SELECT p.title, p.about, p.summary, substr(d.body, 1, 400) AS body FROM pages p LEFT JOIN documents d ON d.page = p.id
+                WHERE p.key = ? AND (EXISTS(SELECT 1 FROM visits v WHERE v.page = p.id AND v.profile = ?) OR NOT EXISTS(SELECT 1 FROM visits v WHERE v.page = p.id))
+                """, key, profile) else { continue }
+            let title = row.text("title")
+            for text in ["about", "summary", "body"] {
+                var line = row.text(text).split(whereSeparator: \.isWhitespace).joined(separator: " ")
+                if !title.isEmpty, line.hasPrefix(title) { line = String(line.dropFirst(title.count)).trimmingCharacters(in: .whitespaces) }
+                if line.count > 12 { found[address] = line; break }
+            }
+        }
+        return found
+    }
+
     public func text(_ page: Int64) throws -> String { try db.first("SELECT body FROM documents WHERE page = ?", page)?.text("body") ?? "" }
 
     public struct Version: Identifiable, Sendable { public let id: Int64; public let at: Date; public let words: Int }

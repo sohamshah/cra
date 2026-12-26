@@ -28,6 +28,8 @@ public enum TidyTabs {
         public var id: UUID
         public var title: String
         public var host: String
+        /// What its page is about, in a line (`describing`).
+        public var about = ""
         public init(id: UUID, title: String, host: String) {
             self.id = id
             self.title = title
@@ -124,12 +126,16 @@ public enum TidyTabs {
 
     /// One fitted attempt owns both the text and its immutable prompt-ID → sidebar-ID mapping.
     public struct Request: Equatable, Sendable {
-        public let tabs: [Tab]
+        public internal(set) var tabs: [Tab]
         /// Today's groups when the run started. A name the model gives that matches one joins it.
         public let existingGroups: [ExistingGroup]
         /// Whether the prompt names them, before the tabs (#2167). macOS 26's model filed almost every tab
         /// into listed groups (#443, 35 of 41); macOS 27's reuses them for tabs that fit and leaves the rest.
         public let listsExistingGroups: Bool
+        /// Whether the model says what each tab is about before it names a group (TidyTabs+Topics).
+        public var describesTabs = false
+        /// Some tabs of the groups Today has, which are sorted along with these.
+        public var members: [Member] = []
         public var tabIDs: [UUID] { tabs.map(\.id) }
         public var prompt: String { TidyTabs.prompt(tabs: tabs, listing: listsExistingGroups ? existingGroups : []) }
         public var promptBytes: Int { TidyTabs.instructions.utf8.count + prompt.utf8.count }
@@ -148,13 +154,14 @@ public enum TidyTabs {
             return request
         }
         public func plan(_ proposals: [Proposal]) -> Plan {
-            TidyTabs.plan(proposals, tabCount: tabs.count, existingGroups: existingGroups)
+            let plan = TidyTabs.plan(proposals, tabCount: tabs.count, existingGroups: existingGroups)
+            return describesTabs ? plan.withoutSingles : plan
         }
         /// Always retain a prefix of unseen-first priority; sorting before shrinking can starve it.
         public func reduced() -> Request? {
             guard tabs.count > 1 else { return nil }
             return Request(tabs: Array(tabs.prefix(tabs.count / 2)), existingGroups: existingGroups,
-                           listsExistingGroups: listsExistingGroups)
+                           listsExistingGroups: listsExistingGroups, describesTabs: describesTabs, members: members)
         }
     }
 
@@ -205,7 +212,7 @@ public enum TidyTabs {
     }
 
     /// Bound Unicode scalars before grapheme operations, including a single enormous combining run.
-    private static func bounded(_ text: String, bytes limit: Int) -> String {
+    static func bounded(_ text: String, bytes limit: Int) -> String {
         var result = "", used = 0
         for scalar in text.unicodeScalars {
             let value = scalar.properties.generalCategory == .control ? " " : String(scalar)

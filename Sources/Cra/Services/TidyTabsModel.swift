@@ -35,6 +35,7 @@ enum TidyTabsModel {
     static func group(_ request: TidyTabs.Request, attempt: Attempt? = nil) async throws -> Answer {
         let respond = attempt ?? nativeAttempt
         try Task.checkCancellation()
+        if request.describesTabs { return Answer(request: request, proposals: try await described(request)) }
         do {
             return try await respond(request)
         } catch Failure.contextLimit(let failed) {
@@ -42,6 +43,29 @@ enum TidyTabsModel {
             guard let reduced = failed.reduced() else { throw Failure.contextLimit(failed) }
             return try await respond(reduced)
         }
+    }
+
+    /// Blas's way (TidyTabs+Topics).
+    private static func described(_ request: TidyTabs.Request) async throws -> [TidyTabs.Proposal] {
+        #if canImport(FoundationModels)
+        if #available(macOS 26.0, *) {
+            guard SystemLanguageModel.default.availability == .available else { throw Failure.unavailable }
+            func options(_ tokens: Int) -> GenerationOptions { GenerationOptions(sampling: .greedy, maximumResponseTokens: max(256, tokens)) }
+            return try await TidyTabs.sorted(request) { prompt, tabs in
+                try Task.checkCancellation()
+                return try await LanguageModelSession(instructions: TidyTabs.describingInstructions)
+                    .respond(to: prompt, generating: TidyDescribedAnswer.self, options: options(tabs * 48))
+                    .content.assignments.map { .init(tab: $0.tab, subject: $0.subject, group: $0.group) }
+            } name: { instructions, prompt, tabs in
+                try Task.checkCancellation()
+                return try await LanguageModelSession(instructions: instructions)
+                    .respond(to: prompt, generating: TidyAnswer.self, options: options(tabs * 32)).content.assignments.map { ($0.tab, $0.group) }
+            } meanings: { await BlasHooks.meanings?($0) ?? [] } ends: { error in
+                error is CancellationError || Task.isCancelled || [.unavailable, .busy, .rateLimited].contains(LanguageModelFailure(error))
+            }
+        }
+        #endif
+        throw Failure.unavailable
     }
 
     private static func nativeAttempt(_ initial: TidyTabs.Request) async throws -> Answer {
@@ -88,6 +112,25 @@ enum TidyTabsModel {
 struct TidyAnswer {
     @Guide(description: "One assignment for every tab, in the tabs' order")
     var assignments: [TidyAssignment]
+}
+
+/// The same with the tab's subject first: what the model has just said keeps the group's name from being too broad.
+@available(macOS 26.0, *)
+@Generable
+struct TidyDescribedAnswer {
+    @Guide(description: "One assignment for every tab, in the tabs' order")
+    var assignments: [TidyDescribedTab]
+}
+
+@available(macOS 26.0, *)
+@Generable
+struct TidyDescribedTab {
+    @Guide(description: "The tab's id")
+    var tab: Int
+    @Guide(description: "What exactly the tab is about, in two to five words, more specific than a field of knowledge")
+    var subject: String
+    @Guide(description: "The name of the tab's group: the topic, trip, task or project it shares with other tabs, in one to three words")
+    var group: String
 }
 
 @available(macOS 26.0, *)

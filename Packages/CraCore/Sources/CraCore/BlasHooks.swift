@@ -18,6 +18,10 @@ public enum BlasHooks {
     /// Remembered pages for what is typed in the command bar, best first: what the last look found,
     /// where it was for this profile.
     public static var remembered: ((_ query: String, _ profile: UUID?) -> [Remembered])?
+    /// What each of these pages is about, in a line, where this profile (nil is Default) has read it. Tidy sorts tabs by it.
+    public static var abouts: ((_ urls: [String], _ profile: UUID?) async -> [String: String])?
+    /// What each group of texts means, as one direction in Apple's on-device word space. nil where none of its words are known.
+    public static var meanings: ((_ texts: [[String]]) async -> [[Float]?])?
     /// The address that asks Blas what is typed, nil for what isn't a question worth asking.
     public static var askURL: ((_ query: String) -> String?)?
 

@@ -35,11 +35,19 @@ final class TidyTabsService {
 
     @ObservationIgnored private let availability: (@MainActor () -> Bool)?
 
+    /// Whether tabs are described before they are sorted (TidyTabs+Topics).
+    @ObservationIgnored private let describesTabs: Bool
+
+    /// How a run ended, for the person who started it.
+    enum End: Equatable { case sorted(tabs: Int, groups: Int), nothing, failed }
+    @ObservationIgnored var told: (End, UUID, SidebarStore) -> Void = { _, _, _ in }
+
     @ObservationIgnored private var runs: [Key: Run] = [:]
 
     @ObservationIgnored private var activation: NSObjectProtocol?
 
-    init(generate: Generate? = nil, name: Name? = nil, modelAvailable: (@MainActor () -> Bool)? = nil) {
+    init(generate: Generate? = nil, name: Name? = nil, modelAvailable: (@MainActor () -> Bool)? = nil, describesTabs: Bool = ForkIdentity.wearsItsLook) {
+        self.describesTabs = describesTabs
         self.generate = generate ?? Self.ask
         self.name = name ?? Self.askName
         self.availability = modelAvailable
@@ -185,21 +193,22 @@ extension TidyTabsService {
         guard store.settings.tidyTabs, eligibleModel, store.canTidy(sid),
               runs[key] == nil, !store.tidyingSpaces.contains(sid), let space = store.space(sid) else { return nil }
         let loose = store.tidyCandidates(sid).prefix(TidyTabs.maximumTabs)
-        let tabs = loose.map { item in
-            TidyTabs.Tab(id: item.id, title: item.displayTitle, host: item.tab.flatMap { URL(string: $0.url)?.host() } ?? "")
-        }
+        let tabs = loose.map { Self.tab($0, store: store) }
         let groups = store.tabGroups(in: sid).map { TidyTabs.ExistingGroup(id: $0.id, name: $0.title ?? "") }
-        guard let request = TidyTabs.request(tabs: tabs, existingGroups: groups, maximumBytes: TidyTabsModel.promptByteLimit,
+        // Described tabs are asked about in parts, each of which fits.
+        guard let request = TidyTabs.request(tabs: tabs, existingGroups: groups, maximumBytes: describesTabs ? .max : TidyTabsModel.promptByteLimit,
                                              listingExistingGroups: TidyTabsModel.listsExistingGroups) else { return nil }
         let run = Run(store: store, today: space.todayContainerID, started: store.clock.now)
         runs[key] = run
         store.setTidying(sid, true)
         let generate = self.generate, name = self.name, token = run.token
+        // Read before the run waits: a run must not keep the store.
+        let pages = describesTabs ? Pages(request, in: sid, store: store) : nil
         let task = Task { @MainActor [weak self] in
             await withTaskCancellationHandler {
                 do {
                     try Task.checkCancellation()
-                    let answer = try await generate(request)
+                    let answer = try await generate(pages?.described() ?? request)
                     let plan = try await Self.named(answer, by: name)
                     self?.generated(.success(answer, plan), key: key, token: token)
                 } catch is CancellationError {
@@ -215,6 +224,40 @@ extension TidyTabsService {
         }
         runs[key]?.task = task
         return task
+    }
+
+    /// A row as the model reads it: a tab, or a split view with each pane's title.
+    private static func tab(_ item: SidebarItem, store: SidebarStore) -> TidyTabs.Tab {
+        let panes = panes(of: item, store: store)
+        return TidyTabs.Tab(id: item.id, title: item.title ?? TidyTabs.title(panes: panes.map(\.displayTitle)),
+                            host: panes.first?.tab.flatMap { URL(string: $0.url)?.host() } ?? "")
+    }
+
+    private static func panes(of item: SidebarItem, store: SidebarStore) -> [SidebarItem] {
+        item.isSplit ? store.children(of: item.id).filter(\.isTab) : [item]
+    }
+
+    /// A request's rows with the addresses in them, and the newest tabs of the groups Today has.
+    @MainActor private struct Pages {
+        private var request: TidyTabs.Request
+        private let urls: [UUID: [String]], profile: UUID?
+
+        init(_ request: TidyTabs.Request, in sid: UUID, store: SidebarStore) {
+            self.request = request
+            self.request.members = store.tabGroups(in: sid).flatMap { group in
+                store.children(of: group.id).filter { $0.isTab || $0.isSplit }.prefix(TidyTabs.Request.membersOfAGroup)
+                    .map { .init(group: group.id, tab: tab($0, store: store)) }
+            }
+            let rows = (request.tabIDs + self.request.members.map(\.tab.id)).compactMap { store.item($0) }
+            urls = Dictionary(rows.map { ($0.id, panes(of: $0, store: store).compactMap { $0.tab?.url }) }, uniquingKeysWith: { a, _ in a })
+            profile = store.profileID(space: sid)
+        }
+
+        /// The request with what the memory knows of its pages.
+        func described() async -> TidyTabs.Request {
+            let abouts = await BlasHooks.abouts?(urls.values.flatMap { $0 }, profile) ?? [:]
+            return request.describing { urls[$0]?.lazy.compactMap { abouts[$0] }.first }
+        }
     }
 
     /// The plan of an answer, each new group named from its own tabs (TidyTabs+Names, #2167). The adapter may have
@@ -256,10 +299,15 @@ extension TidyTabsService {
             let names = TidyTabs.distinctNames(answer.proposals)
             CraLog.note("Tidy Tabs: completed \(answer.request.tabs.count) tabs, \(names) proposed groups, "
                 + "\(plan.newGroups.count) new, \(plan.joins.values.reduce(0) { $0 + $1.count }) joined")
+            finish(key, token: token)
+            let moved = (plan.newGroups.map(\.tabs) + plan.joins.values).reduce(0) { $0 + $1.count }
+            told(plan.isEmpty ? .nothing : .sorted(tabs: moved, groups: plan.newGroups.count + plan.joins.count), key.space, store)
         case .failure(let request):
-            store.markTidied(key.space, tabIDs: request.tabIDs)
+            // Blas says that it failed and offers another try, so the button stays too.
+            if !describesTabs { store.markTidied(key.space, tabIDs: request.tabIDs) }
+            finish(key, token: token)
+            told(.failed, key.space, store)
         }
-        finish(key, token: token)
     }
 
     private func finish(_ key: Key, token: UUID) {

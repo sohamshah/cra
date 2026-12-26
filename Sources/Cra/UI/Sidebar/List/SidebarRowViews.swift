@@ -5071,7 +5071,7 @@ final class TidyButton: NSView {
         setAccessibilityElement(true)
         setAccessibilityRole(.button)
         setAccessibilityLabel(L10n.tr("Tidy"))
-        _ = ArcTooltipAnchorView.attach(to: self, help: L10n.tr("Organize Today Tabs"))
+        _ = ArcTooltipAnchorView.attach(to: self, help: ForkIdentity.wearsItsLook ? "Sort today’s tabs into groups" : L10n.tr("Organize Today Tabs"))
         tint()
     }
 

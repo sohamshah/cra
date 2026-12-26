@@ -25,6 +25,7 @@ import Foundation
         await requestNamesTodaysGroupsFromMacOS27()
         await newGroupsAreNamedFromTheirOwnTabs()
         await aCancelledRunAsksForNoMoreNames()
+        await blasSortsSplitViewsAndSaysWhatItDid()
         print("Tidy Tabs lifecycle: \(checks) checks passed")
     }
 
@@ -418,7 +419,7 @@ import Foundation
             var answer: ([String]) -> String? = { _ in nil }
         }
         let names = Names()
-        init(count: Int = 6, useFreshModel: Bool = false) {
+        init(count: Int = 6, useFreshModel: Bool = false, describesTabs: Bool = false) {
             store = SidebarStore(clock: clock)
             store.settings.tidyTabs = true
             sid = store.createSpace(title: "Tidy lifecycle", emoji: "🧹").id
@@ -430,7 +431,8 @@ import Foundation
             service = TidyTabsService(generate: { try await generator.next($0) }, name: { tabs in
                 names.asked.append(tabs.map(\.title))
                 return names.answer(tabs.map(\.title))
-            }, modelAvailable: eligibility)
+            }, modelAvailable: eligibility, describesTabs: describesTabs)
+            store.tidiesSplits = describesTabs
             wire(store, service: service)
         }
     }
@@ -511,6 +513,55 @@ import Foundation
         expect(f.names.asked.count == 1 && f.store.tabGroups(in: f.sid).isEmpty
                && f.store.item(f.store.space(f.sid)!.todayContainerID)?.children == before && !f.store.tidyingSpaces.contains(f.sid),
                "a run cancelled while naming asks for no more names and changes nothing")
+    }
+
+    /// docs/blas.md: a split view is a row to sort, the memory says what the pages are about, and the end is told.
+    private static func blasSortsSplitViewsAndSaysWhatItDid() async {
+        let f = Fixture(count: 5, describesTabs: true)
+        var ends: [TidyTabsService.End] = []
+        f.service.told = { end, space, _ in if space == f.sid { ends.append(end) } }
+        let pair = ["left", "right"].map { f.store.createTab(url: "https://pair.example/\($0)", title: $0, in: f.sid, select: false).id }
+        guard let split = f.store.createSplit(with: pair) else { fatalError("no split view") }
+        let before = f.store.looseTodayTabs(f.sid).map(\.id)
+        expect(before.count == 6 && before.contains(split.id), "a split view is one of the loose rows")
+        BlasHooks.abouts = { urls, _ in urls.contains("https://pair.example/left") ? ["https://pair.example/left": "What the left page is about."] : [:] }
+        defer { BlasHooks.abouts = nil }
+
+        let failed = f.service.tidy(f.sid, store: f.store)
+        await f.generator.waitFor(1)
+        let row = f.generator.requests[0].tabs.first { $0.id == split.id }
+        expect(f.generator.requests[0].describesTabs && row?.title == "left / right" && row?.about == "What the left page is about.",
+               "a split view is read by its panes' titles and by what the memory knows")
+        f.generator.resolve(1, with: .failure(CocoaError(.coderInvalidValue)))
+        await failed?.value
+        f.clock.advance(by: TidyTabs.minimumRun)
+        expect(ends == [.failed] && f.store.canTidy(f.sid), "a failed run says so and can be tried again")
+
+        let task = f.service.tidy(f.sid, store: f.store)
+        await f.generator.waitFor(2)
+        let ids = f.generator.requests[1].tabIDs
+        let first = ids.firstIndex(of: split.id)!, other = first == 0 ? 1 : 0, alone = ids.indices.first { $0 != first && $0 != other }!
+        f.generator.success(2, proposals: [.init(name: "Pair", tabs: [first, other]), .init(name: "Alone", tabs: [alone])])
+        await task?.value
+        f.clock.advance(by: TidyTabs.minimumRun)
+        let groups = f.store.tabGroups(in: f.sid)
+        expect(groups.map(\.title) == ["Pair"] && groups[0].children.contains(split.id) && f.store.children(of: split.id).count == 2,
+               "a split view goes into its group whole, and a tab alone stays where it is")
+        expect(ends == [.failed, .sorted(tabs: 2, groups: 1)] && !f.store.canTidy(f.sid), "a run says what it moved, and Tidy goes until there is a new tab")
+
+        f.store.createTab(url: "https://example.org/late", title: "Late", in: f.sid, select: false)
+        let later = f.service.tidy(f.sid, store: f.store)
+        await f.generator.waitFor(3)
+        let request = f.generator.requests[2]
+        expect(Set(request.members.map(\.tab.id)) == Set(groups[0].children) && request.members.allSatisfy { $0.group == groups[0].id },
+               "the tabs of a group are sent along, so that new ones can join them")
+        f.generator.success(3)
+        await later?.value
+        f.clock.advance(by: TidyTabs.minimumRun)
+        expect(ends.last == .nothing, "a run that groups nothing says so")
+        expect(f.store.undoTidy() && f.store.tabGroups(in: f.sid).isEmpty && f.store.looseTodayTabs(f.sid).map(\.id).suffix(6) == before[...]
+               && f.store.children(of: split.id).count == 2 && f.store.integrityProblems().isEmpty,
+               "undo brings the split view back to its place")
     }
 
     /// Deliberately ignores cancellation until a controlled reply is released.

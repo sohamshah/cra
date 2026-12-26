@@ -73,6 +73,14 @@ public final class Embedder: @unchecked Sendable {
         return known ? Self.unit(sum) : nil
     }
 
+    /// Several texts as one direction, each with the same say however long it is.
+    public func vector(of texts: [String]) -> [Float]? {
+        let known = texts.compactMap { vector($0) }
+        guard var sum = known.first else { return nil }
+        for v in known.dropFirst() { for i in sum.indices { sum[i] += v[i] } }
+        return Self.unit(sum)
+    }
+
     static func unit(_ v: [Float]) -> [Float]? {
         var norm: Float = 0
         vDSP_svesq(v, 1, &norm, vDSP_Length(v.count))

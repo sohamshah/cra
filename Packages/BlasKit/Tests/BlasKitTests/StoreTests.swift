@@ -57,6 +57,18 @@ struct Fixture {
         #expect(try await found(nil) == ["a.com", "b.com", "c.com", "d.com"])
     }
 
+    @Test func whatAPageIsAboutComesFromItsOwnProfile() async throws {
+        let f = try Fixture()
+        for (id, address, profile) in [(1, "https://a.com/overview", ""), (2, "https://b.com/start", "W"), (3, "https://c.com/bare", "")] {
+            try await f.store.record(.init(id: Int64(id), address: address, title: "Overview", at: f.now, arrival: .typed, profile: profile))
+        }
+        try await f.store.save(.init(title: "Overview", about: "How a  scheduler\nplaces containers.", text: "Overview Words of the page."), address: "https://a.com/overview", at: f.now)
+        try await f.store.save(.init(title: "Overview", text: "Overview Herons nest in tall trees near water."), address: "https://b.com/start", at: f.now)
+        let all = ["https://a.com/overview?utm_source=x", "https://b.com/start", "https://c.com/bare", "https://never.com/"]
+        #expect(try await f.reader.abouts(all, profile: "") == [all[0]: "How a scheduler places containers."])
+        #expect(try await f.reader.abouts(all, profile: "W") == [all[1]: "Herons nest in tall trees near water."])
+    }
+
     @Test func whatTheRulesKeepOutNeverGetsIn() async throws {
         let f = try Fixture(rules: PrivacyRules(never: ["secret.com"], visitsOnly: ["quiet.com"], neverMentioning: ["project x"]))
         #expect(try await f.store.record(.init(id: 1, address: "https://secret.com/a", title: "", at: f.now, arrival: .typed)) == nil)

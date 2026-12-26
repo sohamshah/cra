@@ -159,6 +159,8 @@ final class SidebarStore {
     @ObservationIgnored var tidyDownloadsChanged: (Bool) -> Void = { _ in }
 
     @ObservationIgnored var tidyTabsChanged: (Bool) -> Void = { _ in }
+    /// Whether Tidy sorts split views too. Arc's and Cra's leave them where they are.
+    @ObservationIgnored var tidiesSplits = ForkIdentity.wearsItsLook
 
     @ObservationIgnored var tidyTabsSpaceRemoved: (UUID) -> Void = { _ in }
 
@@ -4254,11 +4256,13 @@ extension SidebarStore {
         touch()
     }
 
-    /// Today's top-level tabs, outside any group: what Tidy sorts.
+    /// Today's top-level tabs, outside any group: what Tidy sorts. A split view is one row of them in Blas.
     func looseTodayTabs(_ sid: UUID) -> [SidebarItem] {
         guard let space = spaces[sid] else { return [] }
-        return children(of: space.todayContainerID).filter(\.isTab)
+        return children(of: space.todayContainerID).filter(isTidied)
     }
+
+    private func isTidied(_ item: SidebarItem) -> Bool { item.isTab || tidiesSplits && item.isSplit }
 
     /// Request priority is separate from visible order: a fitted prefix must not starve unseen tabs.
     func tidyCandidates(_ sid: UUID) -> [SidebarItem] {
@@ -4303,7 +4307,7 @@ extension SidebarStore {
         guard let space = spaces[sid], !isIncognito(space: sid) else { return false }
         // Read lazily, only as far as the answer needs (#618): the sidebar asks this on every rebuild.
         let today = space.todayContainerID
-        let loose = (items[today]?.children ?? []).lazy.filter { self.items[$0]?.isTab == true }
+        let loose = (items[today]?.children ?? []).lazy.filter { self.items[$0].map(self.isTidied) == true }
         return TidyTabs.offers(todayTabs: lazyTabs(under: today), looseTabs: loose, tidied: tidiedTabs[sid])
     }
 
@@ -4382,7 +4386,7 @@ extension SidebarStore {
     /// grouped nothing); tabs the run had no room for still do.
     func markTidied(_ sid: UUID, tabIDs: [UUID]) {
         guard let space = spaces[sid] else { return }
-        let surviving = Set(tabs(under: space.todayContainerID).map(\.id))
+        let surviving = Set(tabs(under: space.todayContainerID).map(\.id)).union(looseTodayTabs(sid).map(\.id))
         tidiedTabs[sid] = (tidiedTabs[sid] ?? []).union(tabIDs).intersection(surviving)
     }
 

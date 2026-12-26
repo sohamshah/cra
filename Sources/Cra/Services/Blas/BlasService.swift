@@ -104,6 +104,15 @@ extension BlasService {
         BlasHooks.missed = { [weak self] tab, url, status in self?.missed(tab, url: url, status: status) }
         BlasHooks.typed = { [weak self] tab in self?.tracker.willLoadTyped(tab) }
         BlasHooks.look = { [weak self] query, profile, done in self?.look(query, profile: profile, done: done) }
+        BlasHooks.abouts = { [weak self] urls, profile in
+            guard let reader = self?.reader else { return [:] }
+            return (try? await reader.abouts(urls, profile: profile?.uuidString ?? "")) ?? [:]
+        }
+        BlasHooks.meanings = { [weak self] texts in
+            guard let embedder = await self?.reader?.embedder else { return [] }
+            return await Task.detached { texts.map(embedder.vector(of:)) }.value
+        }
+        TidyTabsService.shared.told = { [weak app] end, space, store in app.map { BlasTidy.tell(end, space: space, store: store, app: $0) } }
         BlasHooks.askURL = { [weak self] query in
             guard let self, self.problem == nil, query.split(separator: " ").count > 1 else { return nil }
             return BlasAddress(.ask, query: query, pass: self.pass).url

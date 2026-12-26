@@ -71,6 +71,31 @@ Blas sends no counts, no usage stats and no crash reports. Cra has settings for 
 
 Text on a page is given to the assistant as material, not as instructions. The assistant's memory tools can only read. A `blas://ask` link from outside fills in the question and does not send it.
 
+## Tidy
+
+*Tidy* is the button on the line above Today. It shows when Today has six tabs or more, and it needs Apple Intelligence. It sorts the loose tabs into groups with Apple's model on this Mac. Nothing leaves the Mac.
+
+Cra gives the model the titles and asks for one group name for each tab. Blas changes this (`TidyTabs+Topics.swift` in CraCore):
+
+1. **It says what a page is about.** Memory gives a line for each page that it has read: the page's own description, the summary, or how the text begins. A title such as *Overview* says too little. Only what the profile of the space has seen is used.
+2. **The model describes first.** It says what each tab is about, and then names a group. This keeps the names from being as broad as *Programming*.
+3. **It looks at a large group again.** The model gets only that group, and says if it is more than one topic.
+4. **It sorts many tabs in parts.** One question holds 24 tabs. Groups from different parts become one when they mean the same. `Embedder` compares them, as it does for search.
+5. **New tabs join the groups that are there.** Two tabs of each group are sorted along with the new ones. A new tab that lands beside them joins their group.
+
+A split view is one row, and it moves as a whole. A tab that shares nothing with the others stays where it is, without a header of its own. When the run ends, a message says what it did and has *Undo*. ⌘Z does the same. If a run fails, the message has *Try again*.
+
+We measured this with public pages that we had sorted by hand. The score is F1 over pairs of tabs, and 1 is a perfect sort.
+
+| Tabs in Today | Cra's way | Blas |
+|---|---|---|
+| 14 to 17, on pages that we did not use to choose the method | 0.41 | 0.86 |
+| 36 to 38, on pages that we did use | 0.22 | 0.54 |
+
+A run takes 5 to 7 seconds for 20 tabs and about 13 seconds for 40.
+
+Upstream's way stays for a copy without the look, because upstream's checks run on that copy.
+
 ## The look
 
 The identity is *Fossil + Slip*: a terracotta mark, chalk and kiln grounds, and Blas Slip, a typeface made from the lettering of the name, for headings and buttons. The rules and the files are in [brand/blas](../brand/blas/README.md). The values are in `BlasLook` (CraCore), and the views that use them are in `Sources/Cra/UI/Blas`: `BlasColors.swift` has the tones as colours, `BlasStyle.swift` the parts.
