@@ -684,6 +684,7 @@
                 if (e.name !== name && e.name !== '*') continue;
                 const text = node.textContent;
                 if (!e.condition.test(text)) continue;
+                if (e.excludes && e.excludes.test(text)) continue;
                 const next = e.edit(text);
                 if (next == null || next === text) continue;
                 if (next === '' && e.empties) emptied.add(node);
@@ -769,6 +770,19 @@
             wrapXHR();
             fetchEdits.push(edit);
             xhrEdits.push(edit);
+        },
+        // Cra's own. A page that loads an ad server's script to see whether it's blocked gets what the script would
+        // have set, and a load in place of the error (YouTube's ad_status.js, #2667).
+        'script-stand-in': (address, name, value) => {
+            const parsed = safeValue(value);
+            if (!address || !name || !parsed || typeof win.addEventListener !== 'function') return;
+            win.addEventListener('error', event => {
+                const script = event.target;
+                if (!script || S(script.nodeName).toUpperCase() !== 'SCRIPT' || !S(script.src).startsWith(address)) return;
+                event.stopImmediatePropagation();
+                if (!(name in win)) win[name] = parsed.v;
+                script.dispatchEvent(new win.Event('load'));
+            }, true);
         },
         // Cra's own. A player that reads its HLS playlist itself (Safari's engine) gives a page script nothing to edit,
         // so the ads stitched into it are jumped over: the segments whose address matches `segment`, at their place in time.
@@ -1120,6 +1134,7 @@
         nodeTextEdits.push({
             name: S(name || '').toLowerCase(),
             condition: extra.condition ? pattern(extra.condition) : /^/,
+            excludes: extra.excludes ? pattern(extra.excludes) : null,
             empties: replacement === null,
             edit: text => {
                 if (limit && count >= limit) return null;

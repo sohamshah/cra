@@ -43,6 +43,7 @@ public enum Scriptlets {
         "replace-node-text", "trusted-replace-node-text", "remove-node-text",
         "trusted-prevent-dom-bypass",
         "set-cookie", "set-local-storage-item", "set-session-storage-item", "nowebrtc", "xml-prune", "hls-skip",
+        "script-stand-in",
     ]
 
     /// The arguments a scriptlet can't do without (what to set, prune or look for): a call with fewer does nothing,
@@ -56,6 +57,7 @@ public enum Scriptlets {
         "trusted-replace-fetch-response": 1, "trusted-replace-xhr-response": 1, "remove-attr": 1, "remove-class": 1,
         "set-attr": 2, "replace-node-text": 2, "trusted-replace-node-text": 2, "remove-node-text": 2, "set-cookie": 2,
         "set-local-storage-item": 2, "set-session-storage-item": 2, "xml-prune": 1, "hls-skip": 1,
+        "script-stand-in": 3,
         "trusted-prevent-dom-bypass": 1,
     ]
 

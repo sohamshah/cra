@@ -564,8 +564,10 @@ extension BlockLists {
             }
             scriptlets.add(lines: user.hidingRules, trusted: true)
             procedural.add(lines: user.hidingRules, trusted: true)
-            let scriptletTable = scriptlets.json(paused: pauses)
             let pageRuleCounts = (scriptlets.count - builtInPageCounts.0, procedural.count - builtInPageCounts.1)
+            // Cra's own, so in neither count.
+            scriptlets.add(lines: StandardYouTubeRules.standIns(blocking: !selected.isEmpty || !lists.isEmpty), trusted: false)
+            let scriptletTable = scriptlets.json(paused: pauses)
             DispatchQueue.main.async { [self] in
                 guard publishedKey == key else { return }
                 inUse = usage

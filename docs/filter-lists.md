@@ -52,6 +52,8 @@ YouTube requires Trusted Types, so a page there refuses a script's text written 
 
 YouTube also checks some signed-in accounts for an ad blocker: an inline script takes a clean `fetch` out of an empty frame, and when the page's own turns out changed, the video is replaced by "Ad blockers violate YouTube's Terms of Service" (#2667). uBlock Origin's rules for it empty that script (`remove-node-text`) and give empty frames the page's `fetch` (`trusted-prevent-dom-bypass`). A function a scriptlet changes prints as the browser's own. YouTube picks the accounts and changes the check often, so a new form of it can work until the lists catch up.
 
+Unless you are signed out and haven't accepted its cookies, YouTube's player also loads `static.doubleclick.net/instream/ad_status.js` and keeps whether it ran with what it tells YouTube about the browser. Cra's lists block that server. uBlock Origin answers with a stand-in for the script; Cra's own `script-stand-in` sets the value the script would have set and gives the page a load instead of an error. It runs on YouTube's sites while any list is on.
+
 Lists' `!#if env_chromium` blocks are read; blocks for uBlock Origin itself, AdGuard or Safari are not. Pausing a site stops its scriptlets and procedural hiding as well, from the page's next load. Pages that are already open run new or changed rules from their next load.
 
 ## Pop-ups

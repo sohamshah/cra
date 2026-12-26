@@ -544,3 +544,42 @@ test('hls-skip never touches a stream the rule leaves out (the shop\'s own video
     await event('timeupdate');
     assert.deepEqual([video.at, video.style.opacity, video.native, asked.length], [10, '', false, 0]);
 });
+
+// YouTube's player asks for this script, and notes whether it ran (DCLKSTAT). A blocked one
+// tells it there is an ad blocker (GitHub #2667), so the page gets the value the script sets, and a load.
+function scriptPage(calls) {
+    const listeners = [];
+    const g = page('www.youtube.com', { 'www.youtube.com': calls }, { before: context => {
+        context.Event = class { constructor(type) { this.type = type; } };
+        context.addEventListener = (type, f, capture) => listeners.push({ type, f, capture });
+    } });
+    const fail = src => {
+        const seen = [];
+        const script = { nodeName: 'SCRIPT', src, dispatchEvent: e => seen.push(e.type) };
+        let stopped = false;
+        const event = { type: 'error', target: script, stopImmediatePropagation: () => { stopped = true; } };
+        for (const l of listeners) if (l.type === 'error' && l.capture) l.f(event);
+        if (!stopped) seen.push('error');
+        return seen.join();
+    };
+    return { g, fail };
+}
+
+test('script-stand-in answers for a blocked script: its value, and a load instead of an error', () => {
+    const { g, fail } = scriptPage([['script-stand-in', 'https://static.doubleclick.net/instream/ad_status.js', 'google_ad_status', '1']]);
+    // As in a browser without a blocker, nothing is there until the script has been asked for.
+    assert.equal(vm.runInContext(`'google_ad_status' in globalThis`, g), false);
+    assert.equal(fail('https://www.youtube.com/s/player/base.js'), 'error');
+    assert.equal(vm.runInContext(`'google_ad_status' in globalThis`, g), false);
+    assert.equal(fail('https://static.doubleclick.net/instream/ad_status.js'), 'load');
+    assert.equal(vm.runInContext('google_ad_status', g), 1);
+});
+
+test('replace-node-text leaves a script with the excluded words alone, as uBlock Origin’s', () => {
+    const { insert } = domPage([['replace-node-text', 'script', '/^go/', 'x', 'sedCount', '1', 'excludes', 'MutationObserver', 'condition', 'go']]);
+    const other = { nodeType: 1, nodeName: 'SCRIPT', textContent: 'go(MutationObserver)' };
+    const meant = { nodeType: 1, nodeName: 'SCRIPT', textContent: 'go()' };
+    insert(other); insert(meant);
+    assert.equal(other.textContent, 'go(MutationObserver)');
+    assert.equal(meant.textContent, 'x()');  // the one rewrite it may make wasn't spent on the other
+});
