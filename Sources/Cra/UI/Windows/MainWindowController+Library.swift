@@ -1513,7 +1513,6 @@ extension MainWindowController {
         swipeTracking = false
         // The legacy knob the swipe hid comes back once the pages settle, whoever ended the swipe (#1319).
         showListKnobs(after: ListKnobGate.shownAfterScroll)
-        closeSwipeEndsInDrag()
         if interrupted {
             // A press cancels the pull. Neither a stale flick nor a full ring should open another space.
             swipeAxis = .vertical
@@ -1522,6 +1521,7 @@ extension MainWindowController {
             sidebarUI.spaceSwipe = 0
             return
         }
+        closeSwipeEndsInDrag()
         if let r = liveLibraryReveal, librarySwipeFrom != nil { return endLibrarySwipe(r) }
         if swipeSpent {
             swipeSpent = false
