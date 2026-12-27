@@ -1517,19 +1517,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             group.enter()
             w.browsers.saveAllHistory { group.leave() }
         }
-        // CraApplication.terminate closes Chromium for every reply except terminateCancel, even
-        // terminateLater. Keep this request open until the history replies reach the main queue:
-        // closing first tears down the panes whose drafts those replies would save.
+        // Chromium stays open until the history replies reach the main queue: closing first tears down the panes whose
+        // drafts those replies would save. CraApplication.terminate closes it for every answer but terminateCancel; macOS
+        // waits for its own answer, and a cancel there would stop a logout or restart (QuitHold, #2902).
+        let hold = QuitHold.on(quitEvent: quitEvent != nil)
+        let asked = ProcessInfo.processInfo.systemUptime
         var started = false
         let finishQuit: @MainActor @Sendable () -> Void = {
             guard !started else { return }
             started = true
             self.quitRequests.answered(quit: true)
-            CraEngineRuntime.closeAllBrowsersAndQuit()
+            CraLog.note("quit: the pages are saved after \(Int((ProcessInfo.processInfo.systemUptime - asked) * 1000)) ms, Chromium closes them (\(hold))")
+            switch hold {
+            case .cancelThenClose: CraEngineRuntime.closeAllBrowsersAndQuit()
+            // AppKit then sends terminate, part of this quit (QuitRequests), which closes Chromium.
+            case .answerLater: NSApp.reply(toApplicationShouldTerminate: true)
+            }
         }
         group.notify(queue: .main, execute: finishQuit)
         DispatchQueue.main.asyncAfter(deadline: .now() + BrowserManager.quitHistoryTimeout, execute: finishQuit)
-        return .terminateCancel
+        return hold == .answerLater ? .terminateLater : .terminateCancel
     }
 
     /// Asks `prompt`; whether the quit goes on.
@@ -1804,13 +1811,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     }
     private var quittingForAgents = false
 
+    /// The quit Apple Event Cra is answering now (a logout, a restart, the Dock's Quit), or nil for its own ⌘Q.
+    private var quitEvent: NSAppleEventDescriptor? {
+        guard let e = NSAppleEventManager.shared().currentAppleEvent, e.eventClass == AEEventClass(kCoreEventClass),
+              e.eventID == AEEventID(kAEQuitApplication) else { return nil }
+        return e
+    }
+
     private func quitSource() -> MenuBarMode.QuitSource {
         if isRelaunching { return .relaunch }
         if quittingForAgents { return .agentsDone }
         if quittingFromMenuBar { return .menuBarItem }
         if quittingForClosedApps { return .appsClosed }
-        if let e = NSAppleEventManager.shared().currentAppleEvent,
-           e.eventClass == AEEventClass(kCoreEventClass), e.eventID == AEEventID(kAEQuitApplication) {
+        if let e = quitEvent {
             // The Dock's Quit is the person's, a logout's or a newer copy's isn't (#2334).
             let pid = e.attributeDescriptor(forKeyword: AEKeyword(keySenderPIDAttr))?.int32Value
             let sender = pid.flatMap { NSRunningApplication(processIdentifier: $0) }?.bundleIdentifier

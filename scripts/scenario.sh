@@ -104,6 +104,9 @@
 #                               (scripts/live-blur/live-blur.swift), for expect-live-blur (requires screen)
 #   expect-live-blur <label>    a second of the display recorded: the stripes don't show through the sidebar's empty lower
 #                               part, and do beside the window. A screenshot has the blur even where the display lost it
+#   app logout                  macOS's quit Apple Event, as a logout or restart sends it (scripts/front-app/logout.m): fails when
+#                               the copy answers "canceled", which stops the logout. The copy then quits: expect-exit is
+#                               the next line (#2902)
 #   app panel [close]           another app's floating panel (scripts/front-app/panel.m) takes the keyboard while the copy
 #                               stays the active app, as a clipboard history or a launcher opened by its hotkey does; fails
 #                               unless it has the keyboard. `close` takes it away again, and fails when the copy had already
@@ -969,6 +972,14 @@ while IFS= read -r raw || [ -n "$raw" ]; do
         fi
       fi ;;
     app)
+      if [ "${2:-}" = logout ]; then
+        # app logout (#2902): needs no screen, nothing comes forward.
+        helper logout logout-build.log "$ROOT/scripts/front-app/logout.m" clang -fobjc-arc -framework AppKit -framework Carbon
+        [ -x "$OUT/logout" ] || { problem "the logout helper did not build (logout-build.log)"; continue; }
+        out=$("$OUT/logout" "$PID") || problem "app logout: $out"
+        echo "  $out"
+        continue
+      fi
       [ "${2:-}" = front ] || [ "${2:-}" = previous ] || [ "${2:-}" = dock ] || [ "${2:-}" = panel ] || { problem "app: unknown move ${2:-}"; continue; }
       grep -q '^requires screen' "$FILE" || { problem "app: needs a scenario that requires the screen"; continue; }
       if [ "$2" = panel ] && [ "${3:-}" = close ]; then

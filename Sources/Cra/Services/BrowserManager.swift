@@ -997,7 +997,8 @@ final class BrowserManager: NSObject, @preconcurrency CraBrowserDelegate, WebKit
         }
         guard now, !rt.discarded, PageEngines.engine(of: rt.browser) == .chromium else { return read() }
         // Switching away just before quitting can leave a visible-page update in flight. Leave
-        // older background tabs and pages that were never shown alone.
+        // older background tabs and pages that were never shown alone. Chromium may hold a hidden
+        // page's update for up to five seconds: that pane gets the same wait, not a promise.
         let justHidden = rt.lastShownSpaceID != nil && rt.hiddenAt.map { clock.now.timeIntervalSince($0) < Self.historySyncInterval } == true
         guard visibleTabIDs.contains(id) || justHidden else { return read() }
         afterLastEdit(in: rt.browser, then: read)
@@ -1019,12 +1020,12 @@ final class BrowserManager: NSObject, @preconcurrency CraBrowserDelegate, WebKit
             read()
         }
         // A late or missing renderer reply must still leave time to read the browser's history.
-        clock.after(Self.historySyncInterval, readOnce)
+        clock.afterEvenInModalLoop(Self.historySyncInterval, readOnce)
         browser.evaluate(inIsolatedWorld: PageScript.world, params: Self.inputAge, completion: Self.replyOnMain { [clock] result, _ in
             guard !started else { return }
             guard let ms = Self.stringResult(result).flatMap(Double.init), ms >= 0,
                   ms / 1000 < Self.historySyncInterval else { return readOnce() }
-            clock.after(Self.historySyncInterval - ms / 1000, readOnce)
+            clock.afterEvenInModalLoop(Self.historySyncInterval - ms / 1000, readOnce)
         })
     }
 

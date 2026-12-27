@@ -99,6 +99,17 @@ public enum QuitPrompt: Equatable, Sendable {
     }
 }
 
+/// How a quit that goes on is held until the pages' history is saved (#2902).
+public enum QuitHold: Equatable, Sendable {
+    /// Cra's own quit (⌘Q, its menus, an update): the terminate is answered with a cancel, and Cra closes Chromium itself.
+    case cancelThenClose
+    /// A quit Apple Event (logout, restart, the Dock's Quit): macOS is told to wait, then yes. A cancel would reach the
+    /// sender as "canceled by the user" (-128), which stops a logout.
+    case answerLater
+
+    public static func on(quitEvent: Bool) -> QuitHold { quitEvent ? .answerLater : .cancelThenClose }
+}
+
 /// One quit at a time (#426). Once a quit is asked about, more requests are part of it. macOS
 /// can send quit events while "Quit Cra?" is open (a restart). Chromium's own exit sends a
 /// terminate once Cra starts closing its pages. Neither asks again. A quit that doesn't happen
