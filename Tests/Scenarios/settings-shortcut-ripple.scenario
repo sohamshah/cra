@@ -6,6 +6,8 @@ cra://open?url=${PAGE}?n=ripple
 expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
 cra://debug?reduceMotion=off
 cra://debug?settingsPane=shortcuts
+# The fork's Ask Blas About This Page takes a row above Capture Full Page's, so the list is taller by that row and more.
+cra://debug?settingsHeight=760
 wait 1
 cra://debug?shortcutRings=open
 expect-log shortcut rings open: 0$
