@@ -2447,10 +2447,9 @@ extension SidebarStore {
     /// Today copy made for a pinned tab).
     func paneID(for tabID: UUID, in split: SidebarItem) -> UUID? {
         if split.children.contains(tabID) { return tabID }
-        // The copy made last. A tab opened while the pinned tab was open names it as the tab before it too, and was
-        // taken for the copy when it came first (#922).
-        if let copy = splitCopies[tabID]?.last(where: split.children.contains) { return copy }
-        return split.children.first { items[$0]?.tab?.activeTabBeforeCreationID == tabID }
+        // Only an actual copy can take over the pinned tab's live page (#922). A pane can name
+        // any previous selection in activeTabBeforeCreationID. After a relaunch it needs its own history.
+        return splitCopies[tabID]?.last(where: split.children.contains)
     }
 
     /// Arc's "Add Split View": an empty page becomes a new pane next to `tabID`

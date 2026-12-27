@@ -436,6 +436,7 @@ enum BrowserManagerLifecycleTests {
         reuseExistingTabsCase()
         commandPeriodFromPageCase()
         mainDocumentLoadingCase()
+        await quitHistoryCase()
         fullscreenVideoOwnSpaceCase()
         downloadSourceAdoptionCase()
         downloadOpenedByAddressCase()
@@ -2588,6 +2589,58 @@ enum BrowserManagerLifecycleTests {
         _ = manager.browser(browser, handleUnhandledKeyEvent: chromeEscape)
         expect(observer.handledKeys.map(\.keyCode) == [53], "an Esc long after a ⌘. is its own")
         BrowserManager.lastKeyDown = nil
+        manager.closeAll()
+    }
+
+    /// Quit waits for fresh input in each pane independently. An unresponsive page cannot hold the window open.
+    @MainActor
+    private static func quitHistoryCase() async {
+        let clock = ManualScheduler()
+        let store = SidebarStore()
+        let manager = BrowserManager(store: store, favicons: FaviconCache(), container: NSView(), clock: clock)
+        func tab(_ name: String, incognito: Bool = false) -> TabRuntime {
+            let id = store.createTab(url: "https://example.test/\(name)").id
+            if incognito { store.incognitoItems.insert(id) }
+            return manager.ensureRuntime(for: id)!
+        }
+        let idle = tab("idle"), edited = tab("edited"), silent = tab("silent"), late = tab("late")
+        let secret = tab("private", incognito: true), background = tab("background"), justHidden = tab("leaving")
+        let panes = [idle, edited, silent, late]
+        let pages = (panes + [secret, background, justHidden]).map(\.browser)
+        manager.show(background.tabID, focus: false)
+        manager.show(justHidden.tabID, focus: false)
+        clock.advance(by: 2)
+        manager.show((panes + [secret]).map(\.tabID), focused: idle.tabID, focus: false)
+        for page in pages { page.replies.removeAll() }
+
+        var saves = 0
+        manager.saveAllHistory { saves += 1 }
+        expect(secret.browser.replies.isEmpty, "an incognito pane is neither probed nor saved")
+        expect(background.browser.hasPending("Cra.getHistory") && !background.browser.hasPending(isolatedProbe), "a background page saves without running script")
+        expect(justHidden.browser.hasPending(isolatedProbe), "a pane just switched away from can still have a pending edit")
+        justHidden.browser.reply(to: isolatedProbe, with: #"{"result":{"type":"string","value":"150"}}"#)
+        expect(panes.allSatisfy { $0.browser.hasPending(isolatedProbe) && !$0.browser.hasPending("Cra.getHistory") },
+               "each visible pane gets to report how recently it was edited before its history is read")
+        idle.browser.reply(to: isolatedProbe, with: idleReply)
+        edited.browser.reply(to: isolatedProbe, with: #"{"result":{"type":"string","value":"500"}}"#)
+        await drainMainQueue()
+        expect(idle.browser.hasPending("Cra.getHistory"), "a page without edits saves immediately")
+        clock.advance(by: 0.4)
+        expect(!edited.browser.hasPending("Cra.getHistory") && !justHidden.browser.hasPending("Cra.getHistory"),
+               "a recent edit still has time to reach the browser, even when the pane just left the screen")
+        clock.advance(by: 0.3)
+        expect(edited.browser.hasPending("Cra.getHistory"), "the page waits only for the rest of the sync interval")
+
+        late.browser.reply(to: isolatedProbe, with: #"{"result":{"type":"string","value":"10"}}"#)
+        await drainMainQueue()
+        clock.advance(by: 0.6)
+        expect(silent.browser.hasPending("Cra.getHistory"), "a silent renderer falls back to the browser's history")
+        expect(late.browser.hasPending("Cra.getHistory"), "a slow reply cannot push the read past the original deadline")
+        for page in pages where !page.isIncognito { page.reply(to: "Cra.getHistory", with: nil) }
+        silent.browser.reply(to: isolatedProbe, with: idleReply)
+        await drainMainQueue()
+        clock.advance(by: 1)
+        expect(saves == 1 && pages.allSatisfy { !$0.hasPending("Cra.getHistory") }, "late replies never save or complete twice")
         manager.closeAll()
     }
 

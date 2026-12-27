@@ -1487,15 +1487,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
                 NSApp.activate(ignoringOtherApps: true)
                 RunLoop.main.perform(inModes: [.common, .modalPanel]) { MainActor.assumeIsolated { AppDialog.presented?.window?.orderFrontRegardless() } }
             }
-            let quits = answered(prompt)
-            quitRequests.answered(quit: quits)
-            guard quits else {
+            guard answered(prompt) else {
+                quitRequests.answered(quit: false)
                 // Keep browsing, asked by a Cra with nothing on screen: the browser comes back, or Cra would run on unseen (#2334).
                 if source == .appsClosed { DispatchQueue.main.async { [weak self] in self?.main.showWindow(nil) } }
                 return .terminateCancel
             }
-        } else {
-            quitRequests.answered(quit: true)
         }
         BrowserHeadersService.shared.clearOnQuit()
         // Before Chromium's NSApplicationWillTerminateNotification, whose AppKit observer would ask a finished drag's
@@ -1520,15 +1517,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             group.enter()
             w.browsers.saveAllHistory { group.leave() }
         }
-        var replied = false
-        let reply: @MainActor @Sendable () -> Void = {
-            guard !replied else { return }
-            replied = true
-            NSApp.reply(toApplicationShouldTerminate: true)
+        // CraApplication.terminate closes Chromium for every reply except terminateCancel, even
+        // terminateLater. Keep this request open until the history replies reach the main queue:
+        // closing first tears down the panes whose drafts those replies would save.
+        var started = false
+        let finishQuit: @MainActor @Sendable () -> Void = {
+            guard !started else { return }
+            started = true
+            self.quitRequests.answered(quit: true)
+            CraEngineRuntime.closeAllBrowsersAndQuit()
         }
-        group.notify(queue: .main, execute: reply)
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5, execute: reply)
-        return .terminateLater
+        group.notify(queue: .main, execute: finishQuit)
+        DispatchQueue.main.asyncAfter(deadline: .now() + BrowserManager.quitHistoryTimeout, execute: finishQuit)
+        return .terminateCancel
     }
 
     /// Asks `prompt`; whether the quit goes on.
@@ -1867,7 +1868,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             pages.notify(queue: .main) { self?.askPagesToStay(found, then: stay) }
         }
         saved.notify(queue: .main, execute: ask)
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5, execute: ask)
+        DispatchQueue.main.asyncAfter(deadline: .now() + BrowserManager.quitHistoryTimeout, execute: ask)
     }
     private var askingPagesToStay = false
 

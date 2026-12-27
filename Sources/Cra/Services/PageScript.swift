@@ -366,6 +366,7 @@ enum PageScript {
       const onInput = e => {
         const t = e.isTrusted && e.composedPath()[0];
         if (!(t instanceof Element)) return;
+        cra.lastInput = performance.now();
         const existing = typedByEl.get(t);
         if (existing) {
           existing.href = location.href;

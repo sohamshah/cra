@@ -987,11 +987,45 @@ final class BrowserManager: NSObject, @preconcurrency CraBrowserDelegate, WebKit
               !rt.browser.isClosed, store.item(id)?.isTab == true else { completion?(); return }
         rt.historyWork?.cancel()
         rt.historyWork = nil
-        PageEngines.readHistory(of: rt.browser, at: { [clock] in clock.now }) { [weak self, weak rt] history in
-            defer { completion?() }
-            guard let self, let rt, self.runtimes[id] === rt, let history else { return }
-            PageHistoryStore.shared.save(history, for: id, now: now)
+        let read: @MainActor () -> Void = { [weak self, weak rt] in
+            guard let self, let rt, self.runtimes[id] === rt else { completion?(); return }
+            PageEngines.readHistory(of: rt.browser, at: { [clock = self.clock] in clock.now }) { [weak self, weak rt] history in
+                defer { completion?() }
+                guard let self, let rt, self.runtimes[id] === rt, let history else { return }
+                PageHistoryStore.shared.save(history, for: id, now: now)
+            }
         }
+        guard now, !rt.discarded, PageEngines.engine(of: rt.browser) == .chromium else { return read() }
+        // Switching away just before quitting can leave a visible-page update in flight. Leave
+        // older background tabs and pages that were never shown alone.
+        let justHidden = rt.lastShownSpaceID != nil && rt.hiddenAt.map { clock.now.timeIntervalSince($0) < Self.historySyncInterval } == true
+        guard visibleTabIDs.contains(id) || justHidden else { return read() }
+        afterLastEdit(in: rt.browser, then: read)
+    }
+
+    // Chromium's RenderFrameImpl batches visible-page state updates for a second. Allow for delivery
+    // of that update, then give the history reads their usual half second. All panes wait in parallel.
+    private static let historySyncInterval: TimeInterval = 1.1
+    static let quitHistoryTimeout = historySyncInterval + 0.5
+    private static let inputAge = evaluateParams(
+        "window.__cra?.lastInput == null ? '' : String(performance.now() - window.__cra.lastInput)", userGesture: false)
+
+    /// Only ask when the last trusted edit happened. Chromium decides which fields belong in history.
+    private func afterLastEdit(in browser: CraBrowser, then read: @escaping @MainActor () -> Void) {
+        var started = false
+        let readOnce: @MainActor @Sendable () -> Void = {
+            guard !started else { return }
+            started = true
+            read()
+        }
+        // A late or missing renderer reply must still leave time to read the browser's history.
+        clock.after(Self.historySyncInterval, readOnce)
+        browser.evaluate(inIsolatedWorld: PageScript.world, params: Self.inputAge, completion: Self.replyOnMain { [clock] result, _ in
+            guard !started else { return }
+            guard let ms = Self.stringResult(result).flatMap(Double.init), ms >= 0,
+                  ms / 1000 < Self.historySyncInterval else { return readOnce() }
+            clock.after(Self.historySyncInterval - ms / 1000, readOnce)
+        })
     }
 
     /// Every page's list, written before `completion` (quit).

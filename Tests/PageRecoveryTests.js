@@ -489,7 +489,9 @@ test('PageScript isolatedWorld typed WeakRef tracking + BrowserManager sleepProb
 
     const listeners = new Map();
     const location = { href: 'https://app.example/compose' };
+    let now = 100;
     const sandbox = {
+        performance: { now: () => now },
         Element,
         HTMLMediaElement,
         CustomEvent,
@@ -536,11 +538,15 @@ test('PageScript isolatedWorld typed WeakRef tracking + BrowserManager sleepProb
     fireInput(scripted, false);
     assert.equal(probe(), '');
     assert.equal(sandbox.__cra.typed.size, 0);
+    assert.equal(sandbox.__cra.lastInput, undefined);
 
     // Trusted input keeps page awake and deduplicates repeated keystrokes.
     const field = new Element('draft');
     fireInput(field, true);
+    assert.equal(sandbox.__cra.lastInput, 100);
+    now = 300;
     fireInput(field, true);
+    assert.equal(sandbox.__cra.lastInput, 300, 'the last keystroke sets the history sync deadline');
     assert.equal(sandbox.__cra.typed.size, 1);
     assert.equal(probe(), 'typed');
 

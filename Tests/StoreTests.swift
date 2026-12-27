@@ -274,6 +274,7 @@ enum StoreTests {
             { openLinkInSplitAddsAtTheEnd() },
             { fullSplitTakesNoMorePanes() },
             { splitCopyIsTheOneJustMade() },
+            { splitDoesNotAdoptPreviousTab() },
             { backToReferrer() },
             { recentTabsTakeBackgroundTabs() },
             { recentTabsTakeDuplicates() },
@@ -11880,6 +11881,23 @@ enum StoreTests {
         store.moveItem(fifth.id, to: split.id, index: nil)
         expect(store.children(of: split.id).map(\.id) == Array(panes.prefix(3)) + [fifth.id], "with room again the split takes it")
         expect(store.integrityProblems().isEmpty, "and the sidebar stays sound")
+    }
+
+    /// After a relaunch, selecting a split from the tab open before its creation must restore the
+    /// pane's own history. A link back to the previous selection is not a copy of that tab.
+    @MainActor
+    private static func splitDoesNotAdoptPreviousTab() {
+        for pinned in [false, true] {
+            let store = AppComposition(clock: ManualScheduler()).store
+            let sid = store.createSpace(title: "Drafts", emoji: "📄").id
+            let window = store.activeWindowID
+            let previous = store.createTab(url: "https://example.test/inbox", in: sid, pinned: pinned, window: window)
+            store.selectTab(previous.id, window: window)
+            let draft = store.createTab(url: "https://example.test/compose", in: sid, window: window)
+            expect(draft.tab?.activeTabBeforeCreationID == previous.id, "the draft records the previous selection")
+            guard let split = store.createSplit(with: [draft.id]) else { return expect(false, "the draft starts a split") }
+            expect(store.paneID(for: previous.id, in: split) == nil, "the previous tab cannot take over the draft's pane")
+        }
     }
 
     // promise: #922
