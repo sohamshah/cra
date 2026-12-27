@@ -318,6 +318,8 @@ with tempfile.TemporaryDirectory(prefix="cra-mcp-cli-", dir="/tmp") as folder:
             proc.stdin.close()
         except BrokenPipeError:
             pass
+    # Closed above: Python 3.13's communicate flushes a stdin it is given, and fails on a closed one.
+    proc.stdin = None
     _, err_bytes = proc.communicate(timeout=15)
     assert proc.returncode == 2 and b"over 1 MB" in err_bytes, (proc.returncode, err_bytes)
     assert saw_broken_pipe and written < 8 * LIMIT, (saw_broken_pipe, written)
