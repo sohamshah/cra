@@ -256,6 +256,18 @@ final class JSONStore<T: Codable>: @unchecked Sendable {
         }
     }
 
+    /// For what someone set by hand: a damaged file (a power cut can leave it empty) gives back the save before it,
+    /// from its `.bak`, instead of the defaults. Without a readable one it starts fresh, as `load` does.
+    func loadRestoringBackup(or fallback: () -> T) -> T {
+        let loaded = loadWithData(or: fallback)
+        guard loaded.corrupt, let data = try? Data(contentsOf: url.appendingPathExtension("bak")),
+              let saved = try? decode(data) else { return loaded.value }
+        // In place at once: the next save would otherwise be the only good copy.
+        try? data.write(to: url, options: .atomic)
+        CraLog.note("\(url.lastPathComponent) restored from its .bak")
+        return saved
+    }
+
     func save(_ value: T, delay: TimeInterval = 0.4) {
         schedule(on: persistenceQueue, delay: delay) { .eager(work: $0, value: value) }
     }

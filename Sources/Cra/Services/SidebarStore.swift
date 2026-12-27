@@ -397,7 +397,7 @@ extension SidebarStore {
         let (doc, backup) = sidebarFile.loadProtectingBackup(or: SidebarDocument.fresh)
         let loadedPrefs = prefsStore.load(or: { WindowPrefs() })
         sidebarBackup = backup.map { ($0, loadedPrefs) }
-        let rawSettings = settingsStore.load(or: { AppSettings() })
+        let rawSettings = settingsStore.loadRestoringBackup(or: { AppSettings() })
         var loaded = rawSettings
         loaded.migrateToolbarDefault(arcShowsToolbar: ArcImporter.showsToolbar)
         settings = loaded

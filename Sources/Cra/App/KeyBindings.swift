@@ -84,7 +84,7 @@ final class KeyBindingRegistry {
 
     init() {
         actions = KeyBindingRegistry.defaults
-        overrides = overridesFile.load(or: { KeyBindingOverrides() })
+        overrides = overridesFile.loadRestoringBackup(or: { KeyBindingOverrides() })
         apply()
     }
 
@@ -184,7 +184,7 @@ extension KeyBindingRegistry {
 
     /// keybindings.json was written by another Mac's bundle (SettingsSyncService): read it again.
     func reloadOverrides() {
-        overrides = overridesFile.load(or: { KeyBindingOverrides() })
+        overrides = overridesFile.loadRestoringBackup(or: { KeyBindingOverrides() })
         // With the plugins' commands: the built-in list alone would drop New GitHub Live Folder and the rest.
         actions = defaultActions
         apply()

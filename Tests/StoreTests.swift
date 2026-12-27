@@ -139,6 +139,7 @@ enum StoreTests {
             { historyFromBeforeProfilesTakesThemFromChromium() },
             { pagesDeletedInHistoryLeaveCrasToo() },
             { persistenceFaults() },
+            { try damagedSettingsComeBackFromTheirBackup() },
             { try sharedEaselNeedsItsDocument() },
             { incognitoStaysOffDisk() },
             { incognitoReopensItsClosedTabs() },
@@ -3942,6 +3943,29 @@ enum StoreTests {
         expect(CraLog.faultCount == before + 2, "a value JSON can't hold is a fault, not a silent skip")
         expect(!JSONStore<[String]>("missing-folder/x.json").saveNow(["x"]), "saveNow reports a write failure")
         expect(CraLog.faultCount == before + 3, "a write that fails is a fault")
+    }
+
+    /// settings.json emptied or cut short, as after a power cut: the save before it is used, not the defaults.
+    // promise: #2938
+    @MainActor private static func damagedSettingsComeBackFromTheirBackup() throws {
+        let url = AppPaths.file("settings.json")
+        let bak = url.appendingPathExtension("bak"), aside = url.appendingPathExtension("corrupt")
+        for damage in [Data(), Data("{\"soundEff".utf8)] {
+            var mine = AppSettings()
+            mine.soundEffects.toggle()
+            let file = JSONStore<AppSettings>("settings.json")
+            expect(file.saveNow(mine), "seed the settings")
+            try? FileManager.default.removeItem(at: bak)
+            try FileManager.default.copyItem(at: url, to: bak)
+            try damage.write(to: url)
+            let store = SidebarStore(clock: ManualScheduler())
+            expect(store.settings.soundEffects == mine.soundEffects, "damaged settings come back from their .bak")
+            expect((try? Data(contentsOf: url)) == (try? Data(contentsOf: bak)), "and are in place again before the next save")
+            expect(FileManager.default.fileExists(atPath: aside.path), "the damaged file is kept aside")
+        }
+        try Data("{".utf8).write(to: url)
+        try Data("{".utf8).write(to: bak)
+        expect(SidebarStore(clock: ManualScheduler()).settings.soundEffects == AppSettings().soundEffects, "with no readable backup they start fresh")
     }
 
     @MainActor private static func sidebarBackupSurvivesFreshWrites() throws {
