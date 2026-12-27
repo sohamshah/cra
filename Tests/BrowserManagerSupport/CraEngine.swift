@@ -61,7 +61,12 @@ open class CraBrowser {
         if key == "isInPictureInPicture" { isInPictureInPicture = value as? Bool ?? false }
     }
     public var isPictureInPicturePlaying = false
-    public var isCapturingMedia = false
+    private var capturingMedia = false
+    public private(set) var mediaCaptureReads = 0
+    public var isCapturingMedia: Bool {
+        get { mediaCaptureReads += 1; return capturingMedia }
+        set { capturingMedia = newValue }
+    }
     public var isAudible = false
     public var hasUncontrollableSound = false
     public var reportsMediaSession = false

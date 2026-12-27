@@ -1265,10 +1265,15 @@ final class BrowserManager: NSObject, @preconcurrency CraBrowserDelegate, WebKit
     /// the whole session. A closed one loads again when shown, with its back/forward list, as a slept one does.
     @discardableResult
     func closeSleptPages(budget: Int = RetainedPageBudget.perWindow, limit: Int = RetainedPageBudget.perPass) -> Int {
-        let pages = runtimes.values.map { rt in
+        // Only discarded pages count. Check the budget before asking Chromium about media capture.
+        guard limit > 0, runtimes.count > budget else { return 0 }
+        let discarded = runtimes.values.filter(\.discarded)
+        guard discarded.count > budget else { return 0 }
+        let visible = onScreenTabIDs
+        let pages = discarded.map { rt in
             let b = rt.browser
             return RetainedPageBudget.Page(id: rt.tabID, discarded: rt.discarded, hiddenAt: rt.hiddenAt,
-                                           visible: onScreenTabIDs.contains(rt.tabID),
+                                           visible: visible.contains(rt.tabID),
                                            busy: rt.isAudible || b.isInPictureInPicture || b.isCapturingMedia || b.isLoading || b.hasDevTools)
         }
         let ids = RetainedPageBudget.unloads(pages, budget: budget, limit: limit)

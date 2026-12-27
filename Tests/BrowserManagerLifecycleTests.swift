@@ -571,6 +571,7 @@ enum BrowserManagerLifecycleTests {
         recentTabsCase()
         recentTabsOverAllWindowsCase()
         sleptPagesBudgetCase()
+        sleptPagesCaptureReadsCase()
         timerAsksSixteenCase()
         freezingVoteCase()
         await freezingErrorCase()
@@ -3226,6 +3227,28 @@ enum BrowserManagerLifecycleTests {
                "the latest slept pages, the page not slept and the page on screen keep their pages")
         let again = manager.ensureRuntime(for: ids[0])
         expect(again != nil && again !== runtimes[0] && again?.discarded == false, "a closed page's tab gets a new page when shown")
+        manager.closeAll()
+    }
+
+    @MainActor
+    private static func sleptPagesCaptureReadsCase() {
+        let store = SidebarStore()
+        let manager = BrowserManager(store: store, favicons: FaviconCache(), container: NSView())
+        let pages = (0..<4).map { manager.ensureRuntime(for: store.createTab(url: "https://example.test/idle\($0)").id)! }
+        for rt in pages.prefix(2) {
+            rt.hiddenAt = .distantPast
+            rt.discarded = true
+        }
+        func reads() -> [Int] { pages.map { $0.browser.mediaCaptureReads } }
+        let before = reads()
+        expect(manager.closeSleptPages(budget: 2) == 0 && reads() == before,
+               "two slept pages fit the budget even with two live pages in the same window")
+        pages[2].hiddenAt = .distantPast
+        pages[2].discarded = true
+        pages[0].browser.isCapturingMedia = true
+        expect(manager.closeSleptPages(budget: 2) == 0 && reads()[0] > before[0],
+               "past the budget a recording page still stays")
+        expect(reads()[3] == before[3], "the budget pass skips the live page's capture state")
         manager.closeAll()
     }
 
