@@ -449,7 +449,8 @@ enum CommandBarIndexTests {
         check(!opens() && store.isAddress(typed, profile: work), "entered in another profile, it opens only there")
         store.recordTyped(url: "http://" + typed, profile: store.profileID(space: home))
         check(opens() && engine.isAddress(typed), "entered in this profile, it opens")
-        store.clearHistory(.allTime)
+        store.clearHistory(.allTime, profilePath: nil)
+        store.clearHistory(.allTime, profilePath: store.profilePath(profile: work))
         check(!opens() && !store.isAddress(typed, profile: work), "clearing history forgets the host")
         engine.endSession()
         withExtendedLifetime(bindings) {}

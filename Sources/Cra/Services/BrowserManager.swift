@@ -1744,7 +1744,9 @@ final class BrowserManager: NSObject, @preconcurrency CraBrowserDelegate, WebKit
             guard let self, let browser, let message = Self.stringResult(result) else { return }
             // In a container's tab (Settings ▸ Containers ▸ Clear Data…, #1535) it deletes the container's own history only.
             if let range = BrowsingDataClear.historyRange(messageJSON: message, now: self.clock.now),
-               TabContainerRule.clearsCommandBarHistory(inContainer: self.store.container(ofItem: id)) { self.store.clearHistory(range) }
+               TabContainerRule.clearsCommandBarHistory(inContainer: self.store.container(ofItem: id)) {
+                self.store.clearHistory(range, profilePath: browser.profilePath)
+            }
             // And from the same folder's WebKit store, where the sites that open in Safari's engine keep theirs (#1753).
             if !browser.isIncognito, let clear = BrowsingDataClear.webKitClear(messageJSON: message, now: self.clock.now) {
                 WebKitStores.clear(clear, profilePath: browser.profilePath)

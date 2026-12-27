@@ -296,6 +296,7 @@ enum StoreTests {
             { closedTabsDoNotRewriteTheArchive() },
             { theArchiveLoadedBehindTheWindowKeepsBothFiles() },
             { whatLeavesTheArchiveStaysOut() },
+            { clearingAProfileKeepsTheOthers() },
             { aDamagedArchiveKeepsWhatWasClosedLast() },
             { archiveLoadReadsWholeFileOnce() },
             { syncLetsBrowsingSettle() },
@@ -13090,6 +13091,44 @@ enum StoreTests {
     }
 
     /// A restored, removed or cleared entry is gone from both files, also when Cra ends before the small one is deleted.
+    /// Delete browsing data in one profile takes that profile's history and archived tabs, now and while the files are
+    /// still being read at launch; the others' stay. Before, it took every profile's.
+    @MainActor
+    private static func clearingAProfileKeepsTheOthers() {
+        for launching in [false, true] {
+            let clock = ManualScheduler()
+            let seed = SidebarStore(clock: clock)
+            seed.clearArchive()
+            let home = seed.orderedSpaces.first { $0.profileID == nil }!.id
+            let profile = seed.createProfile(name: "Cleared \(launching)")
+            let work = seed.createSpace(title: "Cleared", emoji: "🧹").id
+            seed.setProfile(profile.id, forSpace: work)
+            for (name, space, id) in [("home", home, nil), ("work", work, Optional(profile.id))] {
+                seed.recordVisit(url: "https://\(name)-page.example/", title: name, profile: id)
+                seed.recordQuerySelection(query: "pick \(name)", url: "https://\(name)-page.example/")
+                seed.archiveTab(seed.createTab(url: "https://\(name)-tab.example/", in: space, select: false).id, reason: .manual)
+            }
+            seed.saveAll()
+            waitForPersistenceWrites()
+            let gate = DispatchSemaphore(value: 0)
+            let store = launching ? SidebarStore(clock: clock, deferSecondaryLoad: true, secondaryLoadBarrier: { gate.wait() }) : seed
+            store.clearHistory(.allTime, profilePath: "/gone/Profile 9")
+            store.clearHistory(.allTime, profilePath: store.profilePath(profile: profile.id))
+            for _ in 0..<4 { gate.signal() }
+            store.waitForSecondaryLoad()
+            let when = launching ? "while the files are read" : "in a running Cra"
+            expect(store.history["https://work-page.example/"] == nil, "the cleared profile's page goes \(when)")
+            expect(store.history["https://home-page.example/"] != nil, "the other profile's stays \(when)")
+            expect(store.ranking.queriesToSelected["pick work"] == nil && store.ranking.queriesToSelected["pick home"] != nil, "so do its picks \(when)")
+            expect(store.archive.compactMap { $0.item.tab?.url } == ["https://home-tab.example/"], "and its archived tab \(when)")
+            store.flushSaves()
+            waitForPersistenceWrites()
+            let saved = SidebarStore(clock: clock)
+            expect(saved.archive.compactMap { $0.item.tab?.url } == ["https://home-tab.example/"] && saved.history["https://work-page.example/"] == nil,
+                   "and it is saved so \(when)")
+        }
+    }
+
     @MainActor
     private static func whatLeavesTheArchiveStaysOut() {
         withoutArchiveFiles {
@@ -13113,7 +13152,7 @@ enum StoreTests {
             store.flushSaves()
             expect(savedArchive().urls == ["5", "2", "1"].map { "https://leaves.example/\($0)" }, "a restored tab leaves it (\(savedArchive().urls))")
             close("6")
-            store.clearHistory(.allTime)
+            store.clearHistory(.allTime, profilePath: nil)
             let left = archiveNames.filter { !$0.hasSuffix(".bak") }
                 .compactMap { try? String(contentsOf: AppPaths.file($0), encoding: .utf8) }.joined()
             expect(!left.contains("leaves.example") && savedArchive().urls.isEmpty, "cleared history leaves nothing in either file")
@@ -13759,7 +13798,7 @@ enum StoreTests {
         _ = seedDisk()
         let clearHistoryGate = DispatchSemaphore(value: 0)
         let storeB = SidebarStore(clock: clock, deferSecondaryLoad: true, secondaryLoadBarrier: { clearHistoryGate.wait() })
-        storeB.clearHistory(.allTime)
+        storeB.clearHistory(.allTime, profilePath: nil)
         for _ in 0..<4 { clearHistoryGate.signal() }
         storeB.waitForSecondaryLoad()
         expect(storeB.archive.isEmpty, "clearHistory before hydration clears archive")

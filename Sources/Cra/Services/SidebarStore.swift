@@ -312,10 +312,10 @@ private final class SecondaryLoad: @unchecked Sendable {
     var archiveCleared = false
     var archiveReplaced = false
     var archiveRemovedIDs: Set<UUID> = []
-    var archiveClearedRanges: [BrowsingDataClear.Range] = []
+    var archiveClearedRanges: [(range: BrowsingDataClear.Range, profile: UUID?)] = []
     var archiveNeedsSave = false
     var archiveSaveNow = false
-    var historyClearedRanges: [BrowsingDataClear.Range] = []
+    var historyClearedRanges: [(range: BrowsingDataClear.Range, profile: UUID?)] = []
     var historyDeleted: [(url: String, profile: UUID?)] = []
     var historyNeedsSave = false
     var historySaveNow = false
@@ -467,8 +467,8 @@ extension SidebarStore {
             || !pending.archiveRemovedIDs.isEmpty || !pending.archiveClearedRanges.isEmpty
         if !pending.archiveReplaced {
             var baseArchive = pending.archiveCleared ? [] : diskArchive.archive
-            for range in pending.archiveClearedRanges {
-                baseArchive = BrowsingDataClear.keptArchive(baseArchive, clearing: range)
+            for cleared in pending.archiveClearedRanges {
+                baseArchive = keptArchive(baseArchive, clearing: cleared.range, on: cleared.profile)
             }
             if !pending.archiveRemovedIDs.isEmpty {
                 baseArchive.removeAll { pending.archiveRemovedIDs.contains($0.id) }
@@ -504,8 +504,8 @@ extension SidebarStore {
         baseHistory.reserveCapacity(diskHistory.count)
         for h in diskHistory { baseHistory[h.url] = h }
         var baseRanking = diskRanking
-        for range in pending.historyClearedRanges {
-            (baseHistory, baseRanking) = BrowsingDataClear.clearing(range, history: baseHistory, ranking: baseRanking)
+        for cleared in pending.historyClearedRanges {
+            (baseHistory, baseRanking) = clearing(cleared.range, on: cleared.profile, history: baseHistory, ranking: baseRanking)
         }
         for del in pending.historyDeleted {
             (baseHistory, baseRanking) = SuggestionDeletion.deleting(del.url, profile: del.profile, history: baseHistory, ranking: baseRanking)
@@ -5272,14 +5272,17 @@ extension SidebarStore {
     }
 
     /// Chrome's Delete browsing data deleted history: the command bar forgets it too, and the
-    /// archive (Cra's History) drops the tabs closed in that time.
-    func clearHistory(_ range: BrowsingDataClear.Range) {
-        (history, ranking) = BrowsingDataClear.clearing(range, history: history, ranking: ranking)
-        archive = BrowsingDataClear.keptArchive(archive, clearing: range)
+    /// archive (Cra's History) drops the tabs closed in that time. Only those of the profile in `profilePath` (nil:
+    /// Default), whose data Chrome deleted; a folder no profile has changes nothing.
+    func clearHistory(_ range: BrowsingDataClear.Range, profilePath: String?) {
+        let profile = profileID(path: profilePath)
+        guard profile != nil || profilePath == nil else { return }
+        (history, ranking) = clearing(range, on: profile, history: history, ranking: ranking)
+        archive = keptArchive(archive, clearing: range, on: profile)
         archiveChanged = false
         if let pending = secondaryLoad {
-            pending.historyClearedRanges.append(range)
-            pending.archiveClearedRanges.append(range)
+            pending.historyClearedRanges.append((range, profile))
+            pending.archiveClearedRanges.append((range, profile))
             pending.historySaveNow = true
             pending.rankingSaveNow = true
             pending.archiveSaveNow = true
@@ -5291,6 +5294,17 @@ extension SidebarStore {
         }
         touch()
         CraLog.note("history cleared (\(range == .allTime ? "all time" : "a time range"))")
+    }
+
+    private func clearing(_ range: BrowsingDataClear.Range, on profile: UUID?, history: [String: HistoryEntry],
+                          ranking: RankingData) -> (history: [String: HistoryEntry], ranking: RankingData) {
+        // A tab that is gone has no profile any more: its switches go.
+        BrowsingDataClear.clearing(range, on: profile, history: history, ranking: ranking,
+                                   ownsTab: { item($0) == nil || profileID(item: $0) == profile })
+    }
+
+    private func keptArchive(_ archive: [ArchivedItem], clearing range: BrowsingDataClear.Range, on profile: UUID?) -> [ArchivedItem] {
+        BrowsingDataClear.keptArchive(archive, clearing: range, on: profile, spaceProfile: { liveProfile(space: $0) })
     }
 
     /// Arc's Delete Suggestion in the command bar (#779): the page leaves `profile`'s history.json entry and the
