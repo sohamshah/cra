@@ -245,18 +245,10 @@ private final class LibraryRailView: NSView {
 
     override var isFlipped: Bool { true }
 
-    // On a 32 pt title bar the bottom 3 pt of the native buttons extend into the rail.
-    // Let AppKit handle that part of each button too, instead of starting a window drag.
-    override func hitTest(_ point: NSPoint) -> NSView? {
-        let hit = super.hitTest(point)
-        guard hit === self, let window, !window.styleMask.contains(.fullScreen),
-              convert(point, from: superview).y < CraMetrics.titleAreaHeight else { return hit }
-        for type in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] {
-            guard let button = window.standardWindowButton(type), let bar = button.superview else { continue }
-            if let control = button.hitTest(bar.convert(point, from: superview)) { return control }
-        }
-        return hit
-    }
+    // The window's buttons hang a few points below AppKit's title bar, over the rail. A press there reaches them through
+    // CraWindow.pressOnLowLight (#2507), never through a hit test here: AppKit's title bar passes a cursor update on to
+    // what the content's hit test finds under the pointer, so a button of its own as the answer sent it round and round
+    // until the stack ran out (crash-window-button-cursor-loop, 1.0.4).
 
     /// The wash from `stretch` points before the rail to its hairline: the panel's gradient widens with it.
     private func placeWash() {
@@ -779,9 +771,9 @@ private final class LibraryListView: NSView, NSTextFieldDelegate, NSTableViewDat
                 guard case .finished(let e) = $0 else { return downloadFilter.isEmpty }
                 return downloadFilter.shows(profile: e.profile ?? "Default")
             }
-            for (label, entries) in Self.grouped(shown, date: \.date) {
+            for (label, indices) in Self.grouped(shown, date: \.date) {
                 out.append(.header(label))
-                out += entries.map { .download($0) }
+                for i in indices { out.append(.download(shown[i])) }
             }
             // Arc's words.
             empty.show(symbol: "arrow.down.circle", title: all.isEmpty ? L10n.tr("Nothing here yet!") : L10n.tr("No matches"),
@@ -806,17 +798,22 @@ private final class LibraryListView: NSView, NSTextFieldDelegate, NSTableViewDat
             break
         case .archive:
             let filter = archiveFilter
-            let shown = (needle.isEmpty ? store.archive : store.archive.filter {
-                $0.item.displayTitle.lowercased().contains(needle) || ($0.item.tab?.url.lowercased().contains(needle) ?? false)
-            }).filter(filter.shows)
-            for (label, entries) in Self.grouped(shown, date: \.archivedAt) {
+            let text = needle
+            let shown = text.isEmpty && filter.isEmpty ? store.archive : store.archive.filter {
+                filter.shows($0) && (text.isEmpty || $0.item.displayTitle.lowercased().contains(text)
+                    || ($0.item.tab?.url.lowercased().contains(text) ?? false))
+            }
+            let groups = Self.grouped(shown, date: \.archivedAt)
+            out.reserveCapacity(shown.count + groups.count)
+            for (label, indices) in groups {
                 out.append(.header(label))
-                out += entries.map { .archived($0) }
+                for i in indices { out.append(.archived(shown[i])) }
             }
             empty.show(symbol: "archivebox", title: store.archive.isEmpty ? L10n.tr("Nothing here yet!") : L10n.tr("No matches"),
                        detail: store.archive.isEmpty ? L10n.tr("Tabs you close end up here.") : nil)
         }
-        let inPlace = ListRefresh.inPlace(old: rows.map(\.refreshKey), new: out.map(\.refreshKey))
+        let inPlace = !pageChanged && (page == .downloads || page == .boosts)
+            && ListRefresh.inPlace(old: rows.map(\.refreshKey), new: out.map(\.refreshKey))
         rows = out
         needsLayout = true
         let wasHidden = empty.isHidden
@@ -907,19 +904,14 @@ private final class LibraryListView: NSView, NSTextFieldDelegate, NSTableViewDat
         needsLayout = true
     }
 
-    private static func grouped<T>(_ items: [T], date: KeyPath<T, Date>) -> [(String, [T])] {
+    private static func grouped<T>(_ items: [T], date: KeyPath<T, Date>) -> [(String, [Int])] {
         let cal = Calendar.current
         let df = DateFormatter()
+        df.locale = L10n.dateLocale()
         df.dateStyle = .medium
-        var order: [String] = []
-        var groups: [String: [T]] = [:]
-        for e in items {
-            let d = e[keyPath: date]
-            let label = cal.isDateInToday(d) ? L10n.tr("Today") : (cal.isDateInYesterday(d) ? L10n.tr("Yesterday") : df.string(from: d))
-            if groups[label] == nil { order.append(label) }
-            groups[label, default: []].append(e)
+        return LibraryDayGroups.group(items, date: date, calendar: cal) { d in
+            cal.isDateInToday(d) ? L10n.tr("Today") : (cal.isDateInYesterday(d) ? L10n.tr("Yesterday") : df.string(from: d))
         }
-        return order.map { ($0, groups[$0]!) }
     }
 
     override func layout() {
@@ -929,11 +921,12 @@ private final class LibraryListView: NSView, NSTextFieldDelegate, NSTableViewDat
         let w = bounds.width
         menuButton.isHidden = !hasFilter || filtering
         searchBox.isHidden = filtering
-        let fw: CGFloat = 73
+        let labelSize = filterLabel.attributedStringValue.size()
+        let fw = LibraryFilterButton.filter.width(labelWidth: labelSize.width, availableWidth: w - 18)
         searchBox.frame = NSRect(x: 7, y: LibraryMetrics.searchTop, width: max(0, w - 7 - 8 - (hasFilter ? 3 + fw : 0)), height: LibraryMetrics.searchHeight)
         menuButton.frame = NSRect(x: w - 8 - fw, y: searchBox.frame.minY, width: fw, height: searchBox.frame.height)
         let labelHeight = ceil(filterLabel.intrinsicContentSize.height)
-        filterLabel.frame = NSRect(x: 27, y: (36 - labelHeight) / 2, width: fw - 27 - 8, height: labelHeight)
+        filterLabel.frame = NSRect(x: 27, y: (36 - labelHeight) / 2, width: max(0, fw - 35), height: labelHeight)
         let gw = searchGlyph.image?.size.width ?? 18
         searchGlyph.frame = NSRect(x: 13, y: 0, width: gw, height: 36)
         let fh = ceil(field.intrinsicContentSize.height)
@@ -1263,8 +1256,10 @@ extension LibraryListView: NSMenuDelegate {
                 BoostStore.shared.update(current)
             }
         case .boost(let b):
-            // Arc 1.172.1: Rename (in place) and Delete.
+            // Arc 1.172.1: Rename (in place) and Delete. Edit is Cra's own: what a click on the row does (Discussion #2358).
             let cell = table.view(atColumn: 0, row: row, makeIfNecessary: false) as? BoostRowCell
+            let openBoost = actions.openBoost
+            MenuItems.add(menu, L10n.tr("Edit Boost…")) { openBoost(b) }
             MenuItems.add(menu, L10n.tr("Rename")) { cell?.beginRename() }
             // Cra's own: the boost's look in a crabrowser.app link (SharedBoost), like Share Folder….
             let toast = actions.showToast

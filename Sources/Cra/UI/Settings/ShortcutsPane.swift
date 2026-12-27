@@ -369,6 +369,8 @@ enum ShortcutsDetailProbe {
     static var facePlays = 0
     /// What each row's key chip last drew: its keys, "!" with the mark, "lit" while it records.
     static var chips: [String: String] = [:]
+    /// How many rings have left the chip that records now (#2156).
+    static var rings = 0
     /// A click on an action's key chip.
     static var record: ((String) -> Void)?
 
@@ -446,6 +448,7 @@ enum ShortcutDescriptions {
         "newSpace": L10n.key("Create a new space."),
         "closeWindow": L10n.key("Close the current window."),
         "closeTab": L10n.key("Close the current tab."),
+        "closeGroup": L10n.key("Close the current tab’s group and every tab in it. Pinned groups stay."),
         "capturePage": L10n.key("Take a screenshot of the page."),
         ChatGPTCommandBar.actionID: L10n.key("Compose a ChatGPT message in the Command Bar."),
         "print": L10n.key("Print the page."),

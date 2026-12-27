@@ -77,9 +77,9 @@ public struct CustomSearchEngine: Codable, Equatable, Identifiable, Sendable {
     static func host(of address: String) -> String? {
         guard !address.contains(where: \.isWhitespace), let url = URL(string: address.replacingOccurrences(of: "%s", with: "q")),
               let scheme = url.scheme?.lowercased(), scheme == "https" || scheme == "http",
-              var host = url.host?.lowercased(), !host.isEmpty else { return nil }
+              var host = url.host?.lowercased() else { return nil }
         if host.hasPrefix("www.") { host.removeFirst(4) }
-        return host
+        return host.isEmpty ? nil : host
     }
 
     /// Arc's name for one of its Site Search sites ("GitHub" for github.com, "Wikipedia" for en.wikipedia.org), else
@@ -171,5 +171,19 @@ extension AppSettings {
 
     public mutating func removeSearchEngine(_ id: UUID) {
         customSearchEngines.removeAll { $0.id == id }
+    }
+
+    /// Site shortcuts' pencil: the address `text` makes for the built-in site at `host`, or why not. The site's own
+    /// address is no change.
+    @discardableResult
+    public mutating func setSiteSearchAddress(_ text: String, forHost host: String) -> CustomSearchEngine.Problem? {
+        switch CustomSearchEngine.parse(text, existing: []) {
+        case .success(let engine):
+            let isDefault = SiteSearch.all.contains { $0.host == host && $0.url == engine.address }
+            siteSearchAddresses[host] = isDefault ? nil : engine.address
+            return nil
+        case .failure(let problem):
+            return problem
+        }
     }
 }

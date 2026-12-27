@@ -590,6 +590,7 @@ enum BrowserManagerLifecycleTests {
         await sleepCountsCase()
         shortTimerCase()
         recentlyAudibleCase()
+        soundStartsCase()
         speakerHoldsQuietGapsCase()
         speakerHoldMovesWithItsTabCase()
         adoptedPlayingPageHoldsItsFirstPauseCase()
@@ -614,6 +615,7 @@ enum BrowserManagerLifecycleTests {
         nowPlayingFollowsMediaSessionCase()
         await nowPlayingIslandReadsMediaCase()
         await nowPlayingIslandPausesWhileHiddenOrOccludedCase()
+        await playerArtworkCacheCase()
         await leaveVideoTabPictureInPictureCase()
         await returnTakesBackUnheardPictureInPictureCase()
         lostPictureInPictureWindowCase()
@@ -647,6 +649,7 @@ enum BrowserManagerLifecycleTests {
         pageColoursCase()
         await toolbarSampleCase()
         await pagePictureCopyCase()
+        await toolbarDirectSampleCase()
         await toolbarLiveAppearanceCase()
         syncedDocumentKeepsLivePagesCase()
         extensionPageRetryCase()
@@ -1712,6 +1715,8 @@ enum BrowserManagerLifecycleTests {
         let page = manager.ensureRuntime(for: agents)!.browser
         manager.agentKeepsTabsBehind = { tab, onScreen in tab == agents && !onScreen }
         let stays = { store.selectedTabID(window: nil) == mine && manager.visibleTabID == mine }
+        var inFront: [UUID?] = []
+        manager.pageOpensInFront = { inFront.append($0) }
 
         let host = manager.browser(page, popupHostForURL: "https://example.test/agent-popup", inBackground: false)
         expect(host != nil && stays() && observer.backgroundTabs.count == 1, "an agent's hidden page opens its pop-up behind the user's tab")
@@ -1729,6 +1734,10 @@ enum BrowserManagerLifecycleTests {
         manager.show(agents, focus: false)
         _ = manager.browser(page, popupHostForURL: "https://example.test/agent-watched", inBackground: false)
         expect(store.selectedTabID(window: nil) != agents, "with the agent's tab on screen its pop-up shows, as any page's")
+        // #2714: only a tab that opens in front asks for Cra to come forward.
+        expect(inFront == [agents], "Cra is asked forward for the pop-up in front, never for one behind: \(inFront.count)")
+        _ = manager.browser(page, popupHostForURL: "https://example.test/agent-command-click", inBackground: true)
+        expect(inFront == [agents], "nor for a ⌘-click's")
     }
 
     /// uBlock Origin chosen in Settings ▸ Privacy: a Chromium page gets none of Cra's lists, neither hiding nor `$popup` rules,
@@ -3705,11 +3714,13 @@ enum BrowserManagerLifecycleTests {
         let rt = manager.ensureRuntime(for: tab)!
         manager.scheduleMemoryReclaim(after: 10)
         expect(manager.reclaimMemoryNow(), "reclaimMemoryNow finds a live carrier")
-        let reclaimCount = { rt.browser.replies.filter { $0.method == "Cra.reclaimMemory" }.count }
-        expect(reclaimCount() == 1, "reclaimMemoryNow sends Cra.reclaimMemory immediately")
+        let reclaimReplies = { rt.browser.replies.filter { $0.method == "Cra.reclaimMemory" } }
+        expect(reclaimReplies().count == 1, "reclaimMemoryNow sends Cra.reclaimMemory immediately")
+        expect(reclaimReplies().first?.params == "{\"pressure\":true}",
+               "reclaimMemoryNow marks Cra.reclaimMemory as memory pressure")
 
         clock.advance(by: 20)
-        expect(reclaimCount() == 1, "reclaimMemoryNow cancels the pending delayed reclaim")
+        expect(reclaimReplies().count == 1, "reclaimMemoryNow cancels the pending delayed reclaim")
         manager.closeAll()
     }
 
@@ -3742,13 +3753,15 @@ enum BrowserManagerLifecycleTests {
         expect(ra.discarded && ra.snapshot == nil, "discard marks tab discarded and clears thumbnail")
         expect(SparePages.shared.allSpares.count == 1, "normal tab discard keeps warm SparePages spare alive")
 
-        let reclaimCount = {
-            [ra, rb].reduce(0) { $0 + $1.browser.replies.filter { $0.method == "Cra.reclaimMemory" }.count }
+        let reclaimReplies = {
+            [ra, rb].flatMap { $0.browser.replies.filter { $0.method == "Cra.reclaimMemory" } }
         }
-        let reclaimBefore = reclaimCount()
+        let reclaimBefore = reclaimReplies().count
         clock.advance(by: MemoryReclaim.settle)
-        let reclaimAfter = reclaimCount()
-        expect(reclaimAfter == reclaimBefore + 1, "discard schedules Cra.reclaimMemory on a live carrier")
+        let afterReplies = reclaimReplies()
+        expect(afterReplies.count == reclaimBefore + 1, "discard schedules Cra.reclaimMemory on a live carrier")
+        expect(afterReplies.last?.params == "{}",
+               "non-pressure post-discard Cra.reclaimMemory keeps empty params")
 
         manager.closeAll()
         SparePages.shared.dropAll()
@@ -3929,6 +3942,33 @@ enum BrowserManagerLifecycleTests {
         expect(!runtime.browser.replies.contains { $0.method == isolatedProbe }, "at 4 hours or more the tab used last stays")
         manager.sleepIdleTabs(.timer(.twoHours))
         expect(runtime.browser.replies.contains { $0.method == isolatedProbe }, "below 4 hours it is asked")
+        manager.closeAll()
+    }
+
+    /// The window hears that a page begins to make sound, and then looks for clear windows over it
+    /// (lookAtWindowsUsedThrough): only a page in sight counts, also with its video in Picture in Picture.
+    @MainActor
+    private static func soundStartsCase() {
+        let store = SidebarStore()
+        let manager = BrowserManager(store: store, favicons: FaviconCache(), container: NSView())
+        let observer = Observer()
+        manager.delegate = observer
+        let video = store.createTab(url: "https://example.test/video").id
+        let other = store.createTab(url: "https://example.test/other").id
+        manager.show(video, focus: false)
+        let page = manager.runtime(for: video)!.browser
+        expect(!manager.hasSoundInSight, "a quiet page")
+        page.isAudible = true
+        manager.browser(page, didChangeAudible: true)
+        expect(observer.soundStarts == 1 && manager.hasSoundInSight, "the window hears that the sound began")
+        page.isInPictureInPicture = true
+        expect(manager.hasSoundInSight && !manager.hasAutoPiPCandidate, "its video coming home from Picture in Picture still counts")
+        page.isInPictureInPicture = false
+        manager.show(other, focus: false)
+        expect(!manager.hasSoundInSight, "a tab out of sight playing doesn't")
+        page.isAudible = false
+        manager.browser(page, didChangeAudible: false)
+        expect(observer.soundStarts == 1, "going quiet is no start")
         manager.closeAll()
     }
 
@@ -4389,7 +4429,7 @@ enum BrowserManagerLifecycleTests {
 
     /// Discussion #761: with the island player chosen, a card's page is asked what plays (its media session and
     /// media element, in PageScript's world), the answer lands on the card with the time it was read, it is
-    /// asked again every 2 s while a card shows, and skipping moves the page's media. Arc's cards ask nothing.
+    /// asked again every 2 s while a card shows, and skipping moves the page's media. Arc's cards ask nothing by default.
     @MainActor
     private static func nowPlayingIslandReadsMediaCase() async {
         let store = SidebarStore()
@@ -4405,7 +4445,7 @@ enum BrowserManagerLifecycleTests {
         manager.browser(ra.browser, didChangeAudible: true)
         manager.show(b, focus: false)
         manager.performNowPlaying(a, .refreshMedia)
-        expect(!ra.browser.lastIsolatedParams.contains(mediaScript), "Arc's cards never read the page's media session")
+        expect(!ra.browser.lastIsolatedParams.contains(mediaScript), "Arc's cards ignore the media session by default")
 
         store.settings.nowPlayingStyle = .island
         manager.performNowPlaying(a, .refreshMedia)
@@ -4432,10 +4472,35 @@ enum BrowserManagerLifecycleTests {
         while ra.browser.hasPending("\(PageScript.world):Runtime.evaluate") { ra.browser.reply(to: "\(PageScript.world):Runtime.evaluate", with: nil) }
 
         store.settings.nowPlayingStyle = .arc
+        await drainMainQueue() // Finish both seeks' refreshes before requesting the compact cover.
         let before = ra.browser.lastIsolatedParams
         clock.advance(by: 4)
         manager.performNowPlaying(a, .refreshMedia)
         expect(ra.browser.lastIsolatedParams == before, "back on Arc's cards, nothing is read")
+
+        store.settings.nowPlayingArtworkGradient = true
+        manager.performNowPlaying(a, .refreshMedia)
+        expect(ra.browser.lastIsolatedParams == before, "folded Arc cards still ask for nothing")
+        _ = np.compactArtwork.show([a])
+        manager.performNowPlaying(a, .refreshMedia)
+        expect(ra.browser.lastIsolatedParams.contains(mediaScript), "the expanded card asks for artwork")
+        let world = "\(PageScript.world):Runtime.evaluate"
+        let cover = #"{"artwork":[{"src":"cover.png"}]}"#
+        let reply = String(data: try! JSONSerialization.data(withJSONObject: ["result": ["value": cover]]), encoding: .utf8)!
+        while ra.browser.hasPending(world) { ra.browser.reply(to: world, with: reply) }
+        await drainMainQueue()
+        expect(np.compactArtwork.urls[a] == "cover.png", "the visible card receives its artwork")
+        expect(np.entries.first { $0.id == a }?.mediaReadAt == read?.mediaReadAt, "reading a cover leaves the playback clock alone")
+        // The controls also use this world, so count only requests for the media session.
+        func reads() -> Int { ra.browser.isolatedParams.filter { $0.contains(mediaScript) }.count }
+        let initial = reads()
+        clock.advance(by: 2)
+        expect(reads() == initial + 1, "expanded cards poll for cover changes")
+        _ = np.compactArtwork.show([])
+        while ra.browser.hasPending(world) { ra.browser.reply(to: world, with: reply) }
+        await drainMainQueue()
+        clock.advance(by: 2)
+        expect(np.compactArtwork.urls[a] == nil && reads() == initial + 1, "folding drops the late reply and stops polling")
         manager.closeAll()
     }
 
@@ -4496,6 +4561,31 @@ enum BrowserManagerLifecycleTests {
         }
         await drainMainQueue()
         manager.closeAll()
+    }
+
+    /// A compact card needs only colours. Switching to the artwork player for the same track also needs a thumbnail.
+    @MainActor
+    private static func playerArtworkCacheCase() async {
+        let browser = CraBrowser(frame: .zero, url: nil, delegate: nil, incognito: false, profilePath: nil)
+        let png = try! Data(contentsOf: URL(fileURLWithPath: "Tests/Fixtures/Pages/icon-orange.png"))
+        let cover = "data:image/png;base64," + png.base64EncodedString()
+        let cache = NowPlayingArtwork()
+        func loadCover(paletteOnly: Bool) async -> NowPlayingArtwork.Picture? {
+            cache.load(cover, through: browser, paletteOnly: paletteOnly)
+            for _ in 0..<100 {
+                if let picture = cache.picture(cover), paletteOnly || picture.image != nil { return picture }
+                try? await Task.sleep(for: .milliseconds(20))
+            }
+            return nil
+        }
+
+        let compact = await loadCover(paletteOnly: true)
+        expect(compact?.palette.width == 2 && compact?.palette.height == 2 && compact?.image == nil,
+               "a compact card keeps the cover's palette without retaining a thumbnail")
+
+        let island = await loadCover(paletteOnly: false)
+        expect(island?.image?.size == NSSize(width: 32, height: 32),
+               "a palette-only cache entry does not hide the cover when switching to the artwork player")
     }
 
     // promise: #1007
@@ -6052,6 +6142,67 @@ enum BrowserManagerLifecycleTests {
         expect(copied, "and runs once it has been answered")
     }
 
+    /// Direct C++ SkBitmap toolbar readback skips CGImage and skips the overview pass when page background matches canvas.
+    @MainActor
+    private static func toolbarDirectSampleCase() async {
+        let store = SidebarStore()
+        let manager = BrowserManager(store: store, favicons: FaviconCache(), container: NSView())
+        defer { manager.closeAll() }
+        let id = store.createTab(url: "https://example.test/direct-toolbar").id
+        let rt = manager.ensureRuntime(for: id)!
+        let page = rt.browser
+        page.pictureSize = NSSize(width: 1200, height: 800)
+        page.respondsTo.insert("pictureSize")
+        page.respondsTo.insert("sampleToolbarInRect:overviewRect:overviewPixels:canvasHex:completion:")
+        func screenshots() -> Int { page.replies.filter { $0.method == "Page.captureScreenshot" }.count }
+        func settle(_ done: () -> Bool) async {
+            for _ in 0..<200 where !done() { try? await Task.sleep(nanoseconds: 10_000_000) }
+        }
+
+        manager.show(id, focus: false)
+        page.setLoading(true)
+        page.setLoading(false)
+        rt.snapshotWork?.cancel()
+        expect(page.toolbarSamples.count == 1 && page.pictureCopies.isEmpty && screenshots() == 0,
+               "direct toolbar sample runs without CGImage copy or screenshot")
+        let first = page.toolbarSamples.first!
+        expect(first.corner.size == NSSize(width: 2, height: 12) && first.corner.minY == 0 && first.overview != .zero,
+               "direct sample requests the corner and overview when background is unknown")
+        page.answerToolbarSample(hex: "#304050", painted: true)
+        await settle { rt.themeColor == "#304050" }
+        expect(rt.themeColor == "#304050", "direct sample updates the toolbar colour")
+
+        manager.browser(page, didReportBackgroundColor: ToolbarSampler.canvasHex)
+        page.setLoading(true)
+        page.setLoading(false)
+        rt.snapshotWork?.cancel()
+        expect(page.toolbarSamples.count == 1 && page.toolbarSamples.first?.overview == .zero,
+               "direct sample skips overview when page background already matches canvas")
+        page.answerToolbarSample(hex: ToolbarSampler.canvasHex, painted: false)
+        await settle { rt.themeColor.caseInsensitiveCompare(ToolbarSampler.canvasHex) == .orderedSame }
+        expect(rt.themeColor.caseInsensitiveCompare(ToolbarSampler.canvasHex) == .orderedSame,
+               "canvas colour holds without retrying when background matches canvas")
+
+        page.setLoading(true)
+        page.setLoading(false)
+        rt.snapshotWork?.cancel()
+        page.answerToolbarSample(hex: nil, painted: false)
+        expect(screenshots() == 1, "nil direct sample falls back to screenshot")
+        page.reply(to: "Page.captureScreenshot", with: screenshot(header: (0x12, 0x34, 0x56), below: (0xFF, 0xFF, 0xFF)))
+        await settle { rt.themeColor == "#123456" }
+        expect(rt.themeColor == "#123456", "fallback screenshot sets toolbar colour")
+
+        page.captureScreenshot(params: "{}") { _, _ in }
+        var finished = false
+        let corner = PagePicture.toolbarCorner(page: page.copyablePictureSize)!
+        page.sampleToolbar(corner: corner, overview: nil, canvasHex: ToolbarSampler.canvasHex) { _ in finished = true }
+        expect(page.toolbarSamples.isEmpty, "direct sample waits for an in-flight screenshot")
+        page.reply(to: "Page.captureScreenshot", with: "{}")
+        await settle { !page.toolbarSamples.isEmpty }
+        page.answerToolbarSample(hex: "#112233", painted: true)
+        expect(finished, "and runs once the screenshot completes")
+    }
+
     /// Repaints need no navigation. A capture from the previous appearance must not tint the
     /// toolbar, and if the new capture still sees the old colour it gets exactly one retry.
     @MainActor
@@ -7445,6 +7596,8 @@ private final class Observer: BrowserManagerDelegate {
     var devToolsKeys: [UUID] = []
     func browserManagerDevToolsTakeKeys(_ tabID: UUID) { devToolsKeys.append(tabID) }
     func browserManagerTabSharingChanged() {}
+    var soundStarts = 0
+    func browserManagerSoundStarted() { soundStarts += 1 }
     func browserManagerDevToolsPageBoundsChanged() {}
     func browserManagerPageWindowsChanged(focus: Bool) { onPageWindowsChanged?() }
     var handledKeys: [NSEvent] = []

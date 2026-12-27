@@ -7,6 +7,7 @@ cd "$(dirname "$0")/.."
 TEST_DIR="$(mktemp -d "${TMPDIR:-/tmp}/cra-easel-tests.XXXXXX")"
 trap 'rm -rf "$TEST_DIR"' EXIT
 source scripts/harness-cracore.sh
+jobs="${CRA_SWIFTC_JOBS:-$(sysctl -n hw.ncpu)}"
 xcrun swiftc -swift-version 5 -parse-as-library ${CRA_TEST_SWIFTC_FLAGS:-} \
   "${CRACORE[@]}" "${LOOK[@]}" Sources/Cra/UI/Easel/EaselCanvasView.swift Sources/Cra/UI/Easel/EaselCards.swift \
   Sources/Cra/UI/Windows/CaptureEditing.swift Sources/Cra/UI/Windows/CaptureEditor.swift Sources/Cra/UI/ReduceMotion.swift \
@@ -20,7 +21,7 @@ cp Sources/CraEngine/include/CraEngine.h "$TEST_DIR/bridge/"
 printf 'module CraEngine { header "BrowserBridge.h" export * }\n' > "$TEST_DIR/bridge/module.modulemap"
 xcrun clang -fobjc-arc -Wno-incomplete-implementation -Wno-protocol -Wno-objc-property-implementation \
   -I "$TEST_DIR/bridge" -c Tests/EaselCanvasSupport/BrowserBridge.m -o "$TEST_DIR/bridge.o"
-xcrun swiftc -swift-version 5 -parse-as-library ${CRA_TEST_SWIFTC_FLAGS:-} -module-cache-path "$TEST_DIR/cache" -I "$TEST_DIR/bridge" \
+xcrun swiftc -swift-version 5 -parse-as-library ${CRA_TEST_SWIFTC_FLAGS:-} -j "$jobs" -module-cache-path "$TEST_DIR/cache" -I "$TEST_DIR/bridge" \
   "${CRACORE[@]}" "${LOOK[@]}" \
   Sources/Cra/UI/Easel/EaselCanvasView.swift Sources/Cra/UI/Easel/EaselCards.swift \
   Sources/Cra/UI/Easel/EaselBrowser.swift Tests/EaselCanvasSupport/BrowserServices.swift \

@@ -274,6 +274,14 @@ extension AppDelegate {
             CraLog.note("floating sidebar rest pointer: \(uncovered.map { "at the edge (uncovered=\($0 ? 1 : 0))" } ?? "no controller")")
             return true
         }
+        // edgePoint (#2594): where scenario.sh's `click sidebar-edge` takes the real pointer, in the strip a hidden sidebar
+        // comes out at, halfway down the window: "sidebar edge point: <x> <y>", top-left screen points.
+        if dict["floatingSidebar"] == "edgePoint" {
+            guard let w = main.window, let top = NSScreen.screens.first?.frame.maxY else { CraLog.note("sidebar edge point: none"); return true }
+            let x = main.shell.sidebarSide == .right ? w.frame.maxX - 2 : w.frame.minX + 1
+            CraLog.note("sidebar edge point: \(Int(x)) \(Int(top - w.frame.midY))")
+            return true
+        }
         if dict["floatingSidebar"] == "stillreset" { main.floatingSidebar?.debugPointerMoved(); return true }
         if let f = dict["floatingSidebar"], f.hasPrefix("still") {
             CraLog.note("floating sidebar \(f): waits=\(main.floatingSidebar?.stillPointer == nil ? 0 : 1)")
@@ -290,6 +298,10 @@ extension AppDelegate {
         if dict["floatingSidebar"] == "retitle" { main.floatingSidebar?.debugRetitle(); return true }
         // floatingSidebar=pressZoom: its green button pressed, as a click does (#1175).
         if dict["floatingSidebar"] == "pressZoom" { main.floatingSidebar?.trafficLights?.debugPressZoom(); return true }
+        // unusedKeys=<label>: how many key presses reached the end of a window's views with nothing taking them, where
+        // macOS plays its alert sound, since the readout before (#2809). The first one starts the count. The sound
+        // stays off from then on, for whoever is at the Mac.
+        if let label = dict["unusedKeys"] { CraLog.note("unused keys \(label): \(UnusedKeyCount.take())") }
         // floatingSidebar=cancelOperation: Esc as AppKit gives it to the sidebar's panel when the panel has the keyboard
         // (after a click in it), cancelOperation: then keyDown:; a test copy behind other apps never has a key window (#1938).
         if dict["floatingSidebar"] == "cancelOperation", let panel = main.floatingSidebar?.panelWindow {
@@ -1387,6 +1399,26 @@ extension AppDelegate {
             CraLog.note("web app launch \(label): browser windows shown=\(shown) of \(mainWindows.count) heldBack=\(windowsHeldBack ? 1 : 0) hidden=\(NSApp.isHidden ? 1 : 0)")
             return true
         }
+        // headlessLaunch=<label>: headless, --no-first-run and --user-data-dir wiring readout (#2658).
+        if let label = dict["headlessLaunch"] {
+            let onScreen = Set((CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? [])
+                .compactMap { $0[kCGWindowNumber as String] as? Int })
+            let shown = mainWindows.filter { $0.window.map { onScreen.contains($0.windowNumber) } ?? false }.count
+            let visible = NSApp.windows.filter(\.isVisible).count
+            let policy: String = switch NSApp.activationPolicy() {
+            case .regular: "regular"
+            case .accessory: "accessory"
+            case .prohibited: "prohibited"
+            @unknown default: "unknown"
+            }
+            let fm = FileManager.default
+            let root = AppPaths.chromiumCache
+            let portAtRoot = fm.fileExists(atPath: root.appendingPathComponent("DevToolsActivePort").path) ? 1 : 0
+            let defaultAtRoot = fm.fileExists(atPath: root.appendingPathComponent("Default").path) ? 1 : 0
+            let nestedChromium = fm.fileExists(atPath: root.appendingPathComponent("Chromium").path) ? 1 : 0
+            CraLog.note("headless launch \(label): headless=\(isHeadless ? 1 : 0) policy=\(policy) onboarding=\(needsOnboarding ? 1 : 0) isOnboarding=\(isOnboarding ? 1 : 0) windowsShown=\(shown) appKitVisible=\(visible) chromiumDir=\(root.lastPathComponent) devToolsPortAtRoot=\(portAtRoot) defaultAtRoot=\(defaultAtRoot) nestedChromium=\(nestedChromium)")
+            return true
+        }
         // webAppInFront=<app's name>: whether that app's window is in front of every browser window (#1914). Its windows
         // belong to its launcher's process; a floating window (picture in picture) has a layer of its own.
         if let name = dict["webAppInFront"] {
@@ -1403,7 +1435,8 @@ extension AppDelegate {
         }
         // clickNextDialog=<button>: the next modal question (a quit's, which holds the commands while it is up) gets a click
         // on that button, the way a person's click arrives; "next dialog <title>: <button> answered" once it closed (#2334).
-        if let button = dict["clickNextDialog"] { Self.clickNextDialog(button); return true }
+        // &in=<title>: only the question with that title, when another one is still up as this is sent.
+        if let button = dict["clickNextDialog"] { Self.clickNextDialog(button, in: dict["in"]); return true }
         // appsAloneCheck=1: what a launcher's start does after WebAppLaunch.waitForItsApp: Cra quits when no app opened (#2334).
         if dict["appsAloneCheck"] != nil { quitIfOnlyForApps("no app opened after its launcher started Cra"); return true }
         // appsAloneUnhide=1: Cra unhidden from outside, as Show All in another app's menu does (#2334); =regular: with macOS
@@ -1447,13 +1480,14 @@ extension AppDelegate {
         return false
     }
 
-    /// Waits up to 30 s for a dialog to show, then clicks `button` in it. Timers in the common modes run inside a modal
-    /// question's loop too. First "next dialog <title>: dock=<policy> front=<no other app's window over it> key=<0|1>".
-    private static func clickNextDialog(_ button: String) {
+    /// Waits up to 30 s for a dialog to show (the one titled `title`, when given), then clicks `button` in it. Timers in
+    /// the common modes run inside a modal question's loop too. First "next dialog <title>: dock=<policy> front=<no other app's window over it> key=<0|1>".
+    private static func clickNextDialog(_ button: String, in title: String?) {
         let started = Date()
         let poll = Timer(timeInterval: 0.25, repeats: true) { timer in
             MainActor.assumeIsolated {
-                guard let dialog = AppDialog.presented, dialog.isShowing, let panel = dialog.window else {
+                guard let dialog = AppDialog.presented, dialog.isShowing, let panel = dialog.window,
+                      title == nil || dialog.title == title else {
                     if Date().timeIntervalSince(started) > 30 { timer.invalidate(); CraLog.note("next dialog: none to click \(button) in") }
                     return
                 }
@@ -1523,6 +1557,31 @@ enum PageScrollCount {
         let block: @convention(block) (AnyObject, NSEvent) -> Void = { view, event in
             MainActor.assumeIsolated { if counting { count += 1 } }
             original(view, sel, event)
+        }
+        method_setImplementation(method, imp_implementationWithBlock(block))
+    }
+}
+
+/// Counts the key presses no view of a window took, which AppKit answers with the alert sound (NSResponder.noResponder(for:)).
+@MainActor
+private enum UnusedKeyCount {
+    private static var count = 0
+    private static var installed = false
+
+    static func take() -> Int {
+        install()
+        defer { count = 0 }
+        return count
+    }
+
+    private static func install() {
+        let sel = #selector(NSResponder.noResponder(for:))
+        guard !installed, let method = class_getInstanceMethod(NSWindow.self, sel) else { return }
+        installed = true
+        let original = unsafeBitCast(method_getImplementation(method), to: (@convention(c) (AnyObject, Selector, Selector) -> Void).self)
+        let block: @convention(block) (AnyObject, Selector) -> Void = { responder, event in
+            guard event == #selector(NSResponder.keyDown(with:)) else { return original(responder, sel, event) }
+            MainActor.assumeIsolated { count += 1 }
         }
         method_setImplementation(method, imp_implementationWithBlock(block))
     }

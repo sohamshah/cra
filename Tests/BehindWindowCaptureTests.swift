@@ -21,6 +21,7 @@ enum BehindWindowCaptureTests {
             print("AppKit makes no capture layer on this Mac (GitHub's runners): compared with the values recorded from its own")
         }
         theLayerHasTheRecordedValues()
+        theKeeperIsOnePointOfTheSameCapture()
         print(failures == 0 ? "behind-window capture: all passed" : "behind-window capture: \(failures) failed")
         exit(failures == 0 ? 0 : 1)
     }
@@ -31,6 +32,9 @@ enum BehindWindowCaptureTests {
         let window = NSWindow(contentRect: frame, styleMask: [.titled, .fullSizeContentView], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         window.isOpaque = false
+        // Cra copies the material's dark look in Light too (docs/arc-reverse-engineering.md, "Cra's recipe for light vibrant
+        // themes"). macOS saturates its light one by 1.9, not 1.6, so on a Mac in Light this compared two looks.
+        window.appearance = NSAppearance(named: .darkAqua)
         let view = NSVisualEffectView(frame: frame)
         view.material = .hudWindow
         view.blendingMode = .behindWindow
@@ -84,6 +88,13 @@ enum BehindWindowCaptureTests {
         }
         let filters = ["sdrNormalize", "gaussianBlur inputRadius=30 inputNormalizeEdges=1", "colorSaturate inputAmount=1.6"]
         check(read(cra) == filters, "the filters are the recorded ones: \(read(cra))")
+    }
+
+    /// It keeps the blur alive while the sidebar's own capture is out (space-swipe-keeps-blur): another kind of layer wouldn't.
+    static func theKeeperIsOnePointOfTheSameCapture() {
+        guard let keeper = BehindWindowCapture.makeKeeper(), let cra = BehindWindowCapture.makeLayer() else { return check(false, "Cra makes its keeper") }
+        check(keeper.frame == CGRect(x: 0, y: 0, width: 1, height: 1), "the keeper is one point: \(keeper.frame)")
+        check(settings(of: keeper) == settings(of: cra) && read(keeper) == read(cra), "the keeper is the sidebar's capture in every setting")
     }
 
     static func read(_ layer: CALayer?) -> [String] {

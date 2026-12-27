@@ -362,7 +362,7 @@ struct AppSettingsList: View {
             // Arc Search's "Sync with Arc Desktop / Sign in": Cra's Mac shares its Spaces through iCloud.
             Section {
                 ActionRow(label: SettingLabel(title: L10n.tr("Sync with Cra for Mac"), symbol: "arrow.triangle.2.circlepath", color: Color(red: 0.55, green: 0.1, blue: 0.5),
-                                              subtitle: FileManager.default.ubiquityIdentityToken == nil ? L10n.tr("Sign in to iCloud") : L10n.tr("Through iCloud"))) { model.showSpaces() }
+                                              subtitle: FileManager.default.ubiquityIdentityToken == nil && SyncedSidebar.mac == nil ? L10n.tr("Sign in to iCloud") : L10n.tr("Through iCloud"))) { model.showSpaces() }
                     .accessibilityIdentifier("setting-sync")
             }
             .settingsRow()
@@ -525,7 +525,7 @@ struct BlockListsView: View {
                 }
                 .accessibilityIdentifier("block-lists-add")
             } footer: {
-                Text(L10n.tr("Add a list to block more, like ads in your country. Cra uses hosts files, domain lists and Adblock Plus lists such as EasyList, with their path and element-hiding rules, where Block Ads is on, and fetches each list again every day. Rules the iPhone’s blocker can’t run, like scriptlets, are left out and counted."))
+                Text(L10n.tr("Add a list to block more, like ads in your country. Cra uses hosts files, domain lists and Adblock Plus lists such as EasyList, scriptlets included, where Block Ads is on, and fetches each list again every day. Rules Cra can’t use are left out and counted."))
             }
             .settingsRow()
         }
@@ -562,7 +562,7 @@ struct BlockListsView: View {
                     } else if let list {
                         // A list with full rules (#570) says how many apply once they're read.
                         let summary = lists.rules[address].map(CustomBlocklist.summary) ?? L10n.tr("Reading the list…")
-                        Text(L10n.tr("\(summary) · Updated \(list.fetched.formatted(.relative(presentation: .named)))"))
+                        Text(L10n.tr("\(summary) · Updated \(list.fetched.formatted(.relative(presentation: .named).locale(L10n.locale)))"))
                     } else {
                         Text(L10n.tr("Fetching…"))
                     }

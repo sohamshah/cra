@@ -94,7 +94,12 @@ extension AppDelegate {
             return true
         }
         // commandBarShadow=<label> (#1049): the open bar's shadow panel (room round the bar, opacity, blur, drop).
+        // &resizeFirst=<w>x<h> (#2747): the window at that size first, the shadow read in the same turn, as each step of a
+        // drag of the window's edge draws it.
         if let label = dict["commandBarShadow"] {
+            if let size = dict["resizeFirst"]?.split(separator: "x").compactMap({ Double($0) }), size.count == 2, let w = main.window {
+                w.setFrame(NSRect(x: w.frame.minX, y: w.frame.maxY - size[1], width: size[0], height: size[1]), display: false)
+            }
             NSLog("Cra command bar shadow %@: %@", label, main.debugCommandBarShadow ?? "none")
             return true
         }
@@ -194,6 +199,8 @@ extension AppDelegate {
         }
         // iconPicker=<label>: whether an icon picker is on screen (a space's, a split's, a tab's or a folder's) and
         // what its search field shows, or "closed" (Esc closes it, IconPickerEscape).
+        // iconPickerSize=<label>: its popover's and its own size, and where its tabs are.
+        if let label = dict["iconPickerSize"] { CraLog.note("icon picker size \(label): \(IconPickerEscapeView.sizeReadout)"); return true }
         if let label = dict["iconPicker"] { CraLog.note("icon picker \(label): \(IconPickerEscapeView.readout)"); return true }
         // emojiPicker=<label>: what the Emoji tab's search found (its text, how many, the first), or "closed".
         if let label = dict["emojiPicker"] { CraLog.note("emoji picker \(label): \(SpaceIconPicker.emojiReadout ?? "closed")"); return true }
@@ -678,10 +685,10 @@ extension AppDelegate {
         // rendererReuse=1: a renderer process started inside the notice that the one before it ended
         // (crash-extensions-renderer-reused-on-exit); its steps go to Chrome's log.
         if dict["rendererReuse"] == "1" { CraEngineRuntime.reuseRendererInsideExitNotice(); return true }
-        // appWindows=<label>: every window of Cra's on screen, front to back, by class, size and parent: what
+        // appWindows=<label>: every window of Cra's on screen (on any macOS Space), front to back, by class, size and parent: what
         // a page's feature put up when no other readout knows its window (the share picker, web features).
         if let label = dict["appWindows"] {
-            for w in (NSWindow.windowNumbers(options: []) ?? []).compactMap({ NSApp.window(withWindowNumber: $0.intValue) })
+            for w in (NSWindow.windowNumbers(options: .allSpaces) ?? []).compactMap({ NSApp.window(withWindowNumber: $0.intValue) })
             where w.isVisible && w.alphaValue > 0 {
                 CraLog.note("app window \(label): \(NSStringFromClass(type(of: w))) \(Int(w.frame.width))x\(Int(w.frame.height)) at \(Int(w.frame.minX)),\(Int(w.frame.minY)) level=\(w.level.rawValue) parent=\(w.parent.map { NSStringFromClass(type(of: $0)) } ?? "-")")
             }
@@ -705,7 +712,8 @@ extension AppDelegate {
         }
         // pip=<label>: Chromium's Picture in Picture window as Cra keeps it; pipKey=space|force asks
         // it to become key the ways Chromium can leave it open to that (#262); pipDrop=left|right|top|bottom
-        // lets it go half past that edge of the screen, as a mouse drag does (#332); pipClick=<n> clicks
+        // lets it go half past that edge of the screen, as a mouse drag does (#332; with the setting on, left and right
+        // tuck it away, and tucked= says where, #2680); pipClick=<n> clicks
         // the video, as the last of n quick clicks (2: a double click, back to the tab); pipSeek=<0…1>
         // presses the scrubber that far along; pipSize=<0…1> resizes it to that share of its
         // display's width; pipButton=back|minimize|close clicks that hover button (#434); pipShow=1
@@ -730,10 +738,11 @@ extension AppDelegate {
             return true
         }
         // drawnShadow=<label>: "drawn shadow <label>: system=… drawn=active|inactive|none visible=… below=… frame=… window=…
-        // shadowWindow=…", the front window's shadow drawn once under it (DrawnWindowShadow, #1068).
+        // shadowWindow=… look=dark|light", the front window's shadow drawn once under it (DrawnWindowShadow, #1068).
         if let label = dict["drawnShadow"], let w = main.window {
             CraLog.note("drawn shadow \(label): system=\(w.hasShadow) " + (main.drawnShadow?.readout ?? "drawn=none")
-                        + " window=\(w.windowNumber) shadowWindow=\(main.drawnShadow?.windowNumber ?? 0)")
+                        + " window=\(w.windowNumber) shadowWindow=\(main.drawnShadow?.windowNumber ?? 0)"
+                        + (main.drawnShadow?.isShown == true ? " look=\(main.drawnShadow?.shownAppearance ?? "none")" : ""))
             return true
         }
         // windowRim=<label>: "window rim <label>: drawn=true white=… width=… radius=… fills=… top=…" or "drawn=false", the

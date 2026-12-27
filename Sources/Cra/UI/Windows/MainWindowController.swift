@@ -102,6 +102,12 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
     var windowFullscreenEscape = WindowFullscreenEscape()
     /// Between AppKit's will- and did-callbacks of entering or leaving full screen: Esc does nothing then (#1398).
     var fullScreenTransitioning = false
+    /// Between AppKit's will- and did-callbacks of entering full screen, and whether a way out asked for meanwhile waits
+    /// for the end of it (holdsFullScreenToggle).
+    var enteringFullScreen = false
+    var leavesFullScreenOnceIn = false
+    /// From the window starting for the Dock until it has landed again: its shadow is the system's (refreshShadow, #2673).
+    var dockTrip = WindowDockTrip()
     /// Cra is putting the window back into full screen (enterSavedFullScreen: a launch, a return from the menu bar, a
     /// new window from a full-screen one, #426): the user didn't just ask, so no toast (#1398).
     var restoringFullScreen = false
@@ -387,6 +393,12 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
         browsers.pictureInPictureReturning = { [weak self] returning in self?.floatingSidebar?.liftOverPictureInPicture(returning) }
         browsers.windowCloses = { [weak self] in self.map { $0.isTornDown || $0.isPutAway } ?? true }
         browsers.agentKeepsTabsBehind = { MCPServer.shared.keepsPagesTabBehind($0, onScreen: $1) }
+        browsers.pageOpensInFront = { [weak app] source in
+            guard TabActivationRaise.newTabBringsCraForward(behind: false, appActive: NSApp.isActive,
+                                                            openedByAgent: source.map { MCPServer.shared.works(in: $0) } ?? false,
+                                                            headless: app?.isHeadless ?? false) else { return }
+            NSApp.activate(ignoringOtherApps: true)
+        }
         // A drop on a page from another app leaves Cra behind (#1332).
         browsers.pageViewShown = { container in
             guard !PageDropActivation.patched, let page = EmbeddedPages.webContentsView(in: container) else { return }
@@ -641,7 +653,13 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
 
     var coverageRecheckWork: DispatchWorkItem?
 
+    /// The windows over this one that it was used through (WindowCoverage.Snapshot.usedThrough), by number: they are clear.
+    var clearWindowsOver: Set<Int> = []
+    var usedThroughWork: DispatchWorkItem?
+
     var debugCover: NSWindow?
+    /// `cra://debug?coverWindow=clear`.
+    var debugClearCover: NSWindow?
 
     /// Scenarios (cra://debug?mainOtherSpace=1): this window counts as on a Space that isn't in front, as a full-screen
     /// window is from another desktop; a test copy can't switch Spaces (#1459).
@@ -795,8 +813,11 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
     /// lands, when the sidebar takes it over, docked.
     var hiddenLibrary: (view: LibraryView, page: LibraryPage, width: CGFloat, reveal: CGFloat)?
 
-    /// A swipe out of the Library that ended on a hidden sidebar: the rest of it pages nothing.
+    /// A swipe out of the Library that ended on a hidden sidebar, or one a drag sent the Library back from: the rest
+    /// of it pages nothing.
     var swipeSpent = false
+    /// Whether the swipe may go on past the spaces.
+    var swipeEnds = SidebarSwipeEnds()
 
     /// When the "+"'s ring became full, while it is.
     var newSpaceFullSince: CFTimeInterval?
@@ -871,8 +892,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
 
     let notifyMePopover = NotifyMePopover()
 
-    /// The space the Site Control Center was opened in.
-    var siteControlCenterSpaceID: UUID?
+    /// The space and tab the Site Control Center was opened on.
+    var siteControlCenterOrigin: SiteControlCenterOrigin?
 
     /// The card with Zap's shelf under it.
     weak var zapCard: PaneCardView?
@@ -1283,7 +1304,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
         protectedVideoPrompt = wanted
         guard let wanted, let prompt, let window, window.isVisible else { return protectedVideoPrompt = nil }
         let answer = { [weak self] (choice: ProtectedVideoPrompt.Choice?) in
-            ShinyToast.Action(title: choice?.rawValue ?? "", run: { self?.answerProtectedVideo(wanted.tab, choice) }, answers: true)
+            ShinyToast.Action(title: choice?.title ?? "", run: { self?.answerProtectedVideo(wanted.tab, choice) }, answers: true)
         }
         toast.show(ProtectedVideoPrompt.text, action: prompt.choices.first.map(answer),
                    second: prompt.choices.count > 1 ? answer(prompt.choices[1]) : nil,
@@ -1534,6 +1555,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
     // MARK: BrowserManagerDelegate
 
     func browserManagerDidUpdate(_ tabID: UUID) {
+        EngineTabGroups.shared.pageUpdated(tabID)
         LinkSummaryPreviewController.shared.validate(windowID: windowID)
         syncSidebarUI()
         let colors = browsers.runtimes.compactMapValues { $0.backgroundColor.isEmpty ? nil : $0.backgroundColor }
@@ -2272,6 +2294,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
     func debugImportList() -> String { importWindow?.debugShowSources() ?? "no import window" }
     func debugImportPreview(_ action: String) -> String { importWindow?.debugPreview(action) ?? "no import window" }
     func debugImportPrivacy() -> String { importWindow?.debugShowPrivacy() ?? "no import window" }
+    func debugImportPrivacyTick(_ row: String) -> String { importWindow?.debugTickPrivacy(row) ?? "no import window" }
     func debugImportDefaultBrowserStep(_ action: String) -> String { importWindow?.debugDefaultBrowserStep(action) ?? "no import window" }
 
     /// The first launch's intro over the onboarding cover, while it plays (#1877).

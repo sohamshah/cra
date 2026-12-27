@@ -7,7 +7,6 @@ Sources/Cra/Services/ChromiumFilterLists.swift	*	a native messaging manifest, wh
 Sources/Cra/Services/CraLog.swift	*	the log
 Sources/Cra/Services/ExtensionStore.swift	Cra	the domain of an error, which nobody reads
 Sources/Cra/Services/InstalledApps.swift	Cra Apps.localized	the folder the engine writes web apps to
-Sources/Cra/Services/MCPCommandLineSetup.swift	*	named as one message in install(agentsEnabled:)
 Sources/Cra/Services/MCPServer.swift	*	named where it leaves (MCPProtocol.error, MCPProtocol.content)
 Sources/Cra/Services/MCPServer+Repl.swift	*	named where it leaves (MCPProtocol.content)
 Sources/Cra/Services/SafeStorage.swift	*	the Keychain item: another name would lose saved sign-ins
@@ -38,6 +37,7 @@ Packages/CraCore/Sources/CraCore/MemberCard.swift	Crab	Fossil in Blas
 Packages/CraCore/Sources/CraCore/SettingsSearch.swift	Send anonymous data to Cra	the row that Blas doesn't have, by its key
 Packages/CraCore/Sources/CraCore/SettingsSync.swift	Cra	the folder that sync and Export write
 Packages/CraCore/Sources/CraCore/Sharing.swift	https://crabrowser.app	Cra's server: Blas sends it nothing (Sharing.mayReport)
+Packages/CraCore/Sources/CraCore/SiteSearchSeed.swift	Cra Site Search Seed	the name of a marker file, which nobody opens
 Packages/CraCore/Sources/CraCore/Sharing.swift	Cra-	macOS names a crash report after the program's file, which is Cra in both
 Packages/CraCore/Sources/CraCore/SiteLinks.swift	*	Cra's side of each pair (SiteLinks.own, HelpMenuLinks.own)
 Packages/CraCore/Sources/CraCore/UpdateChangelog.swift	*	the updater, which needs a feed that Blas doesn't have

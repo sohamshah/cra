@@ -145,7 +145,7 @@ final class HomeSuggestionList: NSView {
         /// HomeRowView: `height` tall at `pitch`, the selected row in `selection`.
         case light(height: CGFloat, pitch: CGFloat, radius: CGFloat, titleSize: CGFloat)
     }
-    var style: Style = .arc { didSet { if style != oldValue { for r in rows { r.removeFromSuperview() }; rows = [] } } }
+    var style: Style = .arc { didSet { if style != oldValue { for r in rows.values { r.removeFromSuperview() }; rows = [:] } } }
     /// The light rows' selected fill (nil: the space's, as the bar's).
     var selection: NSColor?
     var rowHeight: CGFloat { if case .light(let h, _, _, _) = style { return h }; return 46 }
@@ -154,7 +154,8 @@ final class HomeSuggestionList: NSView {
 
     let controller: CommandBarController
     private let favicons: FaviconCache
-    private var rows: [HomeRow] = []
+    /// By their place in the list, each made when it first comes into view, as the ⌘T bar's (#2588).
+    private var rows: [Int: HomeRow] = [:]
     private(set) var shownRows = 0
     /// Where the list is scrolled to, in points, as the ⌘T bar's (CraCore CommandBarRowWindow.Offset, #1333).
     private var offset: CGFloat = 0
@@ -198,7 +199,7 @@ final class HomeSuggestionList: NSView {
     }
 
     func clear() {
-        for r in rows { r.isHidden = true }
+        for r in rows.values { r.isHidden = true }
         shownRows = 0
         offset = 0
         alignedFor = nil
@@ -216,26 +217,6 @@ final class HomeSuggestionList: NSView {
             highlight = NSColor(srgbRed: tones.selection.rgb.r, green: tones.selection.rgb.g, blue: tones.selection.rgb.b, alpha: tones.selection.alpha)
         }
         if let sel = selection, case .light = style, c.scope == nil { highlight = sel }
-        while rows.count < items.count {
-            let r: HomeRow
-            if case .light(_, _, let radius, let size) = style { r = HomeRowView(radius: radius, titleSize: size) } else { r = CommandBarRowView() }
-            r.onHover = { [weak self, weak r] in
-                guard let self, let r, let i = self.rows.firstIndex(where: { $0 === r }) else { return }
-                self.controller.hover(row: i)
-                // A hover selects the row where it is, a cut one included: the list doesn't move under the pointer.
-                self.alignedFor = (self.controller.selectedIndex, self.controller.result.items.count, self.controller.query)
-            }
-            r.onClick = { [weak self, weak r] in
-                guard let self, let r, let i = self.rows.firstIndex(where: { $0 === r }), self.controller.result.items.indices.contains(i) else { return }
-                self.controller.commit(self.controller.result.items[i])
-            }
-            r.onDelete = { [weak self, weak r] in
-                guard let self, let r, let i = self.rows.firstIndex(where: { $0 === r }) else { return }
-                self.controller.delete(row: i)
-            }
-            rows.append(r)
-            addSubview(r, positioned: .below, relativeTo: notice)
-        }
         notice.isHidden = !c.showsNoticeBanner
         if !notice.isHidden { notice.apply(tones: tones) }
         shownRows = CommandBarRowWindow.shown(count: items.count, banner: c.showsNoticeBanner)
@@ -254,8 +235,29 @@ final class HomeSuggestionList: NSView {
         let entering = wasEmpty && shownRows > 0
         wasEmpty = shownRows == 0
         let inView = rowsInView
-        for (i, r) in rows.enumerated() {
-            guard i < items.count, inView.contains(i) else { r.isHidden = true; continue }
+        for i in inView where rows[i] == nil {
+            let r: HomeRow
+            if case .light(_, _, let radius, let size) = style { r = HomeRowView(radius: radius, titleSize: size) } else { r = CommandBarRowView() }
+            r.onHover = { [weak self] in
+                guard let self else { return }
+                self.controller.hover(row: i)
+                // A hover selects the row where it is, a cut one included: the list doesn't move under the pointer.
+                self.alignedFor = (self.controller.selectedIndex, self.controller.result.items.count, self.controller.query)
+            }
+            r.onClick = { [weak self] in
+                guard let self, self.controller.result.items.indices.contains(i) else { return }
+                self.controller.commit(self.controller.result.items[i])
+            }
+            r.onDelete = { [weak self] in
+                guard let self else { return }
+                self.controller.delete(row: i)
+            }
+            rows[i] = r
+            addSubview(r, positioned: .below, relativeTo: notice)
+        }
+        for (i, r) in rows where !inView.contains(i) { r.isHidden = true }
+        for i in inView {
+            guard let r = rows[i] else { continue }
             let s = items[i]
             let icon = s.faviconKey.flatMap { favicons.image(forKey: $0) }
             if !favicons.hasOwnImage(forKey: s.faviconKey), let url = s.url {
@@ -311,9 +313,15 @@ final class HomeSuggestionList: NSView {
         return rowsInView.lowerBound
     }
 
+    /// cra://debug?homePageRemove (#2812): the ✕ of the row in view whose address holds `text`.
+    func debugRemove(_ text: String) -> NSView? {
+        let items = controller.result.items
+        return rowsInView.first { items[$0].url?.contains(text) == true }.flatMap { (rows[$0] as? HomeRowView)?.debugRemove }
+    }
+
     /// Each row at its place in the whole list, less the offset; the clip shows the ones in view.
     private func layoutRows() {
-        for (i, r) in rows.enumerated() where !r.isHidden {
+        for (i, r) in rows where !r.isHidden {
             r.frame = NSRect(x: inset, y: CGFloat(i) * pitch - offset, width: max(0, bounds.width - 2 * inset), height: rowHeight)
         }
         // The rows may have moved under a resting pointer (a scroll, ↓ past the rows in view, a new list): each row's
@@ -686,7 +694,9 @@ final class HomeRowView: NSView, HomeRow {
     private let letter = NSTextField(labelWithString: "")
     private let label = NSTextField(labelWithString: "")
     private let hint = NSTextField(labelWithString: "")
-    private let remove = NSButton()
+    private let remove = HomeRemoveButton()
+    /// The press began on the row itself: only then does letting go of it open the page (#2812).
+    private var pressed = false
     private var hovered = false { didSet { if hovered != oldValue { paint() } } }
     private var selected = false
     private var deletable = false
@@ -729,6 +739,7 @@ final class HomeRowView: NSView, HomeRow {
     override var isFlipped: Bool { true }
 
     @objc private func removePressed() { onDelete() }
+    var debugRemove: NSView? { remove.isHidden ? nil : remove }
 
     func show(_ s: Suggestion, icon image: NSImage?, selected: Bool, highlight: NSColor, space: Space?, dark: Bool, compact: Bool, deletable: Bool) {
         let otherSpace = space?.title
@@ -823,10 +834,23 @@ final class HomeRowView: NSView, HomeRow {
 
     override func mouseEntered(with event: NSEvent) { hovered = true; needsLayout = true }
     override func mouseExited(with event: NSEvent) { hovered = false; needsLayout = true }
-    override func mouseDown(with event: NSEvent) {}
+    override func mouseDown(with event: NSEvent) { pressed = true }
     override func mouseUp(with event: NSEvent) {
-        if bounds.contains(convert(event.locationInWindow, from: nil)) { onClick() }
+        defer { pressed = false }
+        if pressed, bounds.contains(convert(event.locationInWindow, from: nil)) { onClick() }
     }
+}
+
+/// The ✕ on a row: it keeps its press to itself, as the ⌘T bar's does (CommandBarDeleteTile). A system button hands a release
+/// it has no press for on to the row, which would open the page instead of removing it (#2812).
+final class HomeRemoveButton: NSButton {
+    override func mouseDown(with event: NSEvent) { highlight(true) }
+    override func mouseDragged(with event: NSEvent) { highlight(holds(event)) }
+    override func mouseUp(with event: NSEvent) {
+        highlight(false)
+        if holds(event) { sendAction(action, to: target) }
+    }
+    private func holds(_ event: NSEvent) -> Bool { bounds.contains(convert(event.locationInWindow, from: nil)) }
 }
 
 /// Rows scroll, or ↓ moves the list, under a resting pointer: AppKit sends them no mouseEntered or mouseExited then, so

@@ -20,12 +20,17 @@ struct SidebarColors: Equatable {
     var countBadgeFill = NSColor.clear
     /// Settings ▸ Design ▸ Sidebar ▸ Selected tab glow: the hairline and glow around the palette fill, nil for Off.
     var selectedTab: SelectedTabLook?
+    /// The space where the list's sidebar begins and ends, in Display P3 numbers: what a group's card lies on, which its
+    /// name reads against (GroupColor.title, #1268). None outside a space's list, where a name keeps Dia's tone.
+    var grounds: [RGB] = []
 
     init() {}
 
-    init(_ p: SpacePalette, glow: SelectedTabGlow) {
+    /// A space's list, over `stretch` of the space's gradient (SpaceGradient.stretch).
+    init(_ p: SpacePalette, glow: SelectedTabGlow, along stretch: ClosedRange<Double> = 0...1) {
         self.init(p)
         selectedTab = SelectedTabLook.look(glow, dark: p.isDark)
+        grounds = p.grounds(along: stretch)
     }
 
     init(_ p: SpacePalette) {
@@ -1228,6 +1233,8 @@ struct DropDecor: Equatable {
     var splitLeading: Bool?
     /// On cards, a closed folder that takes the drop: its box grows down over Dia's gap by this much (SidebarDragGap).
     var growBox: CGFloat = 0
+    /// A drag rests here and opens the row (SidebarSpring), and no other mark above shows it.
+    var springLit = false
 
     struct Badge: Equatable {
         let symbol: String
@@ -1388,6 +1395,18 @@ class SidebarRowView: NSView {
     override var isFlipped: Bool { true }
     override var mouseDownCanMoveWindow: Bool { false }
 
+    /// The list takes every drag over a row. Each NSImageView asks for dragged files by itself, so the icon of the "Move to
+    /// Folder" badge took a PDF from the list, and the folder it rested on never opened (SidebarSpring, #2320).
+    override func didAddSubview(_ subview: NSView) {
+        super.didAddSubview(subview)
+        Self.leaveDragsToList(subview)
+    }
+
+    private static func leaveDragsToList(_ view: NSView) {
+        view.unregisterDraggedTypes()
+        view.subviews.forEach(leaveDragsToList)
+    }
+
     /// A scenario's stand-in for the window's backing scale (`cra://debug?rowLook=…&scale=1`), for a 1x screen's rows.
     static var debugScale: CGFloat?
 
@@ -1403,6 +1422,31 @@ class SidebarRowView: NSView {
     override func viewDidChangeBackingProperties() {
         super.viewDidChangeBackingProperties()
         needsLayout = true
+    }
+
+    /// The row can take another Tab height, Text size and Corners as it stands (resizeInPlace). Only a row that sets
+    /// again, in resizeText, every size it was made with says yes.
+    var resizesInPlace: Bool { false }
+    func resizeText() {}
+
+    /// Tab height, Text size or Corners changed: the row takes the new size as it stands, and says whether it could.
+    /// One that says no is made again. A slider's every step made every row again before. No for a row with Liquid
+    /// Glass, a box or a drop on it, or on its way out: those get their corners where they are put on.
+    final func resizeInPlace() -> Bool {
+        guard resizesInPlace, selectionGlass == nil, !boxed, !isLeaving, decor == DropDecor() else { return false }
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        defer { CATransaction.commit() }
+        layer?.cornerRadius = CraMetrics.rowCorner
+        fillLayer.cornerRadius = fillCorner
+        if showsKeyRing {
+            setKeyRing(false)
+            setKeyRing(true)
+        }
+        resizeText()
+        // Last: the commit can lay the row out at once, and it must find the new text size.
+        needsLayout = true
+        return true
     }
 
     /// Settings ▸ Tabs ▸ "Switch tabs from behind other apps" (#1015): on, the row hears the click that brings Cra
@@ -1510,8 +1554,8 @@ class SidebarRowView: NSView {
 
     func refreshBackground() {
         var fill = baseFill()
-        if decor.splitLeading != nil { fill = .clear } else if decor.badge != nil, fill == .clear { fill = colors.selectedFill }
-        let level = decor.splitLeading == nil && decor.badge == nil ? (decor.growBox > 0 ? boxDepth : boxLevel()) : nil
+        if decor.splitLeading != nil { fill = .clear } else if decor.badge != nil || decor.springLit, fill == .clear { fill = colors.selectedFill }
+        let level = decor.splitLeading == nil && decor.badge == nil && !decor.springLit ? (decor.growBox > 0 ? boxDepth : boxLevel()) : nil
         if level != nil || boxed {
             CATransaction.begin()
             CATransaction.setDisableActions(true)
@@ -1920,6 +1964,15 @@ class SidebarRowView: NSView {
         debugBoxSlide = slide.duration
     }
 
+    /// The row a drag rests on blinks its light twice before it opens (SidebarSpring).
+    func blinkFill() {
+        let blink = CAKeyframeAnimation(keyPath: "opacity")
+        blink.values = SidebarSpring.blinkLevels
+        blink.calculationMode = .discrete
+        blink.duration = SidebarSpring.blink
+        fillLayer.add(blink, forKey: "springBlink")
+    }
+
     /// Dia's floating row (SidebarDragGap): the row as it looks now, without its fill, which the floating row paints
     /// in the open tab's look, laid out with a fill `fillWidth` wide, so its title and buttons sit as in a row of the
     /// level where the drag will land. The row's frame is put back before the drawing shows.
@@ -2249,6 +2302,13 @@ final class TabRowView: SidebarRowView, ArcTooltipTarget, NSTextFieldDelegate {
     }
 
     required init?(coder: NSCoder) { fatalError() }
+
+    override var resizesInPlace: Bool { renameField == nil && focusRing == nil && sharedRing == nil }
+    override func resizeText() {
+        titleLabel.font = .systemFont(ofSize: CraMetrics.titleSize)
+        regionLayer.cornerRadius = fillCorner
+        refreshResponsiveTitle()
+    }
 
     var tidyTitleLayout: TidyTitleLayout {
         layoutSubtreeIfNeeded()
@@ -2883,11 +2943,6 @@ final class TabRowView: SidebarRowView, ArcTooltipTarget, NSTextFieldDelegate {
             shown.append(agentFace)
         }
         syncAgentMark(m.agentMark)
-        // A tab with a Peek open keeps its badge on hover, as Arc's does: the × comes in after it, not in its place (#944).
-        if let peek = m.peekIcon, !m.editing {
-            peekBadge.show(peek, flip: false, colors: colors)
-            shown.append(peekBadge)
-        }
         if m.unread && !m.selected && !isHovered {
             unreadDot.layer?.backgroundColor = colors.textPrimary.withAlphaComponent(0.55).cgColor
             shown.append(unreadDot)
@@ -2919,6 +2974,12 @@ final class TabRowView: SidebarRowView, ArcTooltipTarget, NSTextFieldDelegate {
             }
             closeButton.colors = colors
             shown.append(closeButton)
+        }
+        // A tab with a Peek open keeps its badge at the row's end, as Arc's does: the × comes in before it on hover, and
+        // the badge doesn't move (#944, #2677).
+        if let peek = m.peekIcon, !m.editing {
+            peekBadge.show(peek, flip: false, colors: colors)
+            shown.append(peekBadge)
         }
         guard shown.map(ObjectIdentifier.init) != accessories.map(ObjectIdentifier.init) else { return }
         for v in accessories where !shown.contains(where: { $0 === v }) { v.isHidden = true }
@@ -2957,12 +3018,13 @@ final class TabRowView: SidebarRowView, ArcTooltipTarget, NSTextFieldDelegate {
             button.frame = NSRect(x: x - (s.width - Self.soundGlyphWidth) / 2, y: (h - s.height) / 2, width: s.width, height: s.height)
             x += Self.soundGlyphWidth + 8
         }
-        // The unread dot and a peek badge are centred where the close button shows on hover, which
-        // is also under a live folder's refresh button (FolderRowView, Arc lines them up too).
+        // The unread dot is centred where the close button shows on hover, which is also under a live folder's
+        // refresh button (FolderRowView, Arc lines them up too). A peek badge comes after either, at the row's end.
         let trailing = TabRowTrailing.layout(rowWidth: bounds.width, textX: x, controls: accessories.map {
             TabRowTrailing.Control(width: $0.frame.width,
-                                   slot: $0 === unreadDot || ($0 === peekBadge && !isHovered) || $0 === agentFace ? Self.closeSize : nil,
-                                   gapAfter: $0 === shareInsteadButton ? 0 : TabRowTrailing.controlGap)
+                                   slot: $0 === unreadDot || $0 === peekBadge || $0 === agentFace ? Self.closeSize : nil,
+                                   gapAfter: $0 === shareInsteadButton ? 0
+                                       : $0 === closeButton || $0 === unreadDot ? TabRowTrailing.peekGap : TabRowTrailing.controlGap)
         })
         for (v, vx) in zip(accessories, trailing.controlX) {
             let s = v.frame.size
@@ -3256,12 +3318,17 @@ final class FolderRowView: SidebarRowView, NSTextFieldDelegate {
         setAccessibilityRole(.button)
     }
 
+    override var resizesInPlace: Bool { renameField == nil }
+    override func resizeText() {
+        titleLabel.font = .systemFont(ofSize: CraMetrics.titleSize, weight: semibold ? .semibold : .medium)
+    }
+
     /// Open or closed, as Arc's folder row reads (#1084), with the action that turns it the other way: Expand on a
     /// closed folder, Collapse on an open one.
     private func refreshAccessibilityState(_ m: FolderRowModel) {
         setAccessibilityExpanded(m.expanded)
         let action = SidebarRowAccessibility.folderAction(expanded: m.expanded)
-        setAccessibilityCustomActions([NSAccessibilityCustomAction(name: action.rawValue) { [weak self] in
+        setAccessibilityCustomActions([NSAccessibilityCustomAction(name: action.title) { [weak self] in
             guard let self, let id = self.model?.id, let list = self.list else { return false }
             list.store.setExpanded(id, action.opens, window: list.ui.windowID)
             return true
@@ -3290,7 +3357,7 @@ final class FolderRowView: SidebarRowView, NSTextFieldDelegate {
         glyph.alphaValue = m.fade
         favicon?.alphaValue = m.fade
         titleLabel.stringValue = m.title
-        let tone = m.color.titleColor(dark: colors.isDark)
+        let tone = m.color.titleColor(on: colors)
         titleLabel.textColor = (tone ?? colors.textPrimary).multipliedAlpha(m.fade)
         if header.semibold != semibold {
             semibold = header.semibold
@@ -3330,7 +3397,7 @@ final class FolderRowView: SidebarRowView, NSTextFieldDelegate {
     /// `cra://debug?fadedFolders`: the glyph (or icon) and the name are drawn faded (UnloadedTabFade, #2233).
     var drawsFaded: Bool {
         guard let m = model else { return false }
-        let whole = m.color.titleColor(dark: colors.isDark) ?? colors.textPrimary
+        let whole = m.color.titleColor(on: colors) ?? colors.textPrimary
         return (favicon ?? glyph).alphaValue < 1 && (titleLabel.textColor?.alphaComponent ?? 1) < whole.alphaComponent
     }
     var iconRect: NSRect { favicon?.frame ?? glyph.frame }
@@ -3711,6 +3778,12 @@ final class SplitRowView: SidebarRowView, NSTextFieldDelegate, ArcTooltipTarget 
         addSubview(titleLabel)
     }
 
+    override var resizesInPlace: Bool { renameField == nil && focusRing == nil }
+    override func resizeText() {
+        titleLabel.font = .systemFont(ofSize: CraMetrics.titleSize)
+        cells.forEach { $0.resizeText() }
+    }
+
     /// `cra://debug?fadedSplits`: a renamed split's name, or each pane's title, with 1 where it and its icon are drawn faded.
     var fadedReadout: String {
         guard let m = model, m.named else { return cells.map(\.fadedReadout).joined(separator: ", ") }
@@ -4056,6 +4129,12 @@ final class SplitCellView: NSView, ArcTooltipTarget {
     override func hitTest(_ point: NSPoint) -> NSView? {
         if let close, close.frame.contains(convert(point, from: superview)) { return close }
         return nil
+    }
+
+    /// SidebarRowView.resizeText, for one pane.
+    func resizeText() {
+        titleLabel.font = .systemFont(ofSize: CraMetrics.titleSize)
+        needsLayout = true
     }
 
     func apply(_ m: SplitRowModel.Cell, colors: SidebarColors, pill shown: Bool) {
@@ -4457,6 +4536,9 @@ final class NewTabRowView: SidebarRowView {
     }
 
     required init?(coder: NSCoder) { fatalError() }
+
+    override var resizesInPlace: Bool { true }
+    override func resizeText() { label.font = .systemFont(ofSize: CraMetrics.titleSize) }
 
     private static let plusImage = SidebarSymbols.image("plus", size: 14.5, weight: .medium)
     private static let clipboardImage = SidebarSymbols.image("doc.on.clipboard", size: 13, weight: .medium)
@@ -5268,7 +5350,7 @@ final class GroupHeaderRowView: SidebarRowView {
         if toggled, m.expanded { FolderPreviewController.shared.folderDidExpand(m.id) }
         header = TabGroupCards.header(.tidyTabs, expanded: m.expanded, cards: m.cards)
         titleLabel.stringValue = m.title
-        let tone = m.color.titleColor(dark: colors.isDark)
+        let tone = m.color.titleColor(on: colors)
         titleLabel.textColor = m.cards ? tone ?? colors.textPrimary : colors.sectionTitle
         if cardsChanged {
             titleLabel.font = .systemFont(ofSize: m.cards ? CraMetrics.titleSize : 13, weight: .semibold)
@@ -5315,7 +5397,7 @@ final class GroupHeaderRowView: SidebarRowView {
         setAccessibilityExpanded(m.cards && m.expanded)
         guard m.cards else { return setAccessibilityCustomActions([]) }
         let action = SidebarRowAccessibility.folderAction(expanded: m.expanded)
-        setAccessibilityCustomActions([NSAccessibilityCustomAction(name: action.rawValue) { [weak self] in
+        setAccessibilityCustomActions([NSAccessibilityCustomAction(name: action.title) { [weak self] in
             guard let self, let id = self.model?.id, let list = self.list else { return false }
             list.store.setExpanded(id, action.opens, window: list.ui.windowID)
             return true
@@ -5579,7 +5661,8 @@ final class GroupChevronView: NSView {
 /// cra://debug?groupIcons=: "<title>=<icon>", a folder header's icon named from the picture its row draws, not from the
 /// rule that chose it (GroupIcon), so a scenario checks what shows: "folder" for Arc's glyph, "empty" for an empty
 /// group's slot, "globe" for the globe drawn while no picture is on hand, "picked:<emoji|symbol|image>" for the picture of
-/// the icon picked for the group, "tab:<title>" for the picture a tab's own row draws (the first tab in the group with
+/// the icon picked for the group, "maker" for the icon of the extension that made it ("maker:tinted" for a monochrome one
+/// or a symbol, in the sidebar's ink), "tab:<title>" for the picture a tab's own row draws (the first tab in the group with
 /// that picture), and "other" for a picture of none of them.
 @MainActor
 enum GroupIconReadout {
@@ -5595,13 +5678,16 @@ enum GroupIconReadout {
             let kinds = [(TabCustomIcon.emojiPrefix, "emoji"), (TabCustomIcon.symbolPrefix, "symbol")]
             return "\(title)=picked:" + (kinds.first { key.hasPrefix($0.0) }?.1 ?? "image")
         }
+        if let maker = item.groupMaker, SpaceListView.makerIcon(maker, group: group, store: list.store) === picture {
+            return "\(title)=maker" + (f.image?.isTemplate == true && f.contentTintColor != nil ? ":tinted" : "")
+        }
         for tab in list.store.tabs(under: group) {
             guard let t = tab.tab else { continue }
             let drawn: NSImage?
             switch GroupIcon.row(tab.id, t) {
             case .easel: drawn = SpaceListView.easelGlyph
             case .tab(_, let key): drawn = list.favicons.image(forKey: key)
-            case .folder, .picked, .empty: drawn = nil
+            case .folder, .picked, .maker, .empty: drawn = nil
             }
             if drawn === picture { return "\(title)=tab:\(tab.displayTitle)" }
         }

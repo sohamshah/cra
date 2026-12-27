@@ -197,7 +197,8 @@ extension TidyTabsService {
         let groups = store.tabGroups(in: sid).map { TidyTabs.ExistingGroup(id: $0.id, name: $0.title ?? "") }
         // Described tabs are asked about in parts, each of which fits.
         guard let request = TidyTabs.request(tabs: tabs, existingGroups: groups, maximumBytes: describesTabs ? .max : TidyTabsModel.promptByteLimit,
-                                             listingExistingGroups: TidyTabsModel.listsExistingGroups) else { return nil }
+                                             listingExistingGroups: TidyTabsModel.listsExistingGroups,
+                                             language: LinkGroupNames.language()) else { return nil }
         let run = Run(store: store, today: space.todayContainerID, started: store.clock.now)
         runs[key] = run
         store.setTidying(sid, true)
