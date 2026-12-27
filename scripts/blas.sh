@@ -6,7 +6,7 @@
 #   scripts/blas.sh adopt          copy Memex's or Cra's profile (tabs, history, sign-ins, memory) into Blas's data folder
 #   scripts/blas.sh start          adopt if there is an earlier profile and Blas has none, install if needed, and open it
 #   scripts/blas.sh where          print where it is installed
-#   scripts/blas.sh sync           merge upstream's changes, which bring Chromium's security fixes, then build
+#   scripts/blas.sh sync           merge Cra's newest release, which brings Chromium's security fixes, then build
 # Signed ad hoc unless a code signing certificate is named, once: git config blas.signIdentity "<its name>". One made in
 # Keychain Access will do. Saved sign-ins and passwords are then encrypted with a secret in the Keychain, and macOS keeps
 # what the app was allowed from one build to the next.
@@ -97,8 +97,11 @@ case "${1:-build}" in
     open -a "$APPS/$NAME.app" ;;
   sync)
     [ -z "$(git status --porcelain)" ] || { echo "Commit or stash your changes first." >&2; exit 1; }
-    git fetch upstream
-    git merge --no-edit upstream/main
+    # A release, not the newest code: Cra changes hundreds of times between two, and tests a release as a whole.
+    release="$(git ls-remote --tags --refs upstream | sed -nE 's#.*refs/tags/(v[0-9]+(\.[0-9]+)+)$#\1#p' | sort -V | tail -1)"
+    [ -n "$release" ] || { echo "No release found at $(git remote get-url upstream)." >&2; exit 1; }
+    git fetch --no-tags upstream "refs/tags/$release:refs/tags/$release"
+    if git merge-base --is-ancestor "$release" HEAD; then echo "Cra $release is in already."; else git merge --no-edit -m "Merge Cra ${release#v}" "$release"; fi
     build ;;
   where) echo "$APPS/$NAME.app" ;;
   *) sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2 ;;

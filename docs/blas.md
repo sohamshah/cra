@@ -195,12 +195,31 @@ scripts/blas.sh start     # the first time: builds, copies your earlier profile,
 scripts/blas.sh           # build/Blas/Blas.app
 scripts/blas.sh install   # also copies it to /Applications, or to ~/Applications if you may not write there
 scripts/blas.sh adopt     # copies a Memex or Cra profile: tabs, history, sign-ins, extensions, memory
-scripts/blas.sh sync      # merges upstream, then builds
+scripts/blas.sh sync      # merges Cra's newest release, then builds
 ```
 
 Blas has its own bundle id and data folder, so it runs beside Cra. `adopt` copies the profile of Memex, the first name of this browser, or else the profile of Cra. From Cra it also brings the history into the graph. It refuses to copy a profile that is open, and it leaves the original as it was.
 
-A copy that you build does not update itself. Chromium's security fixes arrive through upstream, so run `scripts/blas.sh sync` often. A build without `CRA_GOOGLE_API_KEY` has no Google Safe Browsing warnings ([release.md](release.md)).
+A copy that you build does not update itself. Chromium's security fixes arrive through Cra's releases, so run `scripts/blas.sh sync` often. A build without `CRA_GOOGLE_API_KEY` has no Google Safe Browsing warnings ([release.md](release.md)).
+
+### Take changes from Cra
+
+Merge a release of Cra, not its newest code. Cra changes hundreds of times between two releases, and it tests a release as a whole. A release also names the engine that it was tested with (`scripts/fetch-engine.sh`).
+
+1. Run `scripts/check-engine-update.sh`. It says if Chrome has shipped a security fix that this engine does not have. If it has, the update is urgent.
+2. Make a branch and merge the release there. In a conflict, keep the look of Blas (`BlasLook`, `ForkIdentity`) and take the code of Cra around it.
+3. Read the changes since that release. Pick with `git cherry-pick -x` only those that protect data, stop a crash or close a security hole. The `-x` writes the number of Cra's commit in the message, so the next merge is easier to read.
+4. Run the tests below, `scripts/lint.py` and `scripts/l10n.py check`. Then compare each failure with a build of the plain release. Some checks fail there too, because they expect another macOS, another compiler or a dark screen.
+
+If the build says that a type in a new file is not there, touch `Package.swift`. SwiftPM keeps its list of files, and it does not see a new file in `Packages/CraCore`.
+
+Blas has Cra 1.0.6, and some fixes from after it. This command lists the fixes:
+
+```sh
+git log --grep "cherry picked from commit" --oneline
+```
+
+Not taken: Cra's account and iCloud parts, which only Cra can offer, and the engine after 159.0.8154.113-30, because it has the same Chromium and puts Cra's logo back in Chromium's own pages.
 
 ### Sign it with a certificate
 
