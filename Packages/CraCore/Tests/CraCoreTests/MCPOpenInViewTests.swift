@@ -62,6 +62,19 @@ struct MCPOpenInViewTests {
         #expect(!behind(onScreen: true))
     }
 
+    /// An agent's link to a locked space puts no password prompt on the screen of someone who clicked nothing.
+    @Test(.bug("https://github.com/crabrowser/cra/issues/2850")) func onlyAnAgentOutOfSightIsntAskedToUnlock() {
+        let openers = ["popup": "agent", "grandchild": "popup", "loop": "loop"]
+        func asks(_ tab: String, onScreen: Set<String> = []) -> Bool {
+            MCPOpenInView.asksToUnlock(for: tab, agentWorksInPage: { $0 == "agent" }, pageOnScreen: { onScreen.contains($0) }, opener: { openers[$0] })
+        }
+        #expect(!asks("agent"))
+        #expect(!asks("popup") && !asks("grandchild"), "nobody clicked for a tab the agent's page opened either")
+        #expect(asks("agent", onScreen: ["agent"]), "the click may be the user's own")
+        #expect(asks("popup", onScreen: ["popup"]) && asks("popup", onScreen: ["agent"]))
+        #expect(asks("mine") && asks("loop") && asks("mine", onScreen: ["mine"]))
+    }
+
     @Test func inTheBackgroundIsSavedAndOffInAnOlderFile() throws {
         let old = try JSONDecoder().decode(MCPSettings.self, from: Data(#"{"showsWork": true}"#.utf8))
         #expect(old.showsWork && !old.showsWorkBehind)

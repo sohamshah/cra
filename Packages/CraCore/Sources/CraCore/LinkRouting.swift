@@ -251,6 +251,9 @@ public enum LinkRedirectDecision: Equatable, Sendable {
     /// Another app's link, redirected to an address routed to `space`, which is locked: its page goes to a Little Window
     /// (`LinkDestination.outsideLock`), in front when the tab was (`inFront`).
     case littleWindow(space: UUID, inFront: Bool)
+    /// A tab opened in Cra, redirected to an address routed to `space`, which is locked (#2850): macOS asks to unlock it,
+    /// then the tab moves there. Refused, the tab stays where it is, as its page has already loaded there.
+    case askToUnlock(space: UUID)
 }
 
 public enum LinkRedirectRouting {
@@ -290,7 +293,7 @@ public enum LinkRedirectRouting {
                                        routes: routes, spaceAvailable: spaceAvailable) else { return .none }
         // One move per tab: a redirect back from the routed space doesn't bounce it again.
         state.retireTransient()
-        if state.fromOtherApp, isLocked(target) { return .littleWindow(space: target, inFront: isInFront) }
+        if isLocked(target) { return state.fromOtherApp ? .littleWindow(space: target, inFront: isInFront) : .askToUnlock(space: target) }
         return .moveTab(toSpace: target, follow: isInFront)
     }
 

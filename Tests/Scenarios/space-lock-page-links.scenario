@@ -1,0 +1,80 @@
+# promise: #2850
+# A link clicked on a page that Air Traffic Control sends to a locked space asks to unlock it first: one opened in front, one
+# opened behind, a redirect to such an address, and Open All on blocked pop-ups. Refused, no tab opens, a tab that was redirected
+# stays where it is and the pop-ups stay in their list; unlocked, each goes to the space as before.
+budget rss=1200 stalls50=40
+arg --host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1
+seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true, "showToolbar": false, "defaultLinkDestination": {"mostRecentSpace": {}}, "searchSuggestions": false, "linkRoutes": [{"id": "E0000000-0000-0000-0000-000000000001", "match": "contains", "text": "n=routed", "destination": {"space": {"_0": "A0000000-0000-0000-0000-000000000002"}}}]}
+seed sidebar.json {"version":1,"spaceOrder":["A0000000-0000-0000-0000-000000000001","A0000000-0000-0000-0000-000000000002"],"spaces":[{"id":"A0000000-0000-0000-0000-000000000001","title":"Home","emoji":"🏠","theme":{"colors":["#8389FF","#8389FF"],"intensity":0.5,"noise":0,"appearance":"light","accent":"#8389FF","solid":true,"key":["#8389FF"]},"favoritesContainerID":"C0000000-0000-0000-0000-000000000011","pinnedContainerID":"C0000000-0000-0000-0000-000000000012","todayContainerID":"C0000000-0000-0000-0000-000000000013","createdAt":"2026-11-06T08:00:00Z"},{"id":"A0000000-0000-0000-0000-000000000002","title":"Work","emoji":"💼","theme":{"colors":["#8389FF","#8389FF"],"intensity":0.5,"noise":0,"appearance":"light","accent":"#8389FF","solid":true,"key":["#8389FF"]},"favoritesContainerID":"C0000000-0000-0000-0000-000000000021","pinnedContainerID":"C0000000-0000-0000-0000-000000000022","todayContainerID":"C0000000-0000-0000-0000-000000000023","createdAt":"2026-11-06T08:00:00Z"}],"items":[{"id":"C0000000-0000-0000-0000-000000000011","children":[],"isUnread":false,"createdAt":"2026-11-06T08:00:00Z","data":{"container":{"_0":{"favorites":{"spaceID":"A0000000-0000-0000-0000-000000000001"}}}}},{"id":"C0000000-0000-0000-0000-000000000012","children":[],"isUnread":false,"createdAt":"2026-11-06T08:00:00Z","data":{"container":{"_0":{"pinned":{"spaceID":"A0000000-0000-0000-0000-000000000001"}}}}},{"id":"C0000000-0000-0000-0000-000000000013","children":[],"isUnread":false,"createdAt":"2026-11-06T08:00:00Z","data":{"container":{"_0":{"today":{"spaceID":"A0000000-0000-0000-0000-000000000001"}}}}},{"id":"C0000000-0000-0000-0000-000000000021","children":[],"isUnread":false,"createdAt":"2026-11-06T08:00:00Z","data":{"container":{"_0":{"favorites":{"spaceID":"A0000000-0000-0000-0000-000000000002"}}}}},{"id":"C0000000-0000-0000-0000-000000000022","children":[],"isUnread":false,"createdAt":"2026-11-06T08:00:00Z","data":{"container":{"_0":{"pinned":{"spaceID":"A0000000-0000-0000-0000-000000000002"}}}}},{"id":"C0000000-0000-0000-0000-000000000023","children":[],"isUnread":false,"createdAt":"2026-11-06T08:00:00Z","data":{"container":{"_0":{"today":{"spaceID":"A0000000-0000-0000-0000-000000000002"}}}}}]}
+cra://debug?windowSize=1200x800
+cra://open?url=${PAGE}?n=start
+until-log cra://debug?browserWindows=start Cra browser windows start: kind=normal space=Home .*tabs=\[\S*n=start\]
+cra://debug?spaceLockAnswer=no
+cra://action/nextSpace
+until-log cra://debug?currentSpace=work current space work: Work 
+cra://debug?spaceLockDo=lock
+wait 1
+cra://debug?answerDialog=Lock%20Space
+until-log cra://debug?spaceLock=lockWork space lock lockWork: Work locked in front, sidebar lock, page lock, pages 0
+cra://action/previousSpace
+until-log cra://debug?currentSpace=home current space home: Home 
+# Refused: in front, then behind (a ⌘-click).
+cra://debug?cdp=Runtime.evaluate&params={"expression":"String(!!window.open('${PAGE}?n=routed-front'))","userGesture":true}
+expect-log space lock: test answer no
+wait 1
+until-log cra://debug?browserWindows=front Cra browser windows front: kind=normal space=Home .*tabs=\[\S*n=start\]
+cra://debug?cdp=Runtime.evaluate&params={"expression":"(a=>(a.href='${PAGE}?n=routed-behind',a.textContent='link',a.id='l',a.style.cssText='position:fixed;inset:0;z-index:9;background:pink',document.body.append(a),'placed behind'))(document.createElement('a'))","userGesture":true}
+expect-log Cra cdp Runtime.evaluate .*"value":"placed behind"
+cra://debug?clickAt=760,400&mods=1048576
+wait 2
+until-log cra://debug?browserWindows=behind Cra browser windows behind: kind=normal space=Home .*tabs=\[\S*n=start\]
+until-log cra://debug?spaceLock=refused space lock refused: Home 
+# A redirect refused: its tab stays in Home and shows the page.
+cra://debug?cdp=Runtime.evaluate&params={"expression":"String(!!window.open('${ORIGIN}/redirect?to=%2Fpage.html%3Fn%3Drouted-stays'))","userGesture":true}
+expect-log GET /page\.html\?n=routed-stays
+wait 1
+until-log cra://debug?browserWindows=stays Cra browser windows stays: kind=normal space=Home .*open=\S*n=routed-stays 
+# Blocked pop-ups refused: they wait in the list.
+cra://debug?selectTab=n=start
+wait 1
+cra://debug?cdp=Runtime.evaluate&params={"expression":"'blocked:'+[1,2].map(n=>!!window.open('${PAGE}?n=routed-p'+n)).join()"}
+expect-log Cra cdp Runtime.evaluate .*"value":"blocked:false,false"
+wait 1
+cra://debug?popups=refused&run=openAll
+expect-log popups refused: waiting=2 urls=\S+n=routed-p1 \S+n=routed-p2
+until-log cra://debug?browserWindows=popups Cra browser windows popups: kind=normal space=Home 
+# Nothing opened behind the lock: Work is empty once it is unlocked, by the first link let through.
+cra://debug?spaceLockAnswer=yes
+cra://debug?cdp=Runtime.evaluate&params={"expression":"String(!!window.open('${PAGE}?n=routed-yes'))","userGesture":true}
+until-log cra://debug?browserWindows=yes Cra browser windows yes: kind=normal space=Work .*tabs=\[\S*n=routed-yes\] open=\S*n=routed-yes 
+until-log cra://debug?spaceLock=yes space lock yes: Work open in front, sidebar list, page page
+cra://debug?spaceLockDo=lockNow
+until-log cra://debug?spaceLock=relock1 space lock relock1: Work locked in front
+cra://action/previousSpace
+until-log cra://debug?currentSpace=home1 current space home1: Home 
+cra://debug?selectTab=n=start
+until-log cra://debug?selectedTab=start1 selected tab start1: \S+n=start$
+cra://debug?clickAt=760,400&mods=1048576
+expect-log GET /page\.html\?n=routed-behind
+until-log cra://debug?browserWindows=stayed Cra browser windows stayed: kind=normal space=Home .*open=\S*n=start 
+cra://action/nextSpace
+until-log cra://debug?browserWindows=behindYes Cra browser windows behindYes: kind=normal space=Work .*n=routed-behind
+cra://debug?spaceLockDo=lockNow
+until-log cra://debug?spaceLock=relock2 space lock relock2: Work locked in front
+cra://action/previousSpace
+until-log cra://debug?currentSpace=home2 current space home2: Home 
+cra://debug?selectTab=n=start
+until-log cra://debug?selectedTab=start2 selected tab start2: \S+n=start$
+cra://debug?cdp=Runtime.evaluate&params={"expression":"String(!!window.open('${ORIGIN}/redirect?to=%2Fpage.html%3Fn%3Drouted-moves'))","userGesture":true}
+until-log cra://debug?browserWindows=moves Cra browser windows moves: kind=normal space=Work .*open=\S*n=routed-moves 
+until-log cra://debug?spaceLock=moves space lock moves: Work open in front, sidebar list, page page
+cra://debug?spaceLockDo=lockNow
+until-log cra://debug?spaceLock=relock3 space lock relock3: Work locked in front
+cra://action/previousSpace
+until-log cra://debug?currentSpace=home3 current space home3: Home 
+cra://debug?selectTab=n=start
+until-log cra://debug?selectedTab=start3 selected tab start3: \S+n=start$
+cra://debug?popups=opened&run=openAll
+until-log cra://debug?browserWindows=opened Cra browser windows opened: kind=normal space=Work .*n=routed-p1 \S+n=routed-p2.* open=\S*n=routed-p1 
+cra://debug?checkStore=1
+reject-log fault:

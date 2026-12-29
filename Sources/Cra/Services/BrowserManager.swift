@@ -284,6 +284,9 @@ protocol BrowserManagerDelegate: AnyObject {
     /// Another app's link in `tabID` was redirected to `url`, routed to the locked `space` (#2850): it goes to a Little
     /// Window and the tab closes (after Chromium's call returns).
     func browserManagerMovesToLittleWindow(_ tabID: UUID, url: String, space: UUID, activate: Bool)
+    /// A page's link or redirect goes to the locked `space` (#2850): macOS asks first, after Chromium's call returns, and
+    /// `then` runs once it is unlocked. Refused, it never does.
+    func browserManagerUnlocks(_ space: UUID, then: @escaping @MainActor () -> Void)
     /// The page's context menu: Open Link in New Window, Little Window or Incognito Window.
     func browserManagerOpenLink(_ url: String, in kind: CraLinkWindow, space: UUID?, fromIncognito: Bool)
     /// The page's context menu: Open Link in Split View, a pane beside `tabID`'s (#257).
@@ -309,6 +312,7 @@ protocol BrowserManagerDelegate: AnyObject {
 
 extension BrowserManagerDelegate {
     func browserManagerMovesToLittleWindow(_ tabID: UUID, url: String, space: UUID, activate: Bool) {}
+    func browserManagerUnlocks(_ space: UUID, then: @escaping @MainActor () -> Void) {}
     func browserManager(findPageLoaded tabID: UUID) {}
     func browserManager(findPageLeft tabID: UUID) {}
     func browserManagerDidLoadFormPage(_ browser: CraBrowser) {}
@@ -3471,6 +3475,8 @@ final class BrowserManager: NSObject, @preconcurrency CraBrowserDelegate, WebKit
     var windowCloses: () -> Bool = { false }
     /// An agent works in the tab out of the user's sight, and its tabs stay behind (MCPServer.keepsPagesTabBehind).
     var agentKeepsTabsBehind: (_ tab: UUID, _ onScreen: Bool) -> Bool = { _, _ in false }
+    /// An agent works in the tab now (MCPServer.works).
+    var agentWorks: (_ tab: UUID) -> Bool = { _ in false }
 
     /// The page of tab `source` (nil: none of this window's) opens another in front of the user's: Cra comes forward for it
     /// from behind another app (TabActivationRaise.newTabBringsCraForward).
@@ -3676,7 +3682,23 @@ final class BrowserManager: NSObject, @preconcurrency CraBrowserDelegate, WebKit
         if case .littleWindow(let space, let inFront) = decision {
             delegate?.browserManagerMovesToLittleWindow(id, url: url, space: space, activate: inFront)
         }
+        if case .askToUnlock(let space) = decision {
+            guard lockedRoute(space, from: id) != nil else {
+                return moveRoutedTab(id, browser: browser, toSpace: space, follow: store.selectedTabID(window: windowID) == id)
+            }
+            delegate?.browserManagerUnlocks(space) { [weak self] in
+                // The tab may have closed, moved or been pinned while macOS asked, or another tab been picked.
+                guard let self, let runtime = runtimes[id], store.spaceID(ofItem: id) == currentSpace,
+                      !store.isPinned(id), !store.isFavorite(id), store.splitContaining(id) == nil,
+                      isRouteSpaceAvailable(space), !store.isLocked(space: space) else { return }
+                moveRoutedTab(id, browser: runtime.browser, toSpace: space, follow: store.selectedTabID(window: windowID) == id)
+            }
+        }
         guard case .moveTab(let targetSpace, let follow) = decision else { return }
+        moveRoutedTab(id, browser: browser, toSpace: targetSpace, follow: follow)
+    }
+
+    private func moveRoutedTab(_ id: UUID, browser: CraBrowser, toSpace targetSpace: UUID, follow: Bool) {
         let oldProfile = browser.profilePath
         if follow {
             store.rerouteTab(id, toSpace: targetSpace, window: windowID)
@@ -3712,6 +3734,16 @@ final class BrowserManager: NSObject, @preconcurrency CraBrowserDelegate, WebKit
                                     spaceAvailable: { self.isRouteSpaceAvailable($0) })
     }
 
+    /// The locked space Air Traffic Control sends a page's link to, which has to be unlocked before a tab opens there (#2850).
+    /// None for an agent out of the user's sight: nobody is there to be asked.
+    private func lockedRoute(_ space: UUID?, from source: UUID?) -> UUID? {
+        guard let space, store.isLocked(space: space) else { return nil }
+        guard let source else { return space }
+        let asks = MCPOpenInView.asksToUnlock(for: source, agentWorksInPage: agentWorks, pageOnScreen: { visibleTabIDs.contains($0) },
+                                              opener: { runtimes[$0]?.liveOpener(in: store, runtime: runtime(for:)) })
+        return asks ? space : nil
+    }
+
     /// A link that asks for a new tab, from `source`'s page or from a Peek over it (#202): a
     /// Today tab in `source`'s space, else the window's (or an ATC space route, #868).
     /// `afterEarlierLinks` places it below `source` after the tabs `source` opened before, as for
@@ -3733,6 +3765,15 @@ final class BrowserManager: NSObject, @preconcurrency CraBrowserDelegate, WebKit
         let sourceIncognito = source.flatMap { runtimes[$0]?.browser.isIncognito ?? store.isIncognito(item: $0) } ?? false
         let standalone = sourceIncognito || store.isStandalone(window: windowID) || store.isStandalone(space: effectiveSourceSpace)
         let targetSpace = linkRouteSpace(url, from: source, sourceSpace: effectiveSourceSpace)
+        if let locked = lockedRoute(targetSpace, from: source) {
+            let opener = source.flatMap { runtimes[$0] }
+            delegate?.browserManagerUnlocks(locked) { [weak self, weak opener] in
+                guard let self, !store.isLocked(space: locked) else { return }
+                openLinkTab(url, from: source, inBackground: background, afterEarlierLinks: afterEarlierLinks, sourceSpace: effectiveSourceSpace,
+                            inGroup: inGroup, pagesNewTab: pagesNewTab)?.opener = opener
+            }
+            return nil
+        }
         if !standalone, let existing = store.reusableTab(for: url, in: targetSpace ?? effectiveSourceSpace,
                                                         referrer: source, window: windowID) {
             if agentsBehind { return nil }
@@ -3790,10 +3831,7 @@ final class BrowserManager: NSObject, @preconcurrency CraBrowserDelegate, WebKit
         let source = tabID(of: browser)
         let agentsBehind = agentKeepsBehind(tabsOf: source)
         let background = background || agentsBehind
-        // The page opened a pop-up Chromium blocked before (a shared folder's next click): the
-        // blocked pop-ups button no longer offers it (#357).
-        let reopened = source.map { runtimes[$0]?.blockedPopups.markOpened(url: url) == true } ?? false
-        if reopened, let source { delegate?.browserManagerDidUpdate(source) }
+        let reopened = source.flatMap { runtimes[$0] }?.blockedPopups.waiting.contains { $0.url == url } ?? false
         // Chromium's hidden window doesn't bring Cra forward for the page it opened (#2714): a user's page still does.
         if !background { pageOpensInFront(source) }
         // A pinned tab's or favorite's pop-up (a sign-in window) opens in a Peek, as its links do; the Peek's page is the
@@ -3801,17 +3839,25 @@ final class BrowserManager: NSObject, @preconcurrency CraBrowserDelegate, WebKit
         if !background, let source, !clickAsksForTab(in: browser),
            let host = delegate?.browserManagerPeekPopupHost(url: url, fromTab: source, pageURL: browser.currentURL,
                                                             reopenedFromBlocked: reopened, opener: browser) {
+            popupOpened(url, from: source)
             return host
         }
         // A middle click in a split's pane with Split View's switch on: the page Chromium made is a new pane
         // beside it, the opened page keeping its opener as a tab's does (#498).
         if background, let source, middleClickMakesPane(url, in: browser, tab: source),
            let pane = store.openLinkInSplit(url, from: source, window: windowID) {
+            popupOpened(url, from: source)
             let host = makePopupHost(for: pane.id, opener: browser)
             show(pane.id, focus: true)
             return host
         }
         return popupTabHost(url, from: source, opener: browser, inBackground: background, agentsBehind: agentsBehind)
+    }
+
+    /// The page opened a pop-up Chromium blocked before (a shared folder's next click): the blocked pop-ups button no
+    /// longer offers it (#357). One that waits for an unlock stays listed until then (#2850).
+    private func popupOpened(_ url: String, from source: UUID) {
+        if runtimes[source]?.blockedPopups.markOpened(url: url) == true { delegate?.browserManagerDidUpdate(source) }
     }
 
     /// The tab for a page a Peek's page made with window.open and holds on to (#3020). It goes where a Peek's new-tab
@@ -3831,6 +3877,18 @@ final class BrowserManager: NSObject, @preconcurrency CraBrowserDelegate, WebKit
         let standalone = browser.isIncognito || store.isStandalone(window: windowID) || store.isStandalone(space: effectiveSourceSpace)
         let targetSpace = store.settings.space(forLinkURL: url, currentSpaceID: effectiveSourceSpace,
                                                isStandalone: standalone, spaceAvailable: { self.isRouteSpaceAvailable($0) })
+        // Chromium wants the page's tab now and macOS answers later, so the page it made closes and the tab loads the
+        // address: it has no opener, as one a route sends to another profile hasn't.
+        if let locked = lockedRoute(targetSpace, from: source) {
+            let opener = source.flatMap { runtimes[$0] }
+            delegate?.browserManagerUnlocks(locked) { [weak self, weak opener] in
+                guard let self, !store.isLocked(space: locked) else { return }
+                if !fromPeek, let source { popupOpened(url, from: source) }
+                openLinkTab(url, from: source, inBackground: background, sourceSpace: effectiveSourceSpace, pagesNewTab: !fromPeek)?.opener = opener
+            }
+            return nil
+        }
+        if !fromPeek, let source { popupOpened(url, from: source) }
         if !standalone, let existing = store.reusableTab(for: url, in: targetSpace ?? effectiveSourceSpace,
                                                         referrer: source, window: windowID) {
             if agentsBehind { return nil }

@@ -33,6 +33,26 @@ public enum MCPOpenInView {
         showsWork && behind && agentWorksInPage && !pageOnScreen
     }
 
+    /// Whether macOS asks to unlock the space a link, pop-up or redirect of `tab`'s page goes to (#2850). Not for an agent's
+    /// page out of the user's sight, nor for a tab such a page opened, whatever Show what agents do says: nobody is there
+    /// to answer. On screen, the click may be the user's own.
+    public static func asksToUnlock<ID: Hashable>(for tab: ID, agentWorksInPage: (ID) -> Bool, pageOnScreen: (ID) -> Bool,
+                                                  opener: (ID) -> ID?) -> Bool {
+        pageOnScreen(tab) || !agentWorksUnseen(in: tab, agentWorksInPage: agentWorksInPage, pageOnScreen: pageOnScreen, opener: opener)
+    }
+
+    /// An agent works out of the user's sight in `tab`, or in a page that opened it, over any number of tabs.
+    private static func agentWorksUnseen<ID: Hashable>(in tab: ID, agentWorksInPage: (ID) -> Bool, pageOnScreen: (ID) -> Bool,
+                                                       opener: (ID) -> ID?) -> Bool {
+        var current: ID? = tab
+        var visited: Set<ID> = []
+        while let id = current, visited.insert(id).inserted {
+            if agentWorksInPage(id) && !pageOnScreen(id) { return true }
+            current = opener(id)
+        }
+        return false
+    }
+
     /// Whether an activation request (`window.focus()`, `popup.focus()`, `chrome.tabs.update(active: true)`) for `tab`
     /// stays behind instead of selecting the tab or bringing Cra forward: true when `tab` is off screen and either `tab`
     /// itself or a live off-screen opener in its opener chain is being worked in by an agent, unless Show what agents do
@@ -46,13 +66,7 @@ public enum MCPOpenInView {
         opener: (ID) -> ID?
     ) -> Bool {
         guard !showsWork || behind, !pageOnScreen(tab) else { return false }
-        var current: ID? = tab
-        var visited: Set<ID> = []
-        while let id = current, visited.insert(id).inserted {
-            if agentWorksInPage(id) && !pageOnScreen(id) { return true }
-            current = opener(id)
-        }
-        return false
+        return agentWorksUnseen(in: tab, agentWorksInPage: agentWorksInPage, pageOnScreen: pageOnScreen, opener: opener)
     }
 
     /// tab_open's `shownToUser`: why the page isn't where the agent asked.

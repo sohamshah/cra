@@ -501,7 +501,7 @@ selected-row fill), plan (format/searches/counts), opened, fellback, and Today's
 `cra://debug?pageWatch=<step>&label=<label>` drives Max ▸ Notify Me for `Tests/Scenarios/page-watch.scenario` (`NotifyMeDebug.swift`
 lists the steps): `setting:on|off`, `open` (the popover for the front tab), `type:<text>`, `choose:hourly|daily|weekly`,
 `confirm` and `stop` (the popover's own controls), `watch:<url>` and `forget:<url>` (a watch on an address no tab shows, one
-that redirects), `checkNow`, `settled` (waits for the check under way) and `state`, which logs
+that redirects), `click:<url>` (a click on a match's notification, for the default profile), `checkNow`, `settled` (waits for the check under way) and `state`, which logs
 whether the command is offered, the popover, and each watch's outcome, summary, snapshot lines and unread dot, and what the last
 match's notification said. The scenario watches `${WATCHED}` (`http://watch.example:<port>`, mapped to the fixture server with
 `arg --host-resolver-rules=`), as the policy refuses 127.0.0.1, and changes `Tests/Fixtures/Pages/page-watch.html` between

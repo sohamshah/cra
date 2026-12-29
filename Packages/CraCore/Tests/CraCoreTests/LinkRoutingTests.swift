@@ -352,7 +352,8 @@ struct LinkRoutingTests {
         #expect(opens(.littleWindow(space: work), locked: [home, work]) == .littleWindow(space: work))
     }
 
-    /// The same for one that gets to the locked space's route by a redirect. A tab opened in Cra moves as before.
+    /// The same for one that gets to the locked space's route by a redirect. A tab opened in Cra asks to unlock the space first,
+    /// once, whether it is in front or behind.
     @Test(.bug("https://github.com/crabrowser/cra/issues/2850"))
     func anotherAppsRedirectStaysOutsideTheLock() {
         let home = UUID(), work = UUID()
@@ -368,6 +369,11 @@ struct LinkRoutingTests {
         #expect(!front.isTransient, "it goes once")
         #expect(decide(&behind, inFront: false) == .littleWindow(space: work, inFront: false))
         #expect(decide(&open, locked: false) == .moveTab(toSpace: work, follow: true))
-        #expect(decide(&own) == .moveTab(toSpace: work, follow: true))
+        var ownBehind = own, ownOpen = own
+        #expect(decide(&own) == .askToUnlock(space: work))
+        #expect(!own.isTransient, "it asks once")
+        #expect(decide(&own) == .none)
+        #expect(decide(&ownBehind, inFront: false) == .askToUnlock(space: work))
+        #expect(decide(&ownOpen, locked: false) == .moveTab(toSpace: work, follow: true))
     }
 }

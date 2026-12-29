@@ -8,6 +8,7 @@ import AppKit
 ///   type:<text>      the popover's field; choose:hourly|daily|weekly its frequency menu; confirm its main button; stop
 ///                    Stop Watching (each logs "page watch popover <label>: ..." as `open` does, after the popover closes or not)
 ///   error:<text>     the error line, as a refused confirm shows it; layout logs where the popover's title and button are
+///   click:<url>      a click on a notification for that page in the Default profile, which macOS sends
 ///   checkNow         Check Now on every watch, in order
 ///   settled          waits for the check under way and what follows it, then state
 ///   state            "page watch <label>: on= offered= checking= popover= error= note= watches= delivered=", then a line per
@@ -59,6 +60,8 @@ extension MainWindowController {
             } else if step.hasPrefix("watch:") {
                 // A watch on an address no tab shows (one that redirects), for any change, checked at once.
                 service.add(url: String(step.dropFirst(6)), title: "Watched", profileID: nil, lookFor: "", interval: .hourly, incognito: false)
+            } else if step.hasPrefix("click:") {
+                app.openWatchedPage(String(step.dropFirst(6)), profileID: nil)
             } else if step.hasPrefix("forget:") {
                 let url = String(step.dropFirst(7))
                 for watch in service.watches.watches where watch.url == url { service.remove(id: watch.id) }

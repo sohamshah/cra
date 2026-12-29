@@ -33,16 +33,26 @@ enum ContainerLinkOpen {
                 CraLog.note("container link: cancelled, \(store.tabContainers.count) containers")
                 return
             }
-            // The list may have changed while the question was up.
-            let container = parsed.existing(in: store.tabContainers)
-                ?? store.addContainer(name: parsed.name, color: parsed.colorForNew(among: store.tabContainers))
-            // In a space on the container's profile (#2012); a new one is Default's, as Firefox's are.
-            let (normal, space) = app.useContainerSpace(containerProfile: container.profileID)
-            _ = store.createTab(url: parsed.url, in: space, select: true, window: normal.windowID, container: container.id)
-            normal.showWindow(nil)
-            CraLog.note("container link: opened \(site) in \(container.name) (\(container.color.rawValue)), \(store.tabContainers.count) containers")
-            CraLog.note("container link: space \(store.space(space)?.title ?? "?") profile=\(store.profileName(store.space(space)?.profileID))")
+            // The space it opens in is unlocked first (#2850): refused, nothing opens and no container is made. With no space
+            // for it yet, none is locked.
+            let profile = parsed.existing(in: store.tabContainers)?.profileID
+            let space = store.spaceForContainerTab(window: app.normalWindow.windowID, make: false, containerProfile: profile)
+            guard let space else { return open(parsed, site: site, app: app) }
+            app.unlockSpace(space) { open(parsed, site: site, app: app) }
         }
+    }
+
+    private static func open(_ parsed: ContainerLink, site: String, app: AppDelegate) {
+        let store = app.store
+        // The list may have changed while a question was up.
+        let container = parsed.existing(in: store.tabContainers)
+            ?? store.addContainer(name: parsed.name, color: parsed.colorForNew(among: store.tabContainers))
+        // In a space on the container's profile (#2012); a new one is Default's, as Firefox's are.
+        let (normal, space) = app.useContainerSpace(containerProfile: container.profileID)
+        _ = store.createTab(url: parsed.url, in: space, select: true, window: normal.windowID, container: container.id)
+        normal.showWindow(nil)
+        CraLog.note("container link: opened \(site) in \(container.name) (\(container.color.rawValue)), \(store.tabContainers.count) containers")
+        CraLog.note("container link: space \(store.space(space)?.title ?? "?") profile=\(store.profileName(store.space(space)?.profileID))")
     }
 
     /// `Cra 'ext+container:…'` from a shell, as tools start Firefox: the link goes to this copy of Cra through macOS,

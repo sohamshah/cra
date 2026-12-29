@@ -23,6 +23,16 @@ extension BrowserManager {
     /// the page's order; the first one is shown.
     func openBlockedPopups(_ id: UUID, popup: Int? = nil) {
         guard let rt = runtimes[id] else { return }
+        // One question for all that go to a locked space (#2850), asked while they still wait: refused, they stay in the list.
+        // Pop-ups for a second locked space ask for that one next.
+        let waiting = rt.blockedPopups.waiting.filter { popup == nil || $0.id == popup }
+        if let locked = waiting.lazy.compactMap({ self.linkRouteSpace($0.url, from: id) }).first(where: { store.isLocked(space: $0) }) {
+            delegate?.browserManagerUnlocks(locked) { [weak self] in
+                guard let self, !store.isLocked(space: locked) else { return }
+                openBlockedPopups(id, popup: popup)
+            }
+            return
+        }
         let picked = rt.blockedPopups.open(popup)
         guard !picked.isEmpty else { return }
         // A routed pop-up shown first takes the window to its space, and a favorite every space shares is in

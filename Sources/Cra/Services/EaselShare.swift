@@ -91,15 +91,18 @@ enum EaselShare {
                                                     one: "It opens as a new Easel in this space, with %lld item. Changes you make stay on this Mac.", count),
                                actions: [DialogAction(L10n.tr("Add Easel")), .cancel])
         dialog.present(over: window) { response in
-            guard response == .alertFirstButtonReturn else { return }
-            guard let added = add(received) else {
-                AppDialog(title: L10n.tr("Cra Couldn’t Add This Easel"), message: L10n.tr("The Easel couldn’t be read or saved on this Mac.")).present(over: window) { _ in }
-                return
+            guard response == .alertFirstButtonReturn,
+                  let controller = app.mainWindows.first(where: { $0.window === window }) ?? app.main else { return }
+            // Its space is unlocked first (#2850): refused, no easel is added.
+            app.unlockSpace(controller.focusedSpaceID) {
+                guard let added = add(received) else {
+                    AppDialog(title: L10n.tr("Cra Couldn’t Add This Easel"), message: L10n.tr("The Easel couldn’t be read or saved on this Mac.")).present(over: window) { _ in }
+                    return
+                }
+                _ = app.store.createTab(url: added.url, title: added.title, select: true, window: controller.windowID)
+                controller.showToast(L10n.tr("Easel Added"))
+                CraLog.note("easel added: \(added.items.count) items")
             }
-            let controller = app.mainWindows.first { $0.window === window } ?? app.main
-            _ = app.store.createTab(url: added.url, title: added.title, select: true, window: controller?.windowID)
-            controller?.showToast(L10n.tr("Easel Added"))
-            CraLog.note("easel added: \(added.items.count) items")
         }
     }
 

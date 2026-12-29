@@ -743,6 +743,7 @@ enum BrowserManagerLifecycleTests {
         findBarComesBackWhereItWasCase()
         await linkAndRedirectSpaceRoutingCase()
         await redirectToALockedSpaceCase()
+        await pageLinkToALockedSpaceCase()
         await linkTabLeftBehindCase()
         blockedPopupsFromSharedFavoriteCase()
         popUpPeekAskCase()
@@ -8221,6 +8222,110 @@ enum BrowserManagerLifecycleTests {
         manager.closeAll()
     }
 
+    // promise: #2850
+    /// A page's link to an address routed to a locked space asks to unlock it, in front or behind, as a tab or as the page's
+    /// pop-up, and so do a redirect and the blocked pop-ups. Until then nothing changes; unlocked, each goes there once.
+    @MainActor
+    private static func pageLinkToALockedSpaceCase() async {
+        let store = SidebarStore()
+        let home = UUID(), work = UUID()
+        store.spaces = [home, work]
+        store.focusedSpace = home
+        store.settings.linkRoutes = [LinkRoute(match: .contains, text: "work.example", destination: .space(work))]
+        let manager = BrowserManager(store: store, favicons: FaviconCache(), container: NSView(), clock: ManualScheduler())
+        let observer = Observer()
+        manager.delegate = observer
+        let page = store.createTab(url: "https://home.example/", in: home, select: true).id
+        manager.show(page, focus: false)
+        let browser = manager.runtime(for: page)!.browser
+        func tabs(_ url: String) -> [UUID] { store.items.values.filter { $0.tab?.url == url }.map(\.id) }
+        func unlock() async {
+            store.lockedSpaces = []
+            let asked = observer.unlocks
+            observer.unlocks = []
+            asked.forEach { $0.then() }
+            await drainMainQueue()
+            store.lockedSpaces = [work]
+            store.focusedSpace = home
+        }
+        store.lockedSpaces = [work]
+
+        for behind in [false, true] {
+            let url = "https://work.example/link-\(behind)"
+            expect(manager.openLinkTab(url, from: page, inBackground: behind) == nil && tabs(url).isEmpty, "a link waits for the unlock")
+            expect(observer.unlocks.map(\.space) == [work], "and asks for the route's space")
+            await unlock()
+            expect(tabs(url).count == 1 && store.spaceID(ofItem: tabs(url).first ?? page) == work, "unlocked, it opens there once")
+        }
+        let popup = "https://work.example/popup"
+        expect(manager.browser(browser, popupHostForURL: popup, inBackground: false) == nil && tabs(popup).isEmpty, "a pop-up waits too")
+        expect(observer.unlocks.map(\.space) == [work], "and asks once")
+        await unlock()
+        expect(tabs(popup).count == 1 && store.spaceID(ofItem: tabs(popup).first ?? page) == work, "unlocked, its tab opens there")
+
+        // Refused, the unlock never runs what waits: the redirected tab stays, and the pop-ups stay in their list.
+        let hop = store.createTab(url: "https://short.example/", in: home, select: true).id
+        manager.beginRedirectRouting(for: hop, space: home)
+        manager.show(hop, focus: false)
+        manager.runtime(for: hop)!.browser.navigate(to: "https://work.example/hop")
+        await drainMainQueue()
+        expect(observer.unlocks.map(\.space) == [work] && store.spaceID(ofItem: hop) == home, "a redirected tab stays until the unlock")
+        let refused = observer.unlocks
+        observer.unlocks = []
+        store.lockedSpaces = []
+        store.pinnedItems.insert(hop)
+        refused.forEach { $0.then() }
+        await drainMainQueue()
+        expect(store.spaceID(ofItem: hop) == home, "one pinned while macOS asked stays")
+        store.pinnedItems.remove(hop)
+        refused.forEach { $0.then() }
+        await drainMainQueue()
+        expect(store.spaceID(ofItem: hop) == work, "else it moves there")
+
+        store.lockedSpaces = [work]
+        store.focusedSpace = home
+        manager.browser(browser, didChangeBlockedPopups: [1, 2], urls: ["https://work.example/p1", "https://work.example/p2"])
+        manager.openBlockedPopups(page)
+        expect(observer.unlocks.map(\.space) == [work] && manager.blockedPopups(page).count == 2, "pop-ups wait in the list, with one question")
+        await unlock()
+        expect(manager.blockedPopups(page).isEmpty && tabs("https://work.example/p1").count == 1 && tabs("https://work.example/p2").count == 1,
+               "unlocked, all of them open")
+
+        // The page opens a blocked pop-up itself on a later click: it stays in the list until the unlock.
+        store.lockedSpaces = [work]
+        store.focusedSpace = home
+        manager.browser(browser, didChangeBlockedPopups: [3], urls: ["https://work.example/p3"])
+        _ = manager.browser(browser, popupHostForURL: "https://work.example/p3", inBackground: false)
+        expect(observer.unlocks.count == 1 && manager.blockedPopups(page).count == 1, "one the page opens again waits in the list too")
+        await unlock()
+        expect(manager.blockedPopups(page).isEmpty && tabs("https://work.example/p3").count == 1, "and leaves it once it opens")
+
+        // An agent out of the user's sight: nobody is asked, and its link, pop-up and redirect go where they went before.
+        store.lockedSpaces = [work]
+        var working: UUID?
+        manager.agentWorks = { $0 == working }
+        let agents = store.createTab(url: "https://agent.example/", in: home, select: false).id
+        working = agents
+        manager.beginRedirectRouting(for: agents, space: home)
+        manager.loadInBackground(agents)
+        let link = "https://work.example/agent-link", window = "https://work.example/agent-popup"
+        _ = manager.openLinkTab(link, from: agents, inBackground: true)
+        expect(tabs(link).count == 1, "an agent's link opens")
+        _ = manager.browser(manager.runtime(for: agents)!.browser, popupHostForURL: window, inBackground: true)
+        expect(tabs(window).count == 1, "and its pop-up")
+        let made = "https://short.example/agent-tab"
+        _ = manager.browser(manager.runtime(for: agents)!.browser, popupHostForURL: made, inBackground: true)
+        let child = tabs(made).first ?? page
+        manager.runtime(for: child)!.browser.navigate(to: "https://work.example/agent-child-hop")
+        await drainMainQueue()
+        expect(child != page && store.spaceID(ofItem: child) == work, "a tab its page opened moves when it is redirected")
+        manager.runtime(for: agents)!.browser.navigate(to: "https://work.example/agent-hop")
+        await drainMainQueue()
+        expect(store.spaceID(ofItem: agents) == work, "and its redirected tab moves")
+        expect(observer.unlocks.isEmpty, "without a question")
+        manager.closeAll()
+    }
+
     // promise: #868
     /// A link's tab opened in front whose redirect lands after the user went back to another tab: it moves to
     /// the route's space on its own, marked unread as one opened behind is, and the window stays on the tab the
@@ -8425,6 +8530,8 @@ private final class Observer: BrowserManagerDelegate {
     func browserManagerMovesToLittleWindow(_ tabID: UUID, url: String, space: UUID, activate: Bool) {
         littleWindowMoves.append((tabID, url, space, activate))
     }
+    var unlocks: [(space: UUID, then: @MainActor () -> Void)] = []
+    func browserManagerUnlocks(_ space: UUID, then: @escaping @MainActor () -> Void) { unlocks.append((space, then)) }
     var findStates: [AskOnPage.FindState] = []
     var findActions: [CraFindAction] = []
     func browserManager(findState state: AskOnPage.FindState) { findStates.append(state) }

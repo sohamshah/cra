@@ -1399,6 +1399,15 @@ extension MainWindowController {
         }
     }
 
+    func browserManagerUnlocks(_ space: UUID, then: @escaping @MainActor () -> Void) {
+        DispatchQueue.main.async { [weak self] in
+            self?.app.unlockSpace(space) {
+                guard let self, !self.isTornDown else { return }
+                then()
+            }
+        }
+    }
+
     func browserManagerCaptureImage(at point: NSPoint, tabID: UUID) {
         guard tabID == browsers.visibleTabID else { return }
         capturePage(liftImageAt: point)

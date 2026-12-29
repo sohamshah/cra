@@ -63,30 +63,39 @@ extension AppDelegate {
 
     /// A Notify Me notification's click: the tab already showing the page in that profile comes to the front, else
     /// the page opens in a space of that profile (the one in front when it is one), as a link from another app opens
-    /// in the space Air Traffic Control names. With no such space left, one is made for the profile
-    /// (`PageWatchOpening`): the page never opens with another profile's cookies.
+    /// in the space Air Traffic Control names; a locked one is unlocked first (#2850). With no such space left, one is
+    /// made for the profile (`PageWatchOpening`): the page never opens with another profile's cookies.
     func openWatchedPage(_ url: String, profileID: UUID?) {
         let watch = PageWatch(url: url, title: "", profileID: profileID, createdAt: store.clock.now)
         if let tab = sidebarTab(showing: watch), let space = store.spaceID(ofItem: tab) {
             let target = useNormalWindow(forSpace: space)
             store.selectTab(tab, in: space, window: target.windowID)
+            bringForwardForWatchedPage()
+            return
+        }
+        let profile = store.profile(profileID)
+        // Only looked up until the space is unlocked: refused, the window in use stays the one it was.
+        let front = store.focusedSpaceID(window: normalWindow.windowID)
+        let spaces = store.orderedSpaces.map {
+            PageWatchOpening.Space(id: $0.id, profileID: store.profileID(space: $0.id), incognito: store.isIncognito(space: $0.id))
+        }
+        let space: UUID
+        if let fitting = PageWatchOpening.space(profileID: profile?.id, front: front, spaces: spaces) {
+            space = fitting
         } else {
-            let profile = store.profile(profileID)
-            let front = store.focusedSpaceID(window: useNormalWindow().windowID)
-            let spaces = store.orderedSpaces.map {
-                PageWatchOpening.Space(id: $0.id, profileID: store.profileID(space: $0.id), incognito: store.isIncognito(space: $0.id))
-            }
-            let space: UUID
-            if let fitting = PageWatchOpening.space(profileID: profile?.id, front: front, spaces: spaces) {
-                space = fitting
-            } else {
-                space = store.createSpace(title: profile?.name ?? "Default", emoji: "", focus: false).id
-                store.setProfile(profile?.id, forSpace: space)
-                CraLog.note("Notify Me: made a space for a watched page's profile")
-            }
+            space = store.createSpace(title: profile?.name ?? "Default", emoji: "", focus: false).id
+            store.setProfile(profile?.id, forSpace: space)
+            CraLog.note("Notify Me: made a space for a watched page's profile")
+        }
+        unlockSpace(space) { [weak self] in
+            guard let self else { return }
             let target = useNormalWindow(forSpace: space)
             store.createTab(url: url, in: space, select: true, window: target.windowID)
+            bringForwardForWatchedPage()
         }
+    }
+
+    private func bringForwardForWatchedPage() {
         main.showWindow(nil)
         NSApp.activate(ignoringOtherApps: true)
     }

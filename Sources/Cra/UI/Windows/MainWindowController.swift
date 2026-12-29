@@ -407,6 +407,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
         browsers.pictureInPictureReturning = { [weak self] returning in self?.floatingSidebar?.liftOverPictureInPicture(returning) }
         browsers.windowCloses = { [weak self] in self.map { $0.isTornDown || $0.isPutAway } ?? true }
         browsers.agentKeepsTabsBehind = { MCPServer.shared.keepsPagesTabBehind($0, onScreen: $1) }
+        browsers.agentWorks = { MCPServer.shared.works(in: $0) }
         browsers.pageOpensInFront = { [weak app] source in
             guard TabActivationRaise.newTabBringsCraForward(behind: false, appActive: NSApp.isActive,
                                                             openedByAgent: source.map { MCPServer.shared.works(in: $0) } ?? false,
