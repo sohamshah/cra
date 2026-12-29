@@ -2281,6 +2281,8 @@ extension SidebarStore {
         if fromParent != newParent, let from = fromParent, let live = liveFolder(containing: from) { hideLiveItem(id, in: live.id) }
         let oldIndex = fromParent.flatMap { items[$0]?.children.firstIndex(of: id) }
         let wasPinned = fromParent.map { if case .pinned? = rootContainerKind($0) { return true } else { return false } } ?? false
+        // A pinned tab or a favorite has its page already and keeps it wherever it is put: only a tab from Today gets one.
+        let hadHome = wasPinned || fromParent.map { if case .favorites? = rootContainerKind($0) { return true } else { return false } } ?? false
         let previousAskProfiles = askProfileOwnership(of: it.isTab ? [id] : tabs(under: id).map(\.id))
         defer { notifyAskProfileChanges(previousAskProfiles) }
         // A link group lives in Today as Dia's do (LinkGroupFolder); any other folder dropped there unpacks, unless
@@ -2312,7 +2314,7 @@ extension SidebarStore {
             // Moving into a pinned section makes the current page the home.
             let kind = rootContainerKind(newParent)
             switch kind {
-            case .pinned, .favorites: t.makeCurrentPageHome()
+            case .pinned, .favorites: if !hadHome { t.makeCurrentPageHome() }
             default: break
             }
             it.data = .tab(t)
@@ -2321,7 +2323,7 @@ extension SidebarStore {
         for (folder, profile) in previousProfiles where profileDirectoryName(item: folder) != profile {
             invalidateLiveFolder(folder)
         }
-        if it.isSplit, isPinned(newParent) {
+        if it.isSplit, !hadHome, isPinned(newParent) {
             // A pinned split keeps each pane's page as that pane's home.
             for c in it.children {
                 guard var pane = items[c], var t = pane.tab else { continue }

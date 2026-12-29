@@ -162,6 +162,7 @@ enum StoreTests {
             { folderSymbols() },
             { folderSystemSymbols() },
             { moveTabToSpace() },
+            { pinnedTabKeepsItsPageWhenMoved() },
             { moveTabToFolder() },
             { moveFolderToSpace() },
             { dropOnTheItemsOwnSpace() },
@@ -5871,6 +5872,29 @@ enum StoreTests {
 
         expect(!store.moveTabToFolder(tab.id, folder: UUID()) && store.item(tab.id)?.parentID == release.id, "a folder that isn't there does nothing")
         expect(!store.moveTabToFolder(blandet.id, folder: local.id), "only tabs move this way")
+    }
+
+    /// A pinned tab on another page than its own, dragged to another place in Pinned, had that page as its pinned page
+    /// from then on, and the one the person pinned was gone.
+    @MainActor
+    private static func pinnedTabKeepsItsPageWhenMoved() {
+        let store = AppComposition(clock: ManualScheduler()).store
+        let space = store.space(store.focusedSpaceID)!
+        let tab = store.createTab(url: "https://example.com/home", pinned: true)
+        _ = store.createTab(url: "https://example.com/other", pinned: true)
+        func home() -> String? { store.item(tab.id)?.tab?.savedURL }
+        store.updateTab(tab.id, url: "https://example.com/away", title: "Away")
+        expect(home() == "https://example.com/home", "set up: the pinned tab is away from its page")
+        store.moveItem(tab.id, to: space.pinnedContainerID, index: 0)
+        store.moveItem(tab.id, to: space.pinnedContainerID, index: nil)
+        expect(home() == "https://example.com/home", "a pinned tab moved within Pinned keeps its pinned page")
+        store.moveItem(tab.id, to: space.favoritesContainerID, index: nil)
+        expect(home() == "https://example.com/home", "and as a favorite")
+        store.moveItem(tab.id, to: space.pinnedContainerID, index: nil)
+        expect(home() == "https://example.com/home" && store.item(tab.id)?.tab?.url == "https://example.com/away", "and back, still on the page it was on")
+        store.moveItem(tab.id, to: space.todayContainerID, index: 0)
+        store.moveItem(tab.id, to: space.pinnedContainerID, index: 0)
+        expect(home() == "https://example.com/away", "from Today, pinning makes the page it is on its pinned page")
     }
 
     // promise: #86
