@@ -235,6 +235,19 @@ struct TypedURLTests {
         #expect(TypedURL.fromInput(input) == url)
     }
 
+    @Test(.bug("https://github.com/crabrowser/cra/issues/3086"), arguments: [
+        ("[::1]", "http://[::1]"),
+        ("[::1]:8080", "http://[::1]:8080"),
+        ("[2001:db8::A]:65535/Admin?q=1#top", "http://[2001:db8::A]:65535/Admin?q=1#top"),
+        ("[::ffff:192.0.2.1]?q=1", "http://[::ffff:192.0.2.1]?q=1"),
+        ("https://[::1]:8443", "https://[::1]:8443"),
+        ("::1", nil), ("[:::1]", nil), ("[example]", nil), ("[::1", nil),
+        ("[::1]:65536", nil), ("[::1]:abc", nil), ("[::1]@example.com", nil),
+    ] as [(String, String?)])
+    func bracketedIPv6(input: String, url: String?) {
+        #expect(TypedURL.navigation(typed: input, rowURL: nil, rowIsForTyped: false) == url)
+    }
+
     @Test(.bug("https://github.com/crabrowser/cra/issues/3082"), arguments: ["LOCALHOST", "LocalHost/Admin?Key=Value"])
     func localhostIgnoresCase(input: String) {
         #expect(TypedURL.navigation(typed: input, rowURL: nil, rowIsForTyped: false) == "http://" + input)

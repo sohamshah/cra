@@ -24,6 +24,18 @@ public enum TypedURL {
         return host.split(separator: ".").allSatisfy { UInt8($0) != nil }
     }
 
+    /// Brackets distinguish a literal IPv6 host from its optional port (#3086).
+    private static func isIPv6(_ t: String) -> Bool {
+        guard t.first == "[", let end = t.firstIndex(of: "]") else { return false }
+        let host = t[t.index(after: t.startIndex)..<end]
+        var address = in6_addr()
+        guard !host.contains("\0"), inet_pton(AF_INET6, String(host), &address) == 1 else { return false }
+        let suffix = t[t.index(after: end)...].prefix { !"/?#".contains($0) }
+        if suffix.isEmpty { return true }
+        let port = suffix.dropFirst()
+        return suffix.first == ":" && port.allSatisfy { $0.isASCII && $0.isNumber } && UInt16(port) != nil
+    }
+
     /// The host of "go/docs" or "go/": one word with no dot, then a slash, as a company's link service or intranet has
     /// (#2344). nil for anything else; "24/7" has no letter in its host, so it names none.
     private static func oneWordHost(_ t: String) -> String? {
@@ -77,7 +89,7 @@ public enum TypedURL {
         if t.range(of: #"^[a-zA-Z][a-zA-Z0-9+.\-]*://"#, options: .regularExpression) != nil { return true }
         if !isLocalhost(t), let host = oneWordHost(t) { return t.hasSuffix("/") || typedHosts().contains(host) }
         if isLocalhost(t) || t.hasPrefix("about:") || t.hasPrefix("view-source:") || t.hasPrefix("data:") || t.hasPrefix("file:") { return true }
-        if isIPv4(t) || isOneWordHostWithPort(t) { return true }
+        if isIPv4(t) || isIPv6(t) || isOneWordHostWithPort(t) { return true }
         // host.tld[.][:port][/path|?query|#frag]: Chromium opens a host with a known TLD whatever follows it
         // (autocomplete_input.cc), so "example.com?q=1", "example.com#top" and "example.com." are addresses.
         guard t.range(of: "^" + dottedHost + #"(:\d+)?([/?#]\S*)?$"#, options: .regularExpression) != nil else { return false }
@@ -99,7 +111,7 @@ public enum TypedURL {
         // Before the bare-scheme check: "localhost:3000" is a host and port, not a "localhost:" URL.
         // A one-word host answers on the local network or to an extension, over HTTP (#2344), and so
         // does a name on it ("nas.local", #2958).
-        if isLocalhost(t) || oneWordHost(t) != nil || isOneWordHostWithPort(t) || isIPv4(t) || isLocalName(t) {
+        if isLocalhost(t) || oneWordHost(t) != nil || isOneWordHostWithPort(t) || isIPv4(t) || isIPv6(t) || isLocalName(t) {
             return "http://" + t
         }
         // Before the bare-scheme check: a dotted host and port opens over HTTPS (#1191).

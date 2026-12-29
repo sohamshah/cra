@@ -1,0 +1,8 @@
+# promise: #3086
+# [::1]:8080 should select the address without sending it to the search engine.
+seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true, "searchSuggestions": false, "searchEngine": "duckduckgo"}
+cra://open?url=${PAGE}?n=start
+expect-log loaded 127\.0\.0\.1
+cra://commandbar?query=%5B%3A%3A1%5D%3A8080
+until-log cra://debug?commandBarRows=ipv6 Cra.command.bar.rows.ipv6:.open=1.mode=newTab.selected=0.other:http://\[::1\]:8080
+cra://dismiss
