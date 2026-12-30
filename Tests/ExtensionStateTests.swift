@@ -118,6 +118,8 @@ enum ExtensionStateTests {
         try fm.copyItem(at: profile.appendingPathComponent("outside/icon.tiff"), to: localizedFolder.appendingPathComponent("icon.tiff"))
         check(ExtensionImporter.icon(manifest: ["icons": ["48": "icon.tiff"]], folder: localizedFolder) != nil, "its own icon is")
         check(ExtensionImporter.extensions(settings: ["../../evil": live["store"] as Any], inProfile: profile).isEmpty, "an ID that leads out of Extensions isn't imported")
+        let escaped = ["other": ["location": 1, "path": "../unpacked"]]
+        check(ExtensionImporter.extensions(settings: escaped, inProfile: profile).isEmpty, "a relative path stays inside Extensions")
         try messages("de", "not JSON")
         check(description("__MSG_extDescription__") == "Manage passwords.", "invalid catalog falls back to English")
         check(description("__MSG_appDesc__").isEmpty, "invalid catalog without a fallback message hides the key")

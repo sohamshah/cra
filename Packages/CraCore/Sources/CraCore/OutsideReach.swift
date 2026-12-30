@@ -53,8 +53,10 @@ public enum ImportLeftovers {
     public static func isLeftOver(_ name: String, modified: Date, now: Date, isRunning: (Int32) -> Bool) -> Bool {
         guard name.hasPrefix(prefix) else { return false }
         let rest = name.dropFirst(prefix.count)
-        if UUID(uuidString: String(rest)) == nil, let pid = Int32(rest.prefix { $0 != "-" }) { return !isRunning(pid) }
-        return now.timeIntervalSince(modified) > 3600
+        if UUID(uuidString: String(rest)) != nil { return now.timeIntervalSince(modified) > 3600 }
+        guard let separator = rest.firstIndex(of: "-"), let pid = Int32(rest[..<separator]), pid > 0,
+              UUID(uuidString: String(rest[rest.index(after: separator)...])) != nil else { return false }
+        return !isRunning(pid)
     }
 }
 

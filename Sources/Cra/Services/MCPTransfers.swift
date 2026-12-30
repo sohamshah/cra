@@ -107,18 +107,27 @@ final class MCPTransfers {
 
     private struct Staged: Sendable { let directory: URL; let paths: [String]; let bytes: Int64 }
     nonisolated private static func copyFiles(_ paths: [String], held: Int64, clones: Bool) throws -> Staged {
+        let folders = ownFolders
+        let exports = ["mcp-exports", "mcp-transfers"].map { AppPaths.file($0).path }
+        func allowed(_ path: String) -> Bool {
+            MCPUploadPlaces.allows(path, home: NSHomeDirectory(), dataFolders: folders, exports: exports)
+        }
         let directory = try Self.directory(kind: "upload")
         do {
             var staged: [String] = [], bytes: Int64 = 0
             for (index, path) in paths.enumerated() {
                 guard path.hasPrefix("/"), !path.contains("\0") else { throw failure("Upload paths must be absolute local file paths.", code: .invalidArgument) }
-                guard MCPUploadPlaces.allows(path, home: NSHomeDirectory(), dataFolders: ownFolders,
-                                               exports: ["mcp-exports", "mcp-transfers"].map { AppPaths.file($0).path }) else {
+                guard allowed(path) else {
                     throw failure("Cra doesn't upload keys, sign-ins or its own data.", code: .invalidArgument)
                 }
                 let fd = open(path, O_RDONLY | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK)
                 guard fd >= 0 else { throw failure("Cannot open upload file (symlinks are refused).", code: .failed) }
                 defer { Darwin.close(fd) }
+                // Parent directories can change between validation and open. Check the actual file too.
+                var actual = [CChar](repeating: 0, count: Int(MAXPATHLEN))
+                guard fcntl(fd, F_GETPATH, &actual) == 0, allowed(String(cString: actual)) else {
+                    throw failure("Cannot verify the upload location.", code: .invalidArgument)
+                }
                 var stat = stat()
                 guard fstat(fd, &stat) == 0, stat.st_mode & S_IFMT == S_IFREG,
                       MCPUploadLimits.allows(bytes: Int64(stat.st_size), staged: held + bytes) else {

@@ -115,9 +115,17 @@ enum ExtensionImporter {
         settings.compactMap { id, value -> ImportableExtension? in
             guard ExtensionFiles.isFolderName(id), let s = value as? [String: Any], let location = s["location"] as? Int,
                   importableLocations.contains(location) || locations.contains(location), let path = s["path"] as? String else { return nil }
+            guard !path.isEmpty, !path.contains("\0") else { return nil }
+            let root = dir.appendingPathComponent("Extensions", isDirectory: true)
             let folder = path.hasPrefix("/") ? URL(fileURLWithPath: path, isDirectory: true)
-                : dir.appendingPathComponent("Extensions", isDirectory: true).appendingPathComponent(path, isDirectory: true)
-            guard let data = try? Data(contentsOf: folder.appendingPathComponent("manifest.json")),
+                : root.appendingPathComponent(path, isDirectory: true)
+            // Unpacked and explicitly listed external extensions can live in a user-selected directory outside the profile.
+            if location == 1 || !path.hasPrefix("/") {
+                let base = DataFolderPath.resolved(root).pathComponents
+                let parts = DataFolderPath.resolved(folder).pathComponents
+                guard parts.count > base.count, parts.starts(with: base) else { return nil }
+            }
+            guard let manifestURL = ExtensionFiles.file("manifest.json", in: folder), let data = try? Data(contentsOf: manifestURL),
                   let manifest = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }
             // Themes and hosted apps are not extensions people pick in a toolbar.
             if manifest["theme"] != nil || manifest["app"] != nil { return nil }

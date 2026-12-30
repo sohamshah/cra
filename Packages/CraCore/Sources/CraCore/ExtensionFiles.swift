@@ -16,6 +16,6 @@ public enum ExtensionFiles {
         let file = DataFolderPath.resolved(folder.appendingPathComponent(path))
         let parts = file.pathComponents
         guard parts.count > root.count, parts.starts(with: root), FileManager.default.fileExists(atPath: file.path) else { return nil }
-        return file
+        return URL(fileURLWithPath: file.path, isDirectory: false)
     }
 }

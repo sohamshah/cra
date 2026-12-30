@@ -1745,7 +1745,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
             return
         }
         let name = (download.fullPath as NSString).lastPathComponent.isEmpty ? download.suggestedName : (download.fullPath as NSString).lastPathComponent
-        if download.state == .inProgress, !finishedDownloads.contains(download.identifier),
+        if !isIncognito, download.state == .inProgress, !finishedDownloads.contains(download.identifier),
            let tab = sourceTab, let item = store.item(tab), let t = item.tab {
             TidyDownloadsService.shared.noteSource(download.identifier, window: windowID, tabID: tab, tab: t,
                 referrer: t.referrerID.flatMap { store.item($0)?.tab })

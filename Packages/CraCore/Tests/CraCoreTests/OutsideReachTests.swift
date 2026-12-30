@@ -105,6 +105,7 @@ import Testing
         #expect(!isLeft("cra-safari-" + UUID().uuidString), "an older Cra's name says no process: it may be in use")
         #expect(isLeft("cra-safari-" + UUID().uuidString, age: 7200))
         #expect(!isLeft("something-else", age: 7200))
+        #expect(!isLeft("cra-safari-123-personal", age: 7200))
     }
 }
 
@@ -136,6 +137,19 @@ import Testing
 }
 
 @Suite struct UploadPlacesTests {
+    @Test func aLinkedExportDirectoryCannotExposeOtherProfileFiles() throws {
+        let fm = FileManager.default
+        let root = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let profile = root.appendingPathComponent("Chromium")
+        let exports = root.appendingPathComponent("mcp-exports")
+        try fm.createDirectory(at: profile, withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: root) }
+        try Data([1]).write(to: profile.appendingPathComponent("Cookies"))
+        try fm.createSymbolicLink(at: exports, withDestinationURL: profile)
+        #expect(!MCPUploadPlaces.allows(exports.appendingPathComponent("Cookies").path, home: root.path,
+                                        dataFolders: [root.path], exports: [exports.path]))
+    }
+
     private func allows(_ path: String) -> Bool {
         MCPUploadPlaces.allows(path, home: "/Users/me", dataFolders: ["/Users/me/Library/Application Support/Cra", "/private/tmp/own"],
                                exports: ["/private/tmp/own/mcp-exports"])

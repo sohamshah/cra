@@ -90,7 +90,11 @@ public enum MCPUploadPlaces {
     /// `exports`: the folders in Cra's data where the agent's own PDFs and downloads are saved, which it may pass on.
     public static func allows(_ path: String, home: String, dataFolders: [String], exports: [String]) -> Bool {
         let file = parts(path)
-        return exports.contains { file.starts(with: parts($0)) } || !(refused.map { home + "/" + $0 } + dataFolders).contains { file.starts(with: parts($0)) }
+        guard !refused.contains(where: { file.starts(with: parts(home + "/" + $0)) }) else { return false }
+        return !dataFolders.contains { file.starts(with: parts($0)) } || exports.contains {
+            let folder = URL(fileURLWithPath: $0)
+            return file.starts(with: parts(folder.deletingLastPathComponent().path) + [folder.lastPathComponent.lowercased()])
+        }
     }
 
     /// The Mac's disks take upper and lower case as the same name.
