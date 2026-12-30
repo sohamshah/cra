@@ -600,7 +600,6 @@ enum ExtensionStoreMigrationTests {
     static func uBlockOriginShareChangesDuringDownload() throws {
         let first = "Profile 1", second = "Profile 2", separate = "Profile 3", closed = "Profile 4", deleted = "Profile 5"
         let id = UBlockOrigin.extensionID
-        let folder = fixture.deletingLastPathComponent().appendingPathComponent("UBlockOriginExtension")
         let previous = ExtensionStore.profileFoldersSource
         setenv("CRA_UBLOCK_PACKAGE", "/tmp/uBlock0.chromium.crx", 1)
         defer {
@@ -615,7 +614,15 @@ enum ExtensionStoreMigrationTests {
         for legacy in [false, true] {
             try run("ublock-share-changes-\(legacy)") { install in
                 try FileManager.default.removeItem(at: install.copy)
-                let settings = [id: ["location": 1, "from_webstore": false, "path": folder.path] as [String: Any]]
+                // Installed from its package, so in the profile's Extensions, where the importer looks for it (#3143).
+                func putFiles(in profile: String) throws {
+                    let folder = AppPaths.chromiumCache.appendingPathComponent("\(profile)/Extensions/\(id)/9.9_0", isDirectory: true)
+                    guard !FileManager.default.fileExists(atPath: folder.path) else { return }
+                    try FileManager.default.createDirectory(at: folder.deletingLastPathComponent(), withIntermediateDirectories: true)
+                    try FileManager.default.copyItem(at: fixture.deletingLastPathComponent().appendingPathComponent("UBlockOriginExtension"), to: folder)
+                }
+                try putFiles(in: "Default")
+                let settings = [id: ["location": 1, "from_webstore": false, "path": "\(id)/9.9_0"] as [String: Any]]
                 try install.liveSettings(settings)
                 let recipients = [first, second, separate, closed, deleted]
                 for profile in recipients {
@@ -630,6 +637,7 @@ enum ExtensionStoreMigrationTests {
 
                 if legacy { store.share(e) } else { store.share(e, from: "Default", with: recipients) }
                 store.setShared(e, profile: first, included: false)
+                try putFiles(in: separate)
                 try install.liveSettings(settings, profile: separate)
                 CraEngineRuntime.settingsByProfile[ExtensionStore.profilePath(closed)!] = nil
                 ExtensionStore.profileFoldersSource = { ["Default", first, second, separate, closed] }
@@ -646,7 +654,10 @@ enum ExtensionStoreMigrationTests {
                 drain()
                 check(asked() == [first, second, closed], "checking again requests one install and leaves pending installs alone")
 
-                for profile in asked() { try install.liveSettings(settings, profile: profile) }
+                for profile in asked() {
+                    try putFiles(in: profile)
+                    try install.liveSettings(settings, profile: profile)
+                }
                 for request in CraEngineRuntime.heldPackages ?? [] { request.finish(nil) }
                 let entry = store.entries.first { $0.extensionID == id }
                 check(entry?.profiles == ["Default", first, second, separate, closed], "the selected profiles have uBlock Origin")
@@ -658,7 +669,7 @@ enum ExtensionStoreMigrationTests {
                 check(asked() == [first], "sharing a removed copy again asks for a fresh install")
 
                 store.setShared(e, profile: first, included: false)
-                try install.liveSettings([id: ["location": 1, "path": folder.path, "disable_reasons": [1]]], profile: first)
+                try install.liveSettings([id: ["location": 1, "path": "\(id)/9.9_0", "disable_reasons": [1]]], profile: first)
                 CraEngineRuntime.switched = []
                 for request in CraEngineRuntime.heldPackages ?? [] { request.finish(nil) }
                 let copy = store.entries.first { $0.extensionID == id }
