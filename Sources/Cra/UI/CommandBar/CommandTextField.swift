@@ -215,15 +215,19 @@ final class CommandTextField {
             suppressChange = false
         }
 
-        /// If a completion suffix is selected, Enter means "go there". A completion an open tab
-        /// supplies leads the list as its "Switch to Tab" row, and Enter switches to that tab, as
-        /// in Arc 1.171 ("youtube" → youtube.com with a pinned YouTube). Asking again for the
-        /// completed address put the typed row first and opened the site in a new tab instead
-        /// (reported on X, 1 Nov 2026). A page on a one-word host leads the same way (CraCore TypedCompletion, #2957).
+        private var completingRow: Suggestion? {
+            let result = controller.result
+            guard let pendingCompletion, result.inlineCompletion == pendingCompletion,
+                  let first = result.items.first, first.id == result.completionRowID else { return nil }
+            return first
+        }
+
+        /// Arc 1.171 switches to the pinned YouTube tab on "youtube" → youtube.com.
+        /// Asking again for the completed address opened a new tab instead.
         private func acceptSelectedCompletion(_ textView: NSTextView) {
             guard let completion = pendingCompletion, textView.selectedRange.length > 0 else { return }
-            if controller.result.inlineCompletion == completion, let first = controller.result.items.first,
-               TypedCompletion.returnRunsRow(completion: completion, openTab: first.tabID != nil) { return }
+            if let row = completingRow,
+               TypedCompletion.returnRunsRow(completion: completion, openTab: row.tabID != nil, rowURL: row.url) { return }
             lastTyped = textView.string
             controller.update(query: textView.string, allowCompletion: false)
         }
@@ -303,7 +307,11 @@ final class CommandTextField {
             case #selector(NSResponder.insertTab(_:)) where controller.enterScope():
                 return true
             case #selector(NSResponder.insertTab(_:)), #selector(NSResponder.moveRight(_:)), #selector(NSResponder.moveToEndOfLine(_:)):
-                if pendingCompletion != nil, textView.selectedRange.length > 0 {
+                if let completion = pendingCompletion, textView.selectedRange.length > 0 {
+                    if let url = TypedCompletion.savedHTTPSAddress(for: completion, rowURL: completingRow?.url) {
+                        restoreTyped(url)
+                        return true
+                    }
                     let text = textView.string
                     textView.setSelectedRange(NSRange(location: (text as NSString).length, length: 0))
                     lastTyped = text

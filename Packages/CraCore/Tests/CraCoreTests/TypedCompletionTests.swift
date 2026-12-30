@@ -81,6 +81,31 @@ struct TypedCompletionTests {
         #expect(!saved.contains("typedCount"), "an entry never typed saves as before")
     }
 
+    @Test(.bug("https://github.com/crabrowser/cra/issues/3086"))
+    func returnKeepsHTTPSWhenTheCompletedAddressWouldDefaultToHTTP() throws {
+        for address in ["[::1]:47437/status", "127.0.0.1:8443", "localhost:8443", "nas.local/admin", "router.lan"] {
+            let saved = "https://" + address
+            let lead = try #require(TypedCompletion.lead(for: String(address.prefix(3)), pages: [page(saved, typed: 4)]))
+            #expect(lead.completion == address)
+            #expect(TypedURL.fromInput(address) == "http://" + address)
+            #expect(TypedCompletion.returnRunsRow(completion: lead.completion, openTab: false, rowURL: lead.url), "\(address)")
+            #expect(TypedCompletion.savedHTTPSAddress(for: lead.completion, rowURL: lead.url) == saved)
+        }
+    }
+
+    @Test
+    func aCompletionKeepsOnlyTheHTTPSAddressItShows() {
+        let page = "https://[::1]:8443/Status/?id=Q#top"
+        #expect(TypedCompletion.savedHTTPSAddress(for: "[::1]:8443/Status?id=Q#top", rowURL: page) == page)
+        #expect(TypedCompletion.savedHTTPSAddress(for: "www.router.lan", rowURL: "https://www.router.lan/") == "https://www.router.lan/")
+        #expect(!TypedCompletion.returnRunsRow(completion: "www.router.lan", openTab: false, rowURL: "https://router.lan/"))
+        #expect(TypedCompletion.savedHTTPSAddress(for: "router.lan", rowURL: "https://www.router.lan/") == "https://www.router.lan/")
+        #expect(!TypedCompletion.returnRunsRow(completion: "[::1]", openTab: false, rowURL: page))
+        #expect(!TypedCompletion.returnRunsRow(completion: "nas.local", openTab: false, rowURL: "https://nas.local/admin"))
+        #expect(!TypedCompletion.returnRunsRow(completion: "localhost:8000", openTab: false, rowURL: "http://localhost:8000/"))
+        #expect(!TypedCompletion.returnRunsRow(completion: "example.com", openTab: false, rowURL: "https://example.com/"))
+    }
+
     /// Return on "demo" completed to demohost: the page's row runs, as asking again for "demohost" would search it.
     @Test(.bug("https://github.com/crabrowser/cra/issues/2957"))
     func returnOnACompletedOneWordHostRunsItsRow() {

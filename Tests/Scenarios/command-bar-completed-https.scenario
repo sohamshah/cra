@@ -1,0 +1,19 @@
+# promise: #3086
+# "[::1" completes to a saved HTTPS address. Tab takes the completion for editing, Return opens it.
+# Exercise the field editor itself. Calling commandBarReturn directly skips how it accepts the suffix.
+arg --host-resolver-rules=MAP * ~NOTFOUND,EXCLUDE 127.0.0.1
+seed settings.json {"hasSeenImportPrompt":true,"toolbarDefaultMigrated":true,"searchSuggestions":false}
+seed history.json [{"url":"https://[::1]:47437/status","title":"Local status","lastVisit":"2026-12-01T12:00:00Z","visitCount":8,"typedCount":4}]
+
+cra://open?url=${PAGE}
+expect-log loaded 127\.0\.0\.1
+cra://commandbar?query=%5B%3A%3A1
+until-log cra://debug?commandBarRows=edit Cra command bar rows edit: .*completion=\[::1\]:47437/status
+cra://debug?commandBarCommands=insertTab&label=edit
+expect-log command bar commands edit: .*field="https://\[::1\]:47437/status"
+cra://dismiss
+
+cra://commandbar?query=%5B%3A%3A1
+until-log cra://debug?commandBarRows=saved Cra command bar rows saved: open=1 mode=newTab selected=0 history:https://\[::1\]:47437/status .*completion=\[::1\]:47437/status
+cra://debug?commandBarCommands=insertNewline&label=saved
+until-log cra://debug?selectedTab=opened selected tab opened: https://\[::1\]:47437/status

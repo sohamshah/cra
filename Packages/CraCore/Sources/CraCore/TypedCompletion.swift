@@ -51,13 +51,22 @@ public enum TypedCompletion {
         return (best.url, completion)
     }
 
-    /// Whether Return on the text the bar completed to runs the row that completed it, on top of the list, instead of
-    /// asking the bar again for that text. An open tab does: Return switches to it. So does a page on a one-word host:
-    /// "demohost" on its own is a search (#2344), so asking again searched the name the bar had completed from history,
-    /// and the page's own address has its scheme too (#2957), which "demohost:8080" typed has not (#3039). Any other
-    /// address opens as typed.
-    public static func returnRunsRow(completion: String, openTab: Bool) -> Bool {
+    /// The field omits the scheme. Reading the completion back as typed would turn a saved
+    /// HTTPS address like [::1]:8443 into HTTP (#3086). A host alone mustn't open a deeper page.
+    public static func savedHTTPSAddress(for completion: String, rowURL: String?) -> String? {
+        // lead can add a typed www. to a row that never had it. Keep the host the person typed.
+        let www = completion.hasPrefix("www.") ? "www." : ""
+        guard let rowURL, rowURL.range(of: "https://" + www, options: [.anchored, .caseInsensitive]) != nil,
+              TypedURL.fromInput(completion).hasPrefix("http://"),
+              completion == www + CommandBarDedupe.completionAddress(rowURL) else { return nil }
+        return rowURL
+    }
+
+    /// Return switches to an open tab. It also takes the row when parsing the completion again
+    /// would search a one-word host (#2957) or lose the page's scheme (#3039, #3086).
+    public static func returnRunsRow(completion: String, openTab: Bool, rowURL: String? = nil) -> Bool {
         openTab || !TypedURL.looksLikeURL(completion) || TypedURL.isOneWordHostWithPort(completion)
+            || savedHTTPSAddress(for: completion, rowURL: rowURL) != nil
     }
 
     /// The history address an entry in the bar is counted under: a bare host gets the "/" its page

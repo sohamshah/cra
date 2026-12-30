@@ -1,0 +1,4 @@
+#3086  Packages/CraCore/Tests/CraCoreTests/TypedCompletionTests.swift::returnKeepsHTTPSWhenTheCompletedAddressWouldDefaultToHTTP  6c0886fe35cc
+#3086  Packages/CraCore/Tests/CraCoreTests/TypedURLTests.swift::bracketedIPv6  67e2af8eccf5
+#3086  Tests/Scenarios/command-bar-completed-https.scenario  654798365c86
+#3086  Tests/Scenarios/command-bar-ipv6.scenario  02a87c97cf63
