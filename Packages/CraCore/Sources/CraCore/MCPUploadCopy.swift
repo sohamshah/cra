@@ -73,7 +73,19 @@ public enum MCPUploadCopy {
 
 /// Files an agent never hands to a page, whatever the page talked it into: keys and sign-ins, and Cra's own data.
 public enum MCPUploadPlaces {
-    private static let refused = [".ssh", ".gnupg", ".aws", "Library/Keychains"]
+    /// In the home folder: a file, or a folder with everything in it.
+    private static let refused = [
+        ".ssh", ".gnupg", ".aws", "Library/Keychains",
+        // Sign-ins command line tools keep.
+        ".config/gh", ".config/hub", ".config/glab-cli", ".config/gcloud", ".config/op", ".config/git/credentials", ".azure", ".kube", ".docker/config.json",
+        ".netrc", ".git-credentials", ".npmrc", ".yarnrc.yml", ".pypirc", ".cargo/credentials", ".cargo/credentials.toml", ".gem/credentials",
+        ".pgpass", ".my.cnf", ".vault-token", ".terraform.d/credentials.tfrc.json", ".password-store",
+        ".codex/auth.json", ".claude/.credentials.json", ".claude.json",
+        // Other browsers: their cookies and saved passwords.
+        "Library/Cookies", "Library/Safari", "Library/Containers/com.apple.Safari",
+    ] + ["Google/Chrome", "Google/Chrome Beta", "Google/Chrome Dev", "Google/Chrome Canary", "Chromium", "BraveSoftware", "Microsoft Edge",
+         "Arc", "Dia", "Vivaldi", "com.operasoftware.Opera", "com.operasoftware.OperaGX", "Firefox", "zen", "LibreWolf", "Orion", "Crest",
+         "com.ardia.browser", "com.phibrowser.Mac"].map { "Library/Application Support/" + $0 }
 
     /// `exports`: the folders in Cra's data where the agent's own PDFs and downloads are saved, which it may pass on.
     public static func allows(_ path: String, home: String, dataFolders: [String], exports: [String]) -> Bool {

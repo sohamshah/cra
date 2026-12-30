@@ -149,6 +149,22 @@ import Testing
         #expect(!allows(path))
     }
 
+    @Test(arguments: [".config/gh/hosts.yml", ".config/gcloud/credentials.db", ".azure/msal_token_cache.json", ".kube/config",
+                      ".docker/config.json", ".netrc", ".git-credentials", ".npmrc", ".pypirc", ".cargo/credentials.toml", ".pgpass",
+                      ".codex/auth.json", ".claude/.credentials.json", ".password-store/bank.gpg", "Library/Cookies/Cookies.binarycookies",
+                      "Library/Application Support/Google/Chrome/Default/Login Data", "Library/Application Support/Firefox/Profiles/a/logins.json",
+                      "Library/Application Support/Arc/User Data/Default/Cookies", "Library/Safari/History.db",
+                      "Library/Containers/com.apple.Safari/Data/Library/Cookies/Cookies.binarycookies"])
+    func otherProgramsSignInsNeverGoToAPage(path: String) {
+        #expect(!allows("/Users/me/" + path))
+        #expect(allows("/Users/me/project/" + path), "only the home folder's own: a project's file of that name is the user's to pass on")
+    }
+
+    @Test(arguments: [".config/nvim/init.lua", ".netrc.example", ".claude/skills/notes.md", ".codex/config.toml", ".cargo/bin/tool",
+                      "Library/Application Support/Google/DriveFS/a.txt", "Library/Mobile Documents/com~apple~CloudDocs/cv.pdf",
+                      "Downloads/Google/Chrome/a.png"])
+    func filesBesideThemDo(path: String) { #expect(allows("/Users/me/" + path)) }
+
     @Test(arguments: ["/Users/me/Documents/report.pdf", "/Users/me/.sshnotes.txt", "/Users/me/project/.env.example", "/private/tmp/ownership.txt",
                       "/private/tmp/own/mcp-exports/page.pdf"])
     func otherFilesDo(path: String) { #expect(allows(path)) }
