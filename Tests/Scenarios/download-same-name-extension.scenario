@@ -1,0 +1,23 @@
+# promise: #3121
+# An extension that saves the same file name again while the first download runs gets "same (1).bin". Chromium looks for
+# a free name in the profile's own folder, ~/Downloads, and Cra saves somewhere else here, as with a Download location of
+# the profile's own: Cra gave the running download's name out again, and Chromium cancelled the second download.
+# download-same-name-other-folder.scenario has the same between two profiles.
+# Each "wait 1" lets the page its script runs in commit.
+budget rss=900 stalls50=20
+seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true}
+extension ${FIXTURES}/DownloadNumbersExtension
+cra://open?url=chrome-extension://fhmemloiedndhckimbkipjcfhdaamlia/page.html
+wait 1
+cra://debug?cdp=Runtime.evaluate&params={"expression":"chrome.downloads.download({url:'${TRICKLE}/one',filename:'same.bin'}).then(()=>'started one')","awaitPromise":true}
+expect-log "value":"started one"
+until-log cra://debug?downloadState=one download state one: running=true .* rows=\["0\.1/10\.0 MB[^"]*"\]
+cra://debug?cdp=Runtime.evaluate&params={"expression":"chrome.downloads.download({url:'${TRICKLE}/two',filename:'same.bin'}).then(()=>'started two')","awaitPromise":true}
+until-log cra://debug?downloadState=two download state two: running=true .* rows=\["0\.1/10\.0 MB[^"]*", "0\.1/10\.0 MB[^"]*"\]
+cra://debug?cdp=Runtime.evaluate&params={"expression":"chrome.downloads.search({}).then(l=>'names: '+l.map(d=>d.filename.split('/').pop()+' '+d.state).sort().join(', '))","awaitPromise":true}
+expect-log "value":"names: same \(1\)\.bin in_progress, same\.bin in_progress"
+reject-log Download [0-9]+ cancelled
+# Neither runs when Cra quits, which would ask.
+cra://debug?download=cancel
+cra://debug?download=cancel
+until-log cra://debug?downloadState=ended download state ended: running=false

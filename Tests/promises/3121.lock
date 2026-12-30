@@ -1,0 +1,7 @@
+#3121  Packages/CraCore/Tests/CraCoreTests/DownloadLocationTests.swift::aDownloadThatEndedLetsItsNameGo  fc1fe07346e9
+#3121  Packages/CraCore/Tests/CraCoreTests/DownloadLocationTests.swift::aHeldDownloadHoldsItsName  3d82b3b52f7c
+#3121  Packages/CraCore/Tests/CraCoreTests/DownloadLocationTests.swift::aNameJustGivenIsHeldUntilReleased  1aa9175f093f
+#3121  Packages/CraCore/Tests/CraCoreTests/DownloadLocationTests.swift::aRunningDownloadHoldsItsName  375b3ff68a08
+#3121  Tests/Scenarios/download-same-name-extension.scenario  4320f5847033
+#3121  Tests/Scenarios/download-same-name-other-folder.scenario  e74759efd429
+#3121  Tests/TidyDownloadsServiceTests.swift::runningDownloadsKeepTheirNames  5c9732229e2d

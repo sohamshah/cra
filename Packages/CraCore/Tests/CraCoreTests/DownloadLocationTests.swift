@@ -196,4 +196,47 @@ struct DownloadLocationTests {
         #expect(DownloadFileName.unique("a.zip", in: downloads) { taken.contains($0) }.lastPathComponent == "a (2).zip")
         #expect(DownloadFileName.unique("README", in: downloads) { taken.contains($0) }.lastPathComponent == "README (1)")
     }
+
+    private func live(_ path: String) -> DownloadList.Live {
+        let now = Date(timeIntervalSince1970: 0)
+        return DownloadList.Live(id: 1, name: "a.zip", path: path, started: now, received: 1, total: 10, percent: 10, updated: now)
+    }
+
+    /// Chromium cancels a download given the path another one is being saved as, ignoring case.
+    @Test(.bug("https://github.com/crabrowser/cra/issues/3121")) func aRunningDownloadHoldsItsName() {
+        let given = DownloadNamesGiven(), running = [live("/Users/me/Downloads/a.zip")]
+        #expect(given.holds("/Users/me/Downloads/a.zip", live: running))
+        #expect(given.holds("/Users/me/Downloads/A.ZIP", live: running))
+        #expect(!given.holds("/Users/me/Downloads/b.zip", live: running))
+        #expect(!given.holds("/Users/me/Desktop/a.zip", live: running))
+        #expect(DownloadFileName.unique("a.zip", in: downloads) { given.holds($0, live: running) }.lastPathComponent == "a (1).zip")
+    }
+
+    @Test(.bug("https://github.com/crabrowser/cra/issues/3121")) func aDownloadThatEndedLetsItsNameGo() {
+        var cancelled = live("/Users/me/Downloads/a.zip"), failed = cancelled, paused = cancelled
+        cancelled.cancelled = true
+        failed.failed = true
+        paused.paused = true
+        let given = DownloadNamesGiven()
+        #expect(!given.holds("/Users/me/Downloads/a.zip", live: [cancelled, failed]))
+        #expect(given.holds("/Users/me/Downloads/a.zip", live: [paused]))
+    }
+
+    @Test(.bug("https://github.com/crabrowser/cra/issues/3121")) func aNameJustGivenIsHeldUntilReleased() {
+        var given = DownloadNamesGiven()
+        given.give("/Users/me/Downloads/a.zip")
+        #expect(given.holds("/Users/me/Downloads/A.zip", live: []))
+        given.release("/Users/me/Downloads/a.zip")
+        #expect(!given.holds("/Users/me/Downloads/a.zip", live: []))
+    }
+
+    /// Held for Keep or Discard (#3051), a download runs no more, but Chromium keeps its place until it is answered.
+    @Test(.bug("https://github.com/crabrowser/cra/issues/3121")) func aHeldDownloadHoldsItsName() {
+        for hold in [DownloadHold.insecure, .dangerous] {
+            var held = live("/Users/me/Downloads/a.zip")
+            held.hold = hold
+            #expect(!held.running)
+            #expect(DownloadNamesGiven().holds("/Users/me/Downloads/a.zip", live: [held]))
+        }
+    }
 }

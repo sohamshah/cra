@@ -119,3 +119,28 @@ public enum DownloadFileName {
         return unique(name, in: dir, exists: exists)
     }
 }
+
+/// The names Cra gave to downloads whose files aren't there yet. Chromium saves a running download as a .crdownload file,
+/// so its name looks free on disk, and it cancels a second download given the same one.
+public struct DownloadNamesGiven: Sendable {
+    /// How long a name stays given when no download reports it. Chromium's first report with it releases it: from then
+    /// on the download's own row holds it.
+    public static let hold: TimeInterval = 10
+
+    private var paths: Set<String> = []
+
+    public init() {}
+
+    public mutating func give(_ path: String) { paths.insert(Self.key(path)) }
+    public mutating func release(_ path: String) { paths.remove(Self.key(path)) }
+
+    /// Whether another download is being saved as `path`, or is about to be.
+    public func holds(_ path: String, live: [DownloadList.Live]) -> Bool {
+        let key = Self.key(path)
+        // Not `running`: a download Chromium holds back for an answer (#3051) keeps its place too.
+        return paths.contains(key) || live.contains { !$0.failed && !$0.cancelled && Self.key($0.path) == key }
+    }
+
+    /// Chromium compares the paths ignoring case.
+    private static func key(_ path: String) -> String { path.lowercased() }
+}

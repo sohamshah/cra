@@ -144,6 +144,7 @@ enum TidyDownloadsServiceTests {
         try await replacementDuringInference(root)
         try await destinationCallbackOwnership(root)
         try await extensionFoldersAreMade(root)
+        try await runningDownloadsKeepTheirNames(root)
         try await engineAsksWithSaveAs(root)
         await savePanelGoesOnTheLittleWindow()
         try await replacementBeforeSnapshot(root)
@@ -500,6 +501,53 @@ enum TidyDownloadsServiceTests {
         precondition(blocked?.path == downloads.appendingPathComponent("02.jpg").path, "a folder that can't be made leaves it in the download folder: \(blocked?.path ?? "nil")")
         let plain = await destination("report.pdf")
         precondition(plain?.path == downloads.appendingPathComponent("report.pdf").path, "a plain name is saved as before")
+    }
+
+    /// A running download's file isn't on disk under its name, and Chromium cancels a second download given the same one:
+    /// it gets a number instead, both right after the first was given its name and once the first is running.
+    // promise: #3121
+    private static func runningDownloadsKeepTheirNames(_ root: URL) async throws {
+        let downloads = root.appendingPathComponent("same-name-downloads", isDirectory: true)
+        try FileManager.default.createDirectory(at: downloads, withIntermediateDirectories: true)
+        let saved = ProcessInfo.processInfo.environment["CRA_TEST_DOWNLOADS_DIR"]
+        setenv("CRA_TEST_DOWNLOADS_DIR", downloads.path, 1)
+        defer { if let saved { setenv("CRA_TEST_DOWNLOADS_DIR", saved, 1) } else { unsetenv("CRA_TEST_DOWNLOADS_DIR") } }
+        func destination(_ name: String) async -> String? {
+            await withCheckedContinuation { continuation in
+                DownloadDestinations.destination(profilePath: nil, suggestedName: name) { continuation.resume(returning: $0?.lastPathComponent) }
+            }
+        }
+        let first = await destination("same.bin"), second = await destination("same.bin")
+        precondition(first == "same.bin" && second == "same (1).bin", "a name just given isn't given again: \(first ?? "nil"), \(second ?? "nil")")
+        let id: UInt32 = 0x6000_0001, path = downloads.appendingPathComponent("running.bin").path
+        DownloadHistory.shared.report(id: id, name: "running.bin", path: path, received: 1, total: 10, percent: 10,
+                                      complete: false, cancelled: false, failed: false)
+        defer { DownloadHistory.shared.removedByChrome(id: id) }
+        let third = await destination("running.bin")
+        precondition(third == "running (1).bin", "a running download keeps its name: \(third ?? "nil")")
+        // Held for Keep or Discard (#3051), a download still has its place.
+        let held: UInt32 = 0x6000_0003
+        DownloadHistory.shared.report(id: held, name: "held.bin", path: downloads.appendingPathComponent("held.bin").path, received: 10,
+                                      total: 10, percent: 100, complete: false, cancelled: false, failed: false, hold: .insecure)
+        defer { DownloadHistory.shared.removedByChrome(id: held) }
+        let fourth = await destination("held.bin")
+        precondition(fourth == "held (1).bin", "a held download keeps its name: \(fourth ?? "nil")")
+        // Cancelled, a download lets its name go at once, so the same file started again keeps it.
+        let again = await destination("again.bin"), other: UInt32 = 0x6000_0002
+        defer { DownloadHistory.shared.removedByChrome(id: other) }
+        for cancelled in [false, true] {
+            DownloadHistory.shared.report(id: other, name: "again.bin", path: downloads.appendingPathComponent("again.bin").path, received: 1,
+                                          total: 10, percent: 10, complete: false, cancelled: cancelled, failed: false)
+        }
+        let restarted = await destination("again.bin")
+        precondition(again == "again.bin" && restarted == "again.bin", "a cancelled download lets its name go: \(restarted ?? "nil")")
+        // A name no download ever reports is free again after a while.
+        let clock = ManualScheduler(now: Date(timeIntervalSince1970: 1_800_000_000)), history = DownloadHistory(clock: clock)
+        history.giveName(path)
+        clock.advance(by: DownloadNamesGiven.hold - 1)
+        precondition(history.holdsName(path), "a name just given is held")
+        clock.advance(by: 1)
+        precondition(!history.holdsName(path), "and let go when no download takes it")
     }
 
     /// GitHub #2321: an engine that says which downloads asked a place for themselves (Save Image As…) gets the handler

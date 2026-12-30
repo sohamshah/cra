@@ -41,6 +41,7 @@ final class DownloadHistory {
     var folder: [Entry] = []
     /// Incognito downloads' files hidden with Hide from Cra: off the folder's rows until Cra quits, never saved (#899).
     @ObservationIgnored private var hiddenThisRun: Set<String> = []
+    @ObservationIgnored private var given = DownloadNamesGiven()
 
     /// Hide from Cra on a file: it stays off the list and Library ▸ Media, also when it is a screenshot or in Downloads.
     @ObservationIgnored var hideFile: (String) -> Void = { _ in }
@@ -121,6 +122,14 @@ extension DownloadHistory {
         }
     }
 
+    /// Whether another download is being saved as `path`, or is about to be (`DownloadNamesGiven`).
+    func holdsName(_ path: String) -> Bool { given.holds(path, live: live) }
+
+    func giveName(_ path: String) {
+        given.give(path)
+        clock.after(DownloadNamesGiven.hold) { [weak self] in self?.given.release(path) }
+    }
+
     /// Chromium's report on a download: running ones update their row, a finished one leaves for
     /// `add(path:)`, a failed or cancelled one stays listed for this session.
     /// A held one (`hold`, #3051) has stopped running too, until it is kept.
@@ -158,7 +167,10 @@ extension DownloadHistory {
         // Paused, resumed or kept: the wait for bytes starts again.
         if received != l.received || hold != l.hold || (paused && !failed && !cancelled) != l.paused { l.moved = now }
         l.name = name
-        if !path.isEmpty { l.path = path }
+        if !path.isEmpty {
+            l.path = path
+            given.release(path)
+        }
         l.received = received
         l.total = total
         l.percent = percent

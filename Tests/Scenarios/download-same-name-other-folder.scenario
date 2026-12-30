@@ -1,0 +1,25 @@
+# promise: #3121
+# A download whose name another one is still being saved under gets a number, as "trickle (1).bin", instead of ending
+# as Cancelled. A running download's name isn't on disk yet, so Cra gave it out twice, and Chromium cancels a download
+# whose place another one holds. Chromium numbers the name itself only while it looks in the folder Cra saves in: a
+# profile that hasn't saved anything yet starts from ~/Downloads, and Cra saves somewhere else here, as with a Download
+# location of the profile's own.
+# Each "wait 1" lets the page its click runs in commit.
+budget rss=900 stalls50=20
+seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true}
+seed sidebar.json {"version":1,"spaceOrder":["A0000000-0000-0000-0000-000000000001","A0000000-0000-0000-0000-000000000002"],"spaces":[{"id":"A0000000-0000-0000-0000-000000000001","title":"Personal","emoji":"🏠","favoritesContainerID":"C0000000-0000-0000-0000-000000000011","pinnedContainerID":"C0000000-0000-0000-0000-000000000012","todayContainerID":"C0000000-0000-0000-0000-000000000013","createdAt":"2026-11-06T08:00:00Z","theme":{"colors":["#8389FF","#8389FF"],"intensity":0.5,"noise":0,"appearance":"light","accent":"#8389FF","solid":true,"key":["#8389FF"]}},{"id":"A0000000-0000-0000-0000-000000000002","title":"Random","emoji":"🎲","favoritesContainerID":"C0000000-0000-0000-0000-000000000021","pinnedContainerID":"C0000000-0000-0000-0000-000000000022","todayContainerID":"C0000000-0000-0000-0000-000000000023","createdAt":"2026-11-06T08:00:00Z","profileID":"B0000000-0000-0000-0000-000000000001","theme":{"colors":["#8389FF","#8389FF"],"intensity":0.5,"noise":0,"appearance":"light","accent":"#8389FF","solid":true,"key":["#8389FF"]}}],"profiles":[{"id":"B0000000-0000-0000-0000-000000000001","name":"Hobbies"}],"items":[{"id":"C0000000-0000-0000-0000-000000000011","children":[],"isUnread":false,"createdAt":"2026-11-06T08:00:00Z","data":{"container":{"_0":{"favorites":{"spaceID":"A0000000-0000-0000-0000-000000000001"}}}}},{"id":"C0000000-0000-0000-0000-000000000012","children":[],"isUnread":false,"createdAt":"2026-11-06T08:00:00Z","data":{"container":{"_0":{"pinned":{"spaceID":"A0000000-0000-0000-0000-000000000001"}}}}},{"id":"C0000000-0000-0000-0000-000000000013","children":[],"isUnread":false,"createdAt":"2026-11-06T08:00:00Z","data":{"container":{"_0":{"today":{"spaceID":"A0000000-0000-0000-0000-000000000001"}}}}},{"id":"C0000000-0000-0000-0000-000000000021","children":[],"isUnread":false,"createdAt":"2026-11-06T08:00:00Z","data":{"container":{"_0":{"favorites":{"spaceID":"A0000000-0000-0000-0000-000000000002"}}}}},{"id":"C0000000-0000-0000-0000-000000000022","children":[],"isUnread":false,"createdAt":"2026-11-06T08:00:00Z","data":{"container":{"_0":{"pinned":{"spaceID":"A0000000-0000-0000-0000-000000000002"}}}}},{"id":"C0000000-0000-0000-0000-000000000023","children":[],"isUnread":false,"createdAt":"2026-11-06T08:00:00Z","data":{"container":{"_0":{"today":{"spaceID":"A0000000-0000-0000-0000-000000000002"}}}}}]}
+cra://open?url=${PAGE}?n=one&space=A0000000-0000-0000-0000-000000000001
+expect-log GET /page.html\?n=one HTTP
+wait 1
+cra://debug?cdp=Runtime.evaluate&params={"expression":"(a=>(a.href='${TRICKLE}/one',document.body.append(a),a.click(),'clicked one'))(document.createElement('a'))","userGesture":true}
+until-log cra://debug?downloadState=one download state one: running=true .* rows=\["0\.1/10\.0 MB[^"]*"\]
+cra://open?url=${PAGE}?n=two&space=A0000000-0000-0000-0000-000000000002
+expect-log GET /page.html\?n=two HTTP
+wait 1
+cra://debug?cdp=Runtime.evaluate&params={"expression":"(a=>(a.href='${TRICKLE}/two',document.body.append(a),a.click(),'clicked two'))(document.createElement('a'))","userGesture":true}
+until-log cra://debug?downloadState=two download state two: running=true .* rows=\["0\.1/10\.0 MB[^"]*", "0\.1/10\.0 MB[^"]*"\]
+reject-log Download [0-9]+ cancelled
+# Neither runs when Cra quits, which would ask.
+cra://debug?download=cancel
+cra://debug?download=cancel
+until-log cra://debug?downloadState=ended download state ended: running=false

@@ -73,19 +73,20 @@ enum DownloadDestinations {
         let folder = folder(profileID: id)
         guard location(profileID: id).asksWhereToSave(saveAs: saveAs) else {
             if holdsAnswers { held.append { _ in completion(nil) }; return }
-            let file = DownloadFileName.unique(relative: suggestedName, in: folder) { FileManager.default.fileExists(atPath: $0) }
+            let file = DownloadFileName.unique(relative: suggestedName, in: folder, exists: isTaken)
             let dir = file.deletingLastPathComponent()
             if dir.standardizedFileURL != folder.standardizedFileURL {
                 do {
                     try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
                 } catch {
                     CraLog.note("download folders couldn't be made: \(error.localizedDescription)")
-                    prepare(DownloadFileName.unique(DownloadFileName.relativeParts(suggestedName).name, in: folder) {
-                        FileManager.default.fileExists(atPath: $0)
-                    }, replacing: false, completion: completion)
+                    let plain = DownloadFileName.unique(DownloadFileName.relativeParts(suggestedName).name, in: folder, exists: isTaken)
+                    DownloadHistory.shared.giveName(plain.path)
+                    prepare(plain, replacing: false, completion: completion)
                     return
                 }
             }
+            DownloadHistory.shared.giveName(file.path)
             prepare(file, replacing: false, completion: completion)
             return
         }
@@ -122,6 +123,12 @@ enum DownloadDestinations {
             }
         }
         if asks.count == 1 { asks[0](next) }
+    }
+
+    /// On disk, or another download's: Chromium cancels a second download given the path of a running one, whose file
+    /// isn't there under its name yet.
+    private static func isTaken(_ path: String) -> Bool {
+        FileManager.default.fileExists(atPath: path) || DownloadHistory.shared.holdsName(path)
     }
 
     /// Both engines reserve before their destination callback can start writing. WebKit also
