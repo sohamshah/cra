@@ -97,6 +97,13 @@ public enum MCPUploadPlaces {
         }
     }
 
+    /// Where an open file really is: a folder on its path can be swapped for a link between the check and the open.
+    public static func allows(opened file: Int32, home: String, dataFolders: [String], exports: [String]) -> Bool {
+        var path = [CChar](repeating: 0, count: Int(MAXPATHLEN))
+        guard fcntl(file, F_GETPATH, &path) == 0 else { return false }
+        return allows(String(cString: path), home: home, dataFolders: dataFolders, exports: exports)
+    }
+
     /// The Mac's disks take upper and lower case as the same name.
     private static func parts(_ path: String) -> [String] {
         URL(fileURLWithPath: path).standardizedFileURL.resolvingSymlinksInPath().pathComponents

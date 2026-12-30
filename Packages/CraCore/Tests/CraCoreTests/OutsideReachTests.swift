@@ -137,6 +137,21 @@ import Testing
 }
 
 @Suite struct UploadPlacesTests {
+    @Test func anOpenFileIsJudgedByWhereItIsNow() throws {
+        let fm = FileManager.default
+        let home = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let keys = home.appendingPathComponent(".ssh"), file = home.appendingPathComponent("notes.txt")
+        try fm.createDirectory(at: keys, withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: home) }
+        try Data([1]).write(to: file)
+        let opened = open(file.path, O_RDONLY)
+        defer { close(opened) }
+        #expect(MCPUploadPlaces.allows(opened: opened, home: home.path, dataFolders: [], exports: []))
+        try fm.moveItem(at: file, to: keys.appendingPathComponent("notes.txt"))
+        #expect(!MCPUploadPlaces.allows(opened: opened, home: home.path, dataFolders: [], exports: []))
+        #expect(!MCPUploadPlaces.allows(opened: -1, home: home.path, dataFolders: [], exports: []))
+    }
+
     @Test func aLinkedExportDirectoryCannotExposeOtherProfileFiles() throws {
         let fm = FileManager.default
         let root = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
