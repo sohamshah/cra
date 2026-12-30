@@ -92,6 +92,7 @@ enum StoreTests {
             { iconFilesAreDecodedSmall() },
             { faviconDatabaseLookup() },
             { try chromiumAndFirefoxPlansBringIcons() },
+            { importedBrowsersProfilesNeverGoToAPage() },
             { plansReadOffTheMainThread() },
             { planLoaderReadsOffMainAndKeepsTheLastPick() },
             { try yabKeepsAnyAddress() },
@@ -2420,6 +2421,18 @@ enum StoreTests {
         let second = try ChromiumImporter.plan(browser: "Brave", userData: other)
         expect(pixelsWide(second.spaces.first?.pinned.first?.faviconPath) == 12 && pixelsWide(plans[0].1.spaces.first?.pinned.first?.faviconPath) == 11,
                "a second browser's plan leaves the first one's icon files alone")
+    }
+
+    /// An agent can't hand a page the cookies or saved passwords of any browser Cra knows: a browser added to the import
+    /// list goes in MCPUploadPlaces too. The ones a CRA_*_DIR points at a fixture here are in OutsideReachTests.
+    private static func importedBrowsersProfilesNeverGoToAPage() {
+        let home = NSHomeDirectory(), library = home + "/Library/"
+        let browsers = ImportSource.allCases.filter { !$0.kind.takesExportedFile && $0.dataDir.path.hasPrefix(library) }
+        expect(browsers.contains { $0.id == "helium" } && browsers.contains { $0.id == "chrome" }, "the browsers read from their real folders are checked")
+        for browser in browsers {
+            let cookies = browser.dataDir.appendingPathComponent("Default/Cookies").path
+            expect(!MCPUploadPlaces.allows(cookies, home: home, dataFolders: [], exports: []), "\(browser.name): an agent can't upload its profile")
+        }
     }
 
     /// The import window reads the picked browser's plan on a background thread (#748 made it slow

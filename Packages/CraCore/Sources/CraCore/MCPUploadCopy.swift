@@ -81,11 +81,11 @@ public enum MCPUploadPlaces {
         ".netrc", ".git-credentials", ".npmrc", ".yarnrc.yml", ".pypirc", ".cargo/credentials", ".cargo/credentials.toml", ".gem/credentials",
         ".pgpass", ".my.cnf", ".vault-token", ".terraform.d/credentials.tfrc.json", ".password-store",
         ".codex/auth.json", ".claude/.credentials.json", ".claude.json",
-        // Other browsers: their cookies and saved passwords.
+        // Other browsers: their cookies and saved passwords. Every one the import window lists is here (StoreTests).
         "Library/Cookies", "Library/Safari", "Library/Containers/com.apple.Safari",
     ] + ["Google/Chrome", "Google/Chrome Beta", "Google/Chrome Dev", "Google/Chrome Canary", "Chromium", "BraveSoftware", "Microsoft Edge",
          "Arc", "Dia", "Vivaldi", "com.operasoftware.Opera", "com.operasoftware.OperaGX", "Firefox", "zen", "LibreWolf", "Orion", "Crest",
-         "com.ardia.browser", "com.phibrowser.Mac"].map { "Library/Application Support/" + $0 }
+         "com.ardia.browser", "com.phibrowser.Mac", "net.imput.helium", "Yab", "Fast"].map { "Library/Application Support/" + $0 }
 
     /// `exports`: the folders in Cra's data where the agent's own PDFs and downloads are saved, which it may pass on.
     public static func allows(_ path: String, home: String, dataFolders: [String], exports: [String]) -> Bool {

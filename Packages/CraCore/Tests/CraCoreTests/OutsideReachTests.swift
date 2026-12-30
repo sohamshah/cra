@@ -183,6 +183,8 @@ import Testing
                       ".codex/auth.json", ".claude/.credentials.json", ".password-store/bank.gpg", "Library/Cookies/Cookies.binarycookies",
                       "Library/Application Support/Google/Chrome/Default/Login Data", "Library/Application Support/Firefox/Profiles/a/logins.json",
                       "Library/Application Support/Arc/User Data/Default/Cookies", "Library/Safari/History.db",
+                      "Library/Application Support/net.imput.helium/Default/Cookies", "Library/Application Support/Yab/Chromium/space-1/Cookies",
+                      "Library/Application Support/Fast/Chromium/space-1/Cookies",
                       "Library/Containers/com.apple.Safari/Data/Library/Cookies/Cookies.binarycookies"])
     func otherProgramsSignInsNeverGoToAPage(path: String) {
         #expect(!allows("/Users/me/" + path))
