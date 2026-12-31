@@ -15,6 +15,8 @@ xcrun swiftc -swift-version 5 -parse-as-library ${CRA_TEST_SWIFTC_FLAGS:-} \
   "${CRACORE[@]}" \
   "${LOOK[@]}" Sources/Cra/UI/Blas/BlasMark.swift \
   Sources/Cra/UI/ReduceMotion.swift \
+  Sources/Cra/UI/AmbientMotion.swift \
+  Sources/Cra/UI/Sidebar/List/RecordingDotView.swift \
   Sources/Cra/UI/PointerHover.swift \
   Sources/Cra/UI/Sidebar/IoniconSpaceGlyph.swift \
   Sources/Cra/UI/Sidebar/ArcGlassImage.swift \

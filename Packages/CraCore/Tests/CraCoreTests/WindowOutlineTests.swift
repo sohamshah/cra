@@ -47,6 +47,25 @@ struct DrawnShadowPlacementTests {
         #expect(DrawnShadowPlacement.of(windowShown: true, minimized: false, windowOnSpaceInFront: false, shadowOnSpaceInFront: false) == .stays)
     }
 
+    /// A video in full screen in Safari's engine, in a Space of its own: the shadow lay over it on macOS 27.4.
+    @Test(.bug("https://github.com/crabrowser/cra/issues/2810"))
+    func noShadowComesAlongToAPagesOwnFullScreen() {
+        func place(_ page: WebKitFullscreenClose.State, window: Bool, shadow: Bool) -> DrawnShadowPlacement {
+            .of(windowShown: true, minimized: false, windowOnSpaceInFront: window, shadowOnSpaceInFront: shadow, pageFullScreen: page.forShadow)
+        }
+        // From the start of it, while the browser window's desktop still shows.
+        #expect(place(.entering, window: true, shadow: true) == .out)
+        // In it, wherever macOS says the shadow is.
+        #expect(place(.inFullscreen, window: false, shadow: true) == .out)
+        #expect(place(.inFullscreen, window: false, shadow: false) == .out)
+        // A swipe back to the browser window's desktop, the video still in its Space.
+        #expect(place(.inFullscreen, window: true, shadow: false) == .under)
+        // Out of it again.
+        #expect(place(.exiting, window: true, shadow: false) == .under)
+        #expect(place(.out, window: true, shadow: false) == .under)
+        #expect(place(.out, window: false, shadow: false) == .stays)
+    }
+
     @Test(.bug("https://github.com/crabrowser/cra/issues/1693"))
     func onlyADragAttachesTheShadow() {
         #expect(DrawnShadowPlacement.attachedWhileDragging(true))
@@ -135,6 +154,27 @@ struct ShadowInMissionControlTests {
             #expect(!ShadowInMissionControl.mayOpen(event: event, macOSMajor: 27, macOSMinor: 2))
         }
         #expect(!ShadowInMissionControl.mayOpen(event: 1, macOSMajor: 27, macOSMinor: 4))
+    }
+
+    /// On a slow swipe Mission Control's own windows are listed late; the window is listed smaller at once.
+    @Test(.bug("https://github.com/crabrowser/cra/issues/2810"))
+    func aWindowListedSmallerThanItIsIsOnItsWayIntoMissionControl() {
+        // As listed on macOS 26.7.5 during a slow swipe, a window of 1712 × 1068.
+        let frame = CGSize(width: 1712, height: 1068)
+        for listed in [CGSize(width: 1673, height: 1044), CGSize(width: 1512, height: 943), CGSize(width: 1338, height: 834)] {
+            #expect(ShadowInMissionControl.shrinks(frame: frame, listed: listed))
+        }
+        // EzraNz's on 27.4.
+        #expect(ShadowInMissionControl.shrinks(frame: CGSize(width: 1904, height: 1000), listed: CGSize(width: 1400, height: 735)))
+        // At rest, coming up on screen (its first frame there), not listed.
+        #expect(!ShadowInMissionControl.shrinks(frame: frame, listed: frame))
+        #expect(!ShadowInMissionControl.shrinks(frame: frame, listed: CGSize(width: 1700, height: 1060)))
+        #expect(!ShadowInMissionControl.shrinks(frame: frame, listed: nil))
+        // A resize the window server hasn't caught up with: one side, or both by different shares.
+        #expect(!ShadowInMissionControl.shrinks(frame: frame, listed: CGSize(width: 1200, height: 1068)))
+        #expect(!ShadowInMissionControl.shrinks(frame: frame, listed: CGSize(width: 1200, height: 1000)))
+        #expect(!ShadowInMissionControl.shrinks(frame: frame, listed: CGSize(width: 1800, height: 1123)))
+        #expect(!ShadowInMissionControl.shrinks(frame: .zero, listed: frame))
     }
 
     @Test(.bug("https://github.com/crabrowser/cra/issues/2810"))

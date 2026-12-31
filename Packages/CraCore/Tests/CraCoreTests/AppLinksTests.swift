@@ -57,6 +57,8 @@ struct AppLinksTests {
         ("CRA:action", .refused),
         ("afp://server/share", .refused),
         ("ms-help://x", .refused),
+        ("applescript://com.apple.scripteditor?action=new", .refused),
+        ("AppleScript:x", .refused),
         // The engines' own, allowed or not: never an app's.
         ("file:///etc/passwd", .page),
         ("javascript:alert(1)", .page),
@@ -64,6 +66,15 @@ struct AppLinksTests {
     ])
     func kind(url: String, kind: AppLinks.Kind) {
         #expect(AppLinks.kind(of: url) == kind)
+    }
+
+    /// Chrome refuses applescript: links, which open Script Editor with a script the page wrote. Cra asked "Open Script
+    /// Editor?" for a page's, and opened a typed one.
+    @Test(arguments: ["applescript://com.apple.scripteditor?action=new&script=beep", "AppleScript:x"])
+    func appleScriptLinksReachNoApp(url: String) {
+        #expect(AppLinks.kind(of: url) == .refused)
+        #expect(!AppLinks.mayGoWithoutClick(url))
+        #expect(AppLinks.typed(url, hasApp: true) == .refuse)
     }
 
     // Slack's "Launching…" page after a browser sign-in redirects to slack: with no click; a

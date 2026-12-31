@@ -50,6 +50,27 @@ struct DownloadListTests {
         #expect(rows.map(\.name) == ["invoice-april.pdf", "Invoice-March.pdf"])
     }
 
+    @Test func librarySearchAndProfileUseTheSameFilesAsTheEmptyState() {
+        let old = entry("Note.pdf", at: 0), note = entry("Note.pdf", at: 1), gone = entry("notes.zip", at: 2)
+        var work = entry("notebook.txt", at: 3), secret = entry("private.pdf", at: 4)
+        work.profile = "Profile 2"
+        secret.incognito = true
+        let running = live(1, "Notes.csv", at: 5)
+        var checked: [String] = []
+        let all = DownloadList.library(entries: [old, note, gone, work, secret], live: [running], query: "") {
+            checked.append($0)
+            return $0 != gone.path
+        }
+        #expect(DownloadList.shown(all, query: " NOTE ") == [.live(running), .finished(work), .finished(note)])
+        var filter = DownloadFilter()
+        filter.profiles = ["Default"]
+        #expect(DownloadList.shown(all, query: "note", filter: filter) == [.finished(note)])
+        filter.profiles = ["Profile 2"]
+        #expect(DownloadList.shown(all, query: "", filter: filter) == [.finished(work)])
+        #expect(DownloadList.shown(all, query: "pdf", filter: filter).isEmpty)
+        #expect(checked.sorted() == [note.path, gone.path, work.path].sorted())
+    }
+
     /// The tray keeps the newest few, oldest at the top, live rows included (Arc's tray).
     @Test func trayKeepsTheNewestOldestFirst() {
         let rows = DownloadList.tray(entries: [entry("a", at: 0), entry("b", at: 1), entry("c", at: 3)], live: [live(1, "d", at: 2)],

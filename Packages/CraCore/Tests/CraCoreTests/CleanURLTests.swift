@@ -11,6 +11,25 @@ struct CleanURLTests {
             == "[About utm_source](https://example.com/read?id=a%2Fb#notes)")
     }
 
+    @Test(arguments: ["item)", "(item", "(item)", ")(", "item%29", "a(b(c))"])
+    func markdownLinksToTheWholeCopiedAddress(_ value: String) throws {
+        let url = "https://example.com/read?n=\(value)&utm_source=mail&id=7#notes"
+        let markup = CleanURL.markdown(title: "Read", url: url)
+        let rendered = try AttributedString(markdown: markup)
+        #expect(String(rendered.characters) == "Read")
+        let destination = CleanURL.links([url])
+        #expect(destination == "https://example.com/read?n=\(value)&id=7#notes")
+        #expect(rendered.runs.compactMap { $0.link?.absoluteString } == [destination])
+    }
+
+    /// Every app reads paired parentheses as they are, and not every one reads the angle brackets.
+    @Test func markdownKeepsPairedParenthesesPlain() {
+        #expect(CleanURL.markdown(title: "Foo", url: "https://en.wikipedia.org/wiki/Foo_(bar)")
+            == "[Foo](https://en.wikipedia.org/wiki/Foo_(bar))")
+        #expect(CleanURL.markdown(title: "Foo", url: "https://example.com/a(b(c))") == "[Foo](https://example.com/a(b(c)))")
+        #expect(CleanURL.markdown(title: "Foo", url: "https://example.com/)(") == "[Foo](<https://example.com/)(>)")
+    }
+
     @Test func dropsTrackingParameters() {
         #expect(CleanURL.withoutTrackers("https://example.com/a?utm_source=x&utm_medium=y&id=4&fbclid=abc")
             == "https://example.com/a?id=4")

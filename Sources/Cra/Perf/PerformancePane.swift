@@ -55,7 +55,7 @@ struct PerformancePane: View {
                               detail: L10n.key("Cra measures itself on this Mac: freezes, CPU and memory per process, tab timings."),
                               isOn: recording)
         }
-        SettingsFootnote(L10n.key("Nothing leaves the Mac unless you export it with Help ▸ Export Diagnostics."))
+        SettingsFootnote(L10n.key("Only Cra’s memory use leaves the Mac, in crash reports you share. Export the rest with Help ▸ Export Diagnostics."))
 
         if let r = report {
             let insights = PerfInsights.shown(r)

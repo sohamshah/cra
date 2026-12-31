@@ -447,7 +447,9 @@ ungoogled-chromium's and the branding in the tree. Publish both CPUs into one pr
     ENGINE_CPU=x64 scripts/publish-engine.sh       # Intel asset, same release
 
 `scripts/fetch-engine.sh` pins `ENGINE_VERSION` and `ENGINE_RELEASE`; bump the `-<n>` suffix to publish a changed
-build of the same Chrome version.
+build of the same Chrome version. `publish-engine.sh` also writes the file's SHA-256 there (`PINNED_RELEASE`,
+`SHA256_arm64`, `SHA256_x64`; `scripts/pin-engine.py`): commit it with the new `ENGINE_RELEASE`. A build takes no other
+file, also when the one on GitHub was replaced.
 
 **A release ships an engine with every Chrome security fix.** Pushing a `vX.Y.Z` tag from Claude Code runs
 `scripts/check-engine-release-hook.sh`, which stops the push when `ENGINE_VERSION` lacks a security

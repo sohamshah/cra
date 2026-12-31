@@ -734,6 +734,7 @@ extension SidebarStore {
             return (try? FileManager.default.copyItem(atPath: src, toPath: dst.path)) != nil ? key : nil
         }
 
+        var folderIDs: [UUID: [String: UUID]] = [:]
         func insert(_ items: [ImportedItem], into parent: UUID, skip: Set<String>, pinned: Bool) {
             var skip = skip
             for it in items {
@@ -762,12 +763,16 @@ extension SidebarStore {
                     }
                 } else if it.isFolder {
                     let name = it.customTitle ?? it.pageTitle
-                    // Re-importing must not duplicate folders: reuse one with the same name.
+                    if folderIDs[parent] == nil {
+                        let existing = children(of: parent).compactMap { $0.isFolder ? ($0.title ?? "", $0.id) : nil }
+                        folderIDs[parent] = Dictionary(existing, uniquingKeysWith: { first, _ in first })
+                    }
                     let folder: SidebarItem
-                    if let existing = children(of: parent).first(where: { $0.isFolder && ($0.title ?? "") == name }) {
+                    if let id = folderIDs[parent]?[name], let existing = self.items[id] {
                         folder = existing
                     } else {
                         folder = createFolder(named: name, in: parent, open: false)
+                        folderIDs[parent]?[name] = folder.id
                         result.folders += 1
                     }
                     if let pick = it.folderIconPick, self.items[folder.id]?.folderIconPick == nil {
@@ -806,7 +811,9 @@ extension SidebarStore {
             if let existing = self.liveFolder(live.source, inSpace: sid) {
                 folder = existing
             } else {
-                folder = createFolder(named: it.customTitle ?? it.pageTitle, in: parent, open: false)
+                let name = it.customTitle ?? it.pageTitle
+                folder = createFolder(named: name, in: parent, open: false)
+                if folderIDs[parent]?[name] == nil { folderIDs[parent]?[name] = folder.id }
                 self.items[folder.id]?.liveFolder = live
                 result.folders += 1
             }

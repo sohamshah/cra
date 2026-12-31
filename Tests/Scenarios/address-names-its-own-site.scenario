@@ -1,0 +1,12 @@
+# The sidebar's URL field shows the page's own host: only a "www." in front is left out, never one inside the host, which
+# made awww.pple.example read apple.example. ${LOOKALIKE} is the fixture server under that name (CraCore WebHost.shown).
+budget rss=600 stalls50=10
+arg --host-resolver-rules=MAP awww.pple.example 127.0.0.1
+seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true, "showToolbar": false}
+cra://open?url=${LOOKALIKE}/page.html?n=lookalike
+expect-log GET /page.html\?n=lookalike
+wait 2
+cra://debug?urlFieldEdit=look
+expect-log url field look: text=awww\.pple\.example
+reject-log url field look: text=apple\.example
+reject-log fault:

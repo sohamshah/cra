@@ -417,6 +417,55 @@ struct SharingTests {
         #expect(text.contains("from ~/Desktop"))
     }
 
+    // The fixture's Cra started at 11:50:00 and crashed at 12:00:00, +0100.
+    private static let crashedAt = ISO8601DateFormatter().date(from: "2026-11-10T11:00:00Z")!
+
+    private func blackBox(started: TimeInterval = -599, written: TimeInterval = -41, processes: [PerfProcessGroup]? = nil) throws -> CrashMemory.Session {
+        let groups = processes ?? [
+            PerfProcessGroup(kind: .browser, count: 1, footprintBytes: 412 << 20),
+            PerfProcessGroup(kind: .renderer, count: 9, footprintBytes: 1830 << 20),
+            PerfProcessGroup(kind: .utility, count: 2, footprintBytes: 0, available: false),
+            PerfProcessGroup(kind: .other, count: 1, footprintBytes: 77 << 20),
+        ]
+        let session = PerfSessionInfo(id: "SESSION-MARKER", launch: 7, startedAt: Self.crashedAt.addingTimeInterval(started), uptimeSeconds: 1,
+                                      craVersion: "1.0.8", chromiumVersion: "159", onboarding: false, firstLaunchAt: nil, previous: nil, writesFiles: true)
+        var report = PerfState().report(generatedAt: Self.crashedAt.addingTimeInterval(written), session: session, selfCost: PerfSelfCost())
+        report.processes = groups
+        return try #require(CrashMemory.Session.read(try PerfReport.encoder(pretty: false).encode(report)))
+    }
+
+    private func memorySent(_ last: CrashMemory.Session?, ips: String? = nil, thisLaunch: TimeInterval = 60) throws -> [String: Int]? {
+        let data = try #require(CrashReports.reduce(ips: try ips ?? fixture(), id: UUID(), home: "/Users/someone", last: last,
+                                                    thisLaunch: Self.crashedAt.addingTimeInterval(thisLaunch)))
+        #expect(!String(decoding: data, as: UTF8.self).contains("SESSION-MARKER"))
+        let body = try #require((try JSONSerialization.jsonObject(with: data) as? [String: Any])?["body"] as? [String: Any])
+        return body["craMemory"] as? [String: Int]
+    }
+
+    @Test func aCrashReportSaysHowMuchMemoryCraUsed() throws {
+        #expect(try memorySent(blackBox()) == ["craMB": 412, "pagesMB": 1830, "secondsBefore": 41])
+        let all = [PerfProcessKind.browser, .renderer, .gpu, .utility].map { PerfProcessGroup(kind: $0, footprintBytes: 5 << 20) }
+        #expect(try memorySent(blackBox(processes: all)) == ["craMB": 5, "pagesMB": 5, "gpuMB": 5, "utilityMB": 5, "secondsBefore": 41])
+    }
+
+    /// No numbers rather than another session's.
+    @Test func memoryOfAnotherSessionIsNotSent() throws {
+        #expect(try memorySent(nil) == nil)
+        #expect(try memorySent(blackBox(started: -4000)) == nil, "an earlier session's file")
+        #expect(try memorySent(blackBox(started: 5, written: 60)) == nil, "a later session's file")
+        #expect(try memorySent(blackBox(written: 30)) == nil, "written after the crash")
+        #expect(try memorySent(blackBox(processes: [])) == nil, "nothing measured")
+        #expect(CrashMemory.Session.read(Data("{}".utf8)) == nil)
+    }
+
+    /// A helper starts long after Cra does, so only the time of its crash says which session it was in.
+    @Test func aHelpersCrashTakesTheSessionItWasIn() throws {
+        let helper = try fixture().replacingOccurrences(of: #""procName" : "Cra""#, with: #""procName" : "Cra Helper (Renderer)""#)
+        #expect(helper != (try fixture()))
+        #expect(try memorySent(blackBox(started: -4000), ips: helper)?["craMB"] == 412)
+        #expect(try memorySent(blackBox(started: -4000), ips: helper, thisLaunch: -10) == nil, "it crashed after this Cra started")
+    }
+
     @Test func notACrashReportIsNothing() {
         #expect(CrashReports.reduce(ips: "hello", id: UUID(), home: "/Users/someone") == nil)
         #expect(CrashReports.reduce(ips: "{}\nnot json", id: UUID(), home: "/Users/someone") == nil)

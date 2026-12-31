@@ -39,9 +39,10 @@ extension MainWindowController {
         // Settings ▸ Tabs ▸ "New tab opens": Home Page makes a New Tab that shows the home page, and the bar opens on its
         // box once it is on screen.
         let newTab = HomePage.newTab(opens: store.settings.newTabOpens, homeShown: homeShown,
-                                     forGroup: group != nil, standalone: isStandalone)
+                                     forGroup: group != nil, standalone: isStandalone, locked: store.isLocked(space: focusedSpaceID))
         // Web Page (#2008): a tab loading the page, an extension's new tab page in Chrome's place, and no bar.
-        if mode == .newTab, !fromSidebarAddress, newTab == .pageTab {
+        // Not for the home page's own box, on a New Tab chrome://newtab was typed for (Discussion #1653).
+        if mode == .newTab, !fromSidebarAddress, !homeSearchFromPage, newTab == .pageTab {
             if commandBar.isOpen { commandBar.close() }
             openWebPageTab()
             return
@@ -345,7 +346,8 @@ extension MainWindowController {
         // A command that opens the bar again (Add Split View) leaves the Library to the pick made there.
         defer { if !commandBar.isOpen { closeLibrary(shownBefore: before, picked: picked) } }
         // address: what opens is an address entered, not a search; counted for the completion (#667).
-        func open(_ url: String, address: Bool = false) {
+        // unlocked: the space was locked and opened for this page, which gets a tab of its own there (#929).
+        func open(_ url: String, address: Bool = false, unlocked: Bool = false) {
             // cra://design is Cra's own page, the design system's gallery, in a window of its own (no tab).
             if DesignGallery.isGallery(url) {
                 DesignGalleryWindow.shared.show()
@@ -362,28 +364,40 @@ extension MainWindowController {
             case .openApp, .refuse: return
             case .search: url = commandBar.engine.searchURL(typed); entered = false
             }
-            store.recordQuerySelection(query: query, url: url)
-            let fillsEmptyPane = selectedTab?.isEmptyTab == true
+            let fillsEmptyPane = !unlocked && selectedTab?.isEmptyTab == true
+            // The home page's New Tab: a new tab, whose address Air Traffic Control may send elsewhere (#3024).
+            let onHomePage = fillsEmptyPane && mode == .newTab && onEmptyHomeTab
+            if opensTypedNewTab(url, fillsSelected: mode == .editURL || fillsEmptyPane) { return }
             // A pinned tab keeps to its host: another host's address opens a Today tab (Arc).
             let leavesPinned = !fillsEmptyPane && selectedTabID.map(store.isPinned) == true
                 && PinnedNavigation.typedURLOpensNewTab(url, from: selectedTab?.tab?.url ?? "")
             // Air Traffic Control routes a typed URL too (#421): the tab opens in the route's space and the window
             // goes there, as in Arc.
-            let route = isStandalone ? nil : store.settings.space(forTypedURL: url).flatMap { id in
-                store.orderedSpaces.contains(where: { $0.id == id }) ? id : nil
-            }
+            let route = typedRoute(url)
             // A group's + row asked for a tab at the group's end, while the group is still there.
             let group = commandBar.group.flatMap { store.item($0)?.isFolder == true ? $0 : nil }
-            let destination = TypedDestination.of(loadsInSelectedTab: (mode == .editURL || fillsEmptyPane) && selectedTabID != nil && !leavesPinned,
-                                                  route: route, focused: focusedSpaceID, group: group)
+            let destination = TypedDestination.of(loadsInSelectedTab: ((mode == .editURL && !unlocked) || fillsEmptyPane) && selectedTabID != nil && !leavesPinned,
+                                                  route: route, focused: focusedSpaceID, group: group, onHomePage: onHomePage)
             // Its route may be a Little Window, which leaves this window's tab as it is, as in Arc (#2320).
-            if mode == .newTab, destination != .selectedTab, !isStandalone,
+            if mode == .newTab, destination != .selectedTab || onHomePage, !isStandalone,
                case .littleWindow(let space)? = store.settings.littleWindow(forTypedURL: url) {
+                store.recordQuerySelection(query: query, url: url)
                 let space = app.openableSpace(space)
                 if entered { store.recordTyped(url: url, profile: store.profileID(space: space ?? focusedSpaceID)) }
                 app.openLittleWindow(url: url, space: space)
+                if onHomePage { closeEmptyHomeTab() }
                 return
             }
+            // Behind the lock the page would open unseen: macOS asks first, and it opens once the space has.
+            let space = destination.space(focused: focusedSpaceID)
+            if store.isLocked(space: space) {
+                app.unlockSpace(space) { [weak self] in
+                    guard let self, !store.isLocked(space: space) else { return }
+                    open(url, address: address, unlocked: true)
+                }
+                return
+            }
+            store.recordQuerySelection(query: query, url: url)
             // Counted in the profile it opens in, not the one it was typed in (#864).
             if entered { store.recordTyped(url: url, profile: store.profileID(space: destination.space(focused: focusedSpaceID))) }
 
@@ -400,6 +414,7 @@ extension MainWindowController {
             case .selectedTab:
                 if fillsEmptyPane { picked = selectedTabID }
                 loadInSelectedTab(url)
+                if onHomePage, let id = selectedTabID { browsers.beginRedirectRouting(for: id, space: focusedSpaceID) }
             case .routed(let space): store.createTab(url: url, in: space, window: windowID, fresh: true)
             case .newTab:
                 let tab = store.createTab(url: url, window: windowID, fresh: true)
@@ -427,7 +442,9 @@ extension MainWindowController {
             if selectedTab?.isEmptyTab == true, selectedTabID.flatMap({ store.splitContaining($0) }) != nil {
                 if store.restoreArchived(id, select: false) != nil { showPickedTab(id) }
             } else {
-                store.restoreArchived(id)
+                // Air Traffic Control names the place, as for the Library's Restore and a typed address (#2320).
+                let route = isStandalone ? (space: nil, opened: false) : app.routeArchived(id)
+                if !route.opened { store.restoreArchived(id, into: route.space) }
             }
         case .navigate:
             let address = TypedURL.navigation(typed: typed, rowURL: s.url, rowIsForTyped: typed == commandBar.query,
@@ -505,11 +522,16 @@ extension MainWindowController {
     }
 
     /// Shift-Return on a search in the bar (Instant Links, #407): the row, the plan and the results go to
-    /// the space this window shows.
+    /// the space this window shows. A locked one is unlocked before anything is searched (#2850).
     func runInstantLinks(_ phrase: String, engine: ChromiumSearchEngine) {
-        InstantLinksService.shared.run(phrase: phrase, space: focusedSpaceID, engine: engine, store: store,
+        let space = focusedSpaceID, asNewTab = sidebarUI.newTabPlaceholderActive
+        app.unlockSpace(space) { [weak self] in self?.runInstantLinks(phrase, engine: engine, in: space, asNewTab: asNewTab) }
+    }
+
+    private func runInstantLinks(_ phrase: String, engine: ChromiumSearchEngine, in space: UUID, asNewTab: Bool) {
+        InstantLinksService.shared.run(phrase: phrase, space: space, engine: engine, store: store,
                                        host: .init(windowID: windowID, load: { [weak self] id in self?.browsers.ensureRuntime(for: id) }),
-                                       asNewTab: sidebarUI.newTabPlaceholderActive)
+                                       asNewTab: asNewTab)
         // Its row is at the top of Today at once, under the Library. The bar, still open, gives the page the keys as it closes.
         closeLibrary(focusingPage: false)
     }
@@ -517,7 +539,8 @@ extension MainWindowController {
     /// ⌘Return in the bar (Arc): the row's page in a new background tab, the current tab staying
     /// in front; an open tab's row opens its address again rather than switching (GitHub #85).
     func openInBackground(_ s: Suggestion?, typed: String) -> Bool {
-        guard let url = pageURL(s, typed: typed) else { return false }
+        // In a locked space it opens as Return does, which asks to unlock it first (#929).
+        guard !store.isLocked(space: focusedSpaceID), let url = pageURL(s, typed: typed) else { return false }
         store.recordQuerySelection(query: commandBar.query, url: url)
         if let existing = store.reusableTab(for: url, in: focusedSpaceID, fresh: true, window: windowID) {
             let before = shownNow

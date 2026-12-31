@@ -20,7 +20,15 @@ def download(url, destination, accept=None):
     subprocess.run(command + [url], check=True)
 
 
-def fetch(url, destination):
+def sha256(path):
+    checksum = hashlib.sha256()
+    with path.open("rb") as source:
+        for chunk in iter(lambda: source.read(1024 * 1024), b""):
+            checksum.update(chunk)
+    return checksum.hexdigest()
+
+
+def fetch(url, destination, expected=None):
     # Keep any existing archive intact until either download path has succeeded.
     with tempfile.TemporaryDirectory(prefix="cra-download-", dir=destination.parent) as folder:
         archive = Path(folder) / "archive"
@@ -47,19 +55,18 @@ def fetch(url, destination):
             if type(identifier) is not int or identifier <= 0:
                 raise ValueError("The asset ID is invalid.")
             download(API + "/releases/assets/" + str(identifier), archive, "application/octet-stream")
-            checksum = hashlib.sha256()
-            with archive.open("rb") as source:
-                for chunk in iter(lambda: source.read(1024 * 1024), b""):
-                    checksum.update(chunk)
-            if "sha256:" + checksum.hexdigest() != digest:
+            if "sha256:" + sha256(archive) != digest:
                 raise ValueError("The API download failed SHA-256 verification.")
+        # GitHub's own digest changes with the file; the one the caller names doesn't.
+        if expected and sha256(archive) != expected:
+            raise ValueError("The download isn't the file this checkout names (SHA-256 differs).")
         archive.replace(destination)
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 3:
-        sys.exit("Usage: download-release.py URL DESTINATION")
+    if len(sys.argv) not in (3, 4):
+        sys.exit("Usage: download-release.py URL DESTINATION [SHA256]")
     try:
-        fetch(sys.argv[1], Path(sys.argv[2]))
+        fetch(*[sys.argv[1], Path(sys.argv[2])] + sys.argv[3:])
     except (OSError, ValueError, KeyError, subprocess.CalledProcessError) as error:
         sys.exit("Download failed: " + str(error))

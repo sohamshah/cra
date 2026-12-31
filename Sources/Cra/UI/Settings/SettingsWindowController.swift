@@ -683,10 +683,10 @@ private struct SettingsSearchRow: View {
                     .foregroundStyle(Color.settingsAccent)
                     .frame(width: 22, height: 18)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(L10n.lookup(entry.title)).font(.system(size: 13))
+                    Text(SettingsSearch.localized(entry.title)).font(.system(size: 13))
                     Text(place).font(.system(size: 11)).foregroundStyle(.settingsMuted)
                     if !entry.detail.isEmpty {
-                        Text(L10n.lookup(entry.detail)).font(.system(size: 11)).foregroundStyle(.settingsMuted).lineLimit(2)
+                        Text(SettingsSearch.localized(entry.detail)).font(.system(size: 11)).foregroundStyle(.settingsMuted).lineLimit(2)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)

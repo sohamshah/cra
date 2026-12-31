@@ -861,7 +861,7 @@ final class RiseHomeView: HomeDesignView {
         return ["rows": rows, "go": go.title, "goEnabled": go.enabled, "cardsShown": shown.count, "cardsFaded": faded,
                 "cardsOffset": offset, "defaultBar": defaultBar.isHidden ? "none" : { if case .trialEnded = extras.defaultBar { return "trialEnded" }; return "ask" }(),
                 "greeting": greetingLabel.isHidden ? 0 : 1, "tip": tipLabel.isHidden ? 0 : 1, "tipText": extras.tip?.text ?? "-",
-                "whatsNew": whatsNewArea, "markWidth": Int(mark.width),
+                "whatsNew": whatsNewArea, "whatsNewVersion": extras.whatsNew == nil ? "-" : extras.whatsNewVersion ?? "-", "markWidth": Int(mark.width),
                 "extrasOn": HomeExtra.allCases.filter(extras.choices.shows).map(\.rawValue).joined(separator: ",")]
     }
 }

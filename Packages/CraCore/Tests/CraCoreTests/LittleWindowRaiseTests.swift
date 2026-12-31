@@ -107,6 +107,37 @@ struct LittleWindowRaiseTests {
         #expect(!LittleWindowRaise.pickedInStageManager(pointer: CGPoint(x: 120, y: 835), stack: stack, realSizes: real, pid: Self.cra))
     }
 
+    /// Which of Cra's windows wait in Stage Manager's strip: those the window server lists at a thumbnail's size. One on the
+    /// stage has its own size, and a window of another app's never counts.
+    @Test(.bug("https://github.com/crabrowser/cra/issues/607"))
+    func theWindowsInStageManagersStripAreThoseListedAsThumbnails() {
+        #expect(LittleWindowRaise.inStageManagersStrip(Self.stage(), realSizes: Self.realSizes, pid: Self.cra, stageManagerOn: true) == [10])
+        // Mission Control with many windows lists them as small: without Stage Manager there is no strip.
+        #expect(LittleWindowRaise.inStageManagersStrip(Self.stage(), realSizes: Self.realSizes, pid: Self.cra, stageManagerOn: false).isEmpty)
+        let onStage = [StackedWindow(number: 10, pid: Self.cra, bounds: CGRect(origin: .zero, size: Self.realSizes[10]!))]
+        #expect(LittleWindowRaise.inStageManagersStrip(onStage, realSizes: Self.realSizes, pid: Self.cra, stageManagerOn: true).isEmpty)
+        #expect(LittleWindowRaise.inStageManagersStrip(Self.stage(), realSizes: [30: CGSize(width: 9000, height: 9000)], pid: Self.cra, stageManagerOn: true).isEmpty)
+    }
+
+    /// A link clicked in the app on the stage takes Cra's window out of the strip while Cra comes forward: macOS put it on
+    /// the stage in that app's place before the link was there (SARRAF on Discord, 1.0.4, 23 Dec 2026).
+    @Test(.bug("https://github.com/crabrowser/cra/issues/607"))
+    func aLinkTakesCrasWindowsOutOfTheStripUntilTheLittleWindowIsUp() {
+        func out(_ flags: Int, missionControl: Bool = false, pointer: CGPoint? = CGPoint(x: 500, y: 400), stack: [StackedWindow] = Self.stage()) -> [Int] {
+            LittleWindowRaise.outOfStripForLink(activationFlags: flags, missionControl: missionControl, pointer: pointer, stack: stack,
+                                                realSizes: Self.realSizes, pid: Self.cra, stageManagerOn: true)
+        }
+        #expect(out(0x440) == [10])
+        #expect(out(0x440, pointer: nil) == [10])
+        // The Dock or another app's activate, a pick in Mission Control or in the strip: the window comes onto the stage.
+        #expect(out(0x40).isEmpty)
+        #expect(out(0x440, missionControl: true).isEmpty)
+        #expect(out(0x440, pointer: CGPoint(x: 40, y: 380)).isEmpty)
+        // Without Stage Manager it stays where it is, behind the other app.
+        #expect(out(0x440, stack: [StackedWindow(number: 30, pid: Self.slack, bounds: CGRect(x: 0, y: 0, width: 1000, height: 700)),
+                                   StackedWindow(number: 10, pid: Self.cra, bounds: CGRect(origin: .zero, size: Self.realSizes[10]!))]).isEmpty)
+    }
+
     /// A link clicked in the app on the stage: the pointer is in that app's window, also where it lies over the strip.
     @Test(.bug("https://github.com/crabrowser/cra/issues/607"))
     func aLinkClickedWithStageManagerOnIsStillALink() {

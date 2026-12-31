@@ -378,13 +378,7 @@ extension MainWindowController {
     /// still just activates it, like Chrome.
     func installChildClickMonitor() {
         childClickMonitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]) { [weak self] event in
-            // A swipe can lose its last event. Give the strip its clicks back before AppKit finds the pressed tile or row.
-            if let self, event.type == .leftMouseDown, self.sidebarUI.spaceSwipe != 0,
-               let sidebar = self.shell.sidebarHost as? SidebarView, let pressed = sidebar.spaceViewAtPress(event) {
-                self.endSpaceSwipe(interrupted: true)
-                // A long pull can put a different tab under the pointer when the strip goes home.
-                if sidebar.spaceViewAtPress(event) !== pressed { return nil }
-            }
+            if let self, self.pressEndsSpaceSwipe(event) { return nil }
             self?.sidebarAddressOutsideClick(event)
             // A press on a Peek's card drawn in this window gives its page the keys, as making its own window key did.
             if let self, event.window === self.window, let peek = self.peeks.first(where: { $0.inWindowTakes(event) }), !peek.hasKeysInWindow { peek.focusPage() }
@@ -403,12 +397,34 @@ extension MainWindowController {
         middleClickMonitor = NSEvent.addLocalMonitorForEvents(matching: .otherMouseUp) { [weak self] event in
             guard let self else { return event }
             if self.mouseButtonSwitchesSpace(event.buttonNumber, event) { return nil }
+            // The press only brought the strip home, so its release closes nothing.
+            if event.buttonNumber == 2, self.middlePressDropped {
+                self.middlePressDropped = false
+                return nil
+            }
             guard event.buttonNumber == 2, let window = self.window, let target = event.window,
                   target === window || target.parent === window,
                   let id = SpaceListView.tabID(under: event) else { return event }
             self.middleClickClose(id)
             return nil
         }
+    }
+
+    /// A swipe can lose its last event. A left, right or middle press on the strip gives it its clicks back before AppKit
+    /// finds the pressed tile or row. True when the press does only that: a long pull can put a different tab under the
+    /// pointer when the strip goes home.
+    private func pressEndsSpaceSwipe(_ event: NSEvent) -> Bool {
+        if event.type == .otherMouseDown {
+            // The back and forward buttons switch spaces on their release, wherever over the sidebar they are.
+            guard event.buttonNumber == 2 else { return false }
+            middlePressDropped = false
+        }
+        guard sidebarUI.spaceSwipe != 0, let sidebar = shell.sidebarHost as? SidebarView,
+              let pressed = sidebar.spaceViewAtPress(event) else { return false }
+        endSpaceSwipe(interrupted: true)
+        guard sidebar.spaceViewAtPress(event) !== pressed else { return false }
+        middlePressDropped = event.type == .otherMouseDown
+        return true
     }
 
     /// What the row's hover button does: close every picked tab when this is one of them;
@@ -1435,7 +1451,7 @@ extension MainWindowController {
         creationOrigin = nil
         creationDone = nil
         let id = store.createSpace(title: draft.createdTitle, emoji: draft.icon.emoji, symbol: draft.icon.symbol,
-                                   iconImage: draft.icon.image, tintsIconImage: draft.icon.image.map(SpaceIconImage.tintsByDefault) ?? false,
+                                   iconImage: draft.icon.image, tintsIconImage: draft.icon.image.map(SpaceIconImage.isOneColour) ?? false,
                                    theme: draft.theme, focus: false).id
         if let profile = draft.profile { store.setProfile(profile, forSpace: id) }
         store.setSearchEngine(draft.searchEngine, forSpace: id)

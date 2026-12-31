@@ -4,7 +4,7 @@
 # full-screen window closed that way left a black, empty Space behind that Mission Control couldn't close (EzraNz
 # listed the Space's windows: the 283 pt sidebar panel and the title-bar strip). The panels now close with the
 # window: no floating sidebar panel is left once the second window is gone, closed in a window or in full screen
-# (where it leaves full screen first, FullScreenWindowClose). It takes over a Space, so it runs only with
+# (where it closes at once, FullScreenWindowClose). It takes over a Space, so it runs only with
 # CRA_SCENARIO_SCREEN=1 (CI).
 # Drawn in the browser window, the default since 20 Dec 2026, the panels exist but are never on screen (visible=0); with
 # CRA_FLAGS=sidebar=panels both are. AppKit lets a closed window's go with a later event, so the wait for that is open.

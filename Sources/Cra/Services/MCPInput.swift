@@ -778,6 +778,7 @@ final class MCPInput {
             return n.matches(':disabled') || n.closest('[inert],button:disabled,[aria-disabled="true"]');
           };
           \(MCPTargetVisibility.script)
+          \(MCPTargetVisibility.clearFieldScript)
           \(MCPTargetVisibility.labelProxyScript)
           \(MCPTargetVisibility.shadowTreeScript)
           \(MCPTargetVisibility.hitPointScript)
@@ -793,7 +794,8 @@ final class MCPInput {
           const active = deepActive(shadowRoots(n));
           if (disabled(n)) return refuse('disabled', 'Target is disabled or inert.');
           let boxNode = n;
-          let point = visible(n) ? hitPoint(n, !editing) : null;
+          const shown = visible(n) || clearField(n);
+          let point = shown ? hitPoint(n, !editing) : null;
           if (!editing && (!point || point.covered)) {
             const proxy = labelProxy(n);
             if (proxy) {
@@ -806,7 +808,7 @@ final class MCPInput {
               }
             }
           }
-          if (boxNode === n && !visible(n)) return refuse('not_visible', 'Target is not visible.');
+          if (boxNode === n && !shown) return refuse('not_visible', 'Target is not visible.');
           \(Self.fieldInspection)
           if (editing && kind === 'none') return refuse('not_editable', 'Nothing editable here. Click a field or editor first, or pass its ref or selector.');
           if (editing && n.readOnly) return refuse('read_only', 'Target is read-only.');
@@ -829,7 +831,8 @@ final class MCPInput {
               start = Math.min(a.toString().length, b.toString().length); end = Math.max(a.toString().length, b.toString().length);
             } else if (!n.textContent) { start = 0; end = 0; }
           }
-          return {x,y,hasHitPoint:!!point,covered:point ? point.covered : true,inViewport,counts:this.counts,kind,editable:kind !== 'none',value,start,end,multiline:n instanceof HTMLTextAreaElement || kind === 'rich',focused:active === n,src:kind === 'frame' ? n.src : '',inputType,autocomplete,autofilled};
+          return {x,y,hasHitPoint:!!point,covered:point ? point.covered : true,inViewport,counts:this.counts,kind,editable:kind !== 'none',value,start,end,multiline:n instanceof HTMLTextAreaElement || kind === 'rich',focused:active === n,src:kind === 'frame' ? n.src : '',inputType,autocomplete,autofilled,
+                  spin:n.getAttribute('role') === 'spinbutton' || inputType === 'number' ? {now:n.getAttribute('aria-valuenow'),text:n.getAttribute('aria-valuetext')} : null};
         }
         """, arguments: [editing, focused, hit])
         guard let value = (response["result"] as? [String: Any])?["value"] as? [String: Any] else {
@@ -1110,6 +1113,12 @@ final class MCPInput {
         heldKey = nil
     }
 
+    private static func holds(_ expected: String, _ state: [String: Any]) -> Bool {
+        let value = state["value"] as? String
+        guard value != expected, let spin = state["spin"] as? [String: Any] else { return value == expected }
+        return MCPFieldValue.spinHolds(expected, value: value ?? "", valueNow: spin["now"] as? String, valueText: spin["text"] as? String)
+    }
+
     private enum Verify { case none, exact(String), contains(String) }
 
     private func finish(_ verify: Verify, keyboard: Bool = false, inserted: Bool = false, mouse: Bool = true) async throws -> [String: Any] {
@@ -1118,8 +1127,15 @@ final class MCPInput {
             switch verify {
             case .none: break
             case .exact(let expected):
-                let state = try await inspect(editing: true, focused: true)
-                guard state["value"] as? String == expected else {
+                var state = try await inspect(editing: true, focused: true)
+                // A number field may write its number another way, a moment later (MCPFieldValue.spinHolds, #2939).
+                var held = Self.holds(expected, state)
+                for _ in 0..<10 where !held && state["spin"] is [String: Any] {
+                    try await pause(0.05)
+                    state = try await inspect(editing: true)
+                    held = Self.holds(expected, state)
+                }
+                guard held else {
                     throw Failure(message: "The field value differs from the requested edit (the page may have transformed or rejected input).")
                 }
                 preCounts = state["counts"] as? [String: Int]

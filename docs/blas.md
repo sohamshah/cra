@@ -213,13 +213,13 @@ Merge a release of Cra, not its newest code. Cra changes hundreds of times betwe
 
 If the build says that a type in a new file is not there, touch `Package.swift`. SwiftPM keeps its list of files, and it does not see a new file in `Packages/CraCore`.
 
-Blas has Cra 1.0.6, and some fixes from after it. This command lists the fixes:
+Blas has Cra 1.0.8, and some fixes from after it. This command lists the fixes:
 
 ```sh
 git log --grep "cherry picked from commit" --oneline
 ```
 
-Not taken: Cra's account and iCloud parts, which only Cra can offer, and the engine after 159.0.8154.113-30, because it has the same Chromium and puts Cra's logo back in Chromium's own pages.
+Not taken: Cra's account and iCloud parts, which only Cra can offer.
 
 ### Sign it with a certificate
 

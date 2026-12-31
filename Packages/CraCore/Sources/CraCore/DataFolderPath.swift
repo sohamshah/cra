@@ -12,6 +12,17 @@ public enum DataFolderPath {
         return URL(fileURLWithPath: String(cString: real), isDirectory: true)
     }
 
+    /// `resolved`, also for a folder that isn't there yet: the part that is there, resolved, and the rest as given. For
+    /// comparing folders, where a first launch must count like every later one.
+    public static func resolvedWhereItExists(_ folder: URL) -> URL {
+        var existing = folder.standardizedFileURL, rest: [String] = []
+        while !FileManager.default.fileExists(atPath: existing.path), existing.pathComponents.count > 1 {
+            rest.insert(existing.lastPathComponent, at: 0)
+            existing.deleteLastPathComponent()
+        }
+        return rest.reduce(resolved(existing)) { $0.appendingPathComponent($1, isDirectory: true) }
+    }
+
     /// The Chromium user-data-dir from an explicit `--user-data-dir=<dir>` switch (before `--`, last switch wins),
     /// standardized to an absolute path so automation tools find `Default/` and `DevToolsActivePort` directly in `<dir>`.
     public static func chromiumUserDataDir(arguments: [String]) -> String? {

@@ -52,18 +52,35 @@ public struct MobileDownloads: Codable, Equatable {
         return kept
     }
 
+    /// A file moved out of Downloads still has a row. A transfer in progress may have no file yet.
+    public func destination(for name: String, files: [String], pending: [String]) -> String {
+        var reserved = Set(files.lazy.map(Self.nameKey))
+        reserved.formUnion(pending.lazy.map(Self.nameKey))
+        reserved.formUnion(items.lazy.map { Self.nameKey($0.name) })
+        return Self.freeName(for: name, reserved: reserved)
+    }
+
+    /// Fold only for comparison. The numbered name keeps the spelling supplied by the site.
+    private static func nameKey(_ name: String) -> String {
+        name.folding(options: .caseInsensitive, locale: nil)
+    }
+
     /// A name no file in the folder has yet. Arc Search numbers a repeated download instead of
     /// overwriting it: "report.pdf", then "report 2.pdf", "report 3.pdf".
     public static func freeName(for suggested: String, taken: Set<String>) -> String {
+        freeName(for: suggested, reserved: Set(taken.lazy.map(nameKey)))
+    }
+
+    private static func freeName(for suggested: String, reserved: Set<String>) -> String {
         let clean = safeName(suggested)
-        guard taken.contains(clean) else { return clean }
+        guard reserved.contains(nameKey(clean)) else { return clean }
         let url = URL(fileURLWithPath: clean)
         let ext = url.pathExtension
         let stem = ext.isEmpty ? clean : String(clean.dropLast(ext.count + 1))
         var number = 2
         while true {
             let candidate = ext.isEmpty ? "\(stem) \(number)" : "\(stem) \(number).\(ext)"
-            if !taken.contains(candidate) { return candidate }
+            if !reserved.contains(nameKey(candidate)) { return candidate }
             number += 1
         }
     }
@@ -138,17 +155,26 @@ public struct MobileDownloads: Codable, Equatable {
 
 /// What the page's certificate warning says, and for which hosts the user chose to go on anyway.
 public struct MobileCertificateExceptions: Equatable {
-    public private(set) var hosts: Set<String> = []
+    /// The certificate the user went on past for each host; nil when it couldn't be read.
+    private var allowed: [String: Data?] = [:]
+    /// The certificate each host showed last, so the warning's Continue Anyway is about that one.
+    private var seen: [String: Data] = [:]
+    public var hosts: Set<String> { Set(allowed.keys) }
 
     public init() {}
 
-    public mutating func allow(_ host: String) {
-        hosts.insert(host.lowercased())
+    public mutating func note(certificate: Data?, host: String) { seen[host.lowercased()] = certificate }
+    public func lastSeen(_ host: String) -> Data? { seen[host.lowercased()] }
+
+    public mutating func allow(_ host: String, certificate: Data? = nil) {
+        allowed.updateValue(certificate, forKey: host.lowercased())
     }
 
-    /// The exception is for that host alone, and lasts until the app quits.
-    public func allows(_ host: String) -> Bool {
-        hosts.contains(host.lowercased())
+    /// The exception is for that host and the certificate the warning was about, and lasts until the app quits: another
+    /// certificate there may be somebody else's, and warns again.
+    public func allows(_ host: String, certificate: Data? = nil) -> Bool {
+        guard let trusted = allowed[host.lowercased()] else { return false }
+        return trusted == certificate
     }
 
     /// Whose list a tab's Continue Anyway goes in and its next load reads (#1210).

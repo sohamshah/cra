@@ -1,0 +1,24 @@
+# Delete browsing data with "Download history" ticked takes the profile's finished downloads off Cra's own list (the Library
+# button's and Library ▸ Downloads) too: Chrome emptied its list, and Cra's kept every name and place (downloads.json).
+# Without the tick the list stays, and the file always does.
+budget rss=800 stalls50=30
+cra://open?url=file://${FIXTURES}/Pages/downloads.html
+expect-log loaded file:
+cra://debug?cdp=Input.dispatchMouseEvent&params={"type":"mousePressed","x":36,"y":56,"button":"left","clickCount":1}
+cra://debug?cdp=Input.dispatchMouseEvent&params={"type":"mouseReleased","x":36,"y":56,"button":"left","clickCount":1}
+expect-log Download finished from a data: address
+until-log cra://debug?downloadState=saved&listed=1 download state saved: .* listed=1$
+cra://debug?clearProfileData=Default
+expect-log clear profile data: Default$
+until-log cra://debug?cdp=Runtime.evaluate&params={"expression":"'dialog:'+location.href+'-'+document.readyState+'-'+!!window.__craClearBrowsingData"} "value":"dialog:chrome://settings/clearBrowserData-complete-true"
+cra://debug?cdp=Runtime.evaluate&params={"expression":"(chrome.send('clearBrowsingData',['cra-one',['browser.clear_data.browsing_history'],4]),'history deleted')"}
+expect-log "value":"history deleted"
+expect-log history cleared \(all time\)
+cra://debug?downloadState=kept&listed=1
+expect-log download state kept: .* listed=1$
+until-log cra://debug?cdp=Runtime.evaluate&params={"expression":"'again:'+!!window.__craClearBrowsingData"} "value":"again:true"
+cra://debug?cdp=Runtime.evaluate&params={"expression":"(chrome.send('clearBrowsingData',['cra-two',['browser.clear_data.download_history'],4]),'downloads deleted')"}
+expect-log "value":"downloads deleted"
+expect-log download history cleared \(1 downloads\)
+until-log cra://debug?downloadState=emptied&listed=1 download state emptied: .* bin=(none|hidden).* listed=0$
+reject-log fault:

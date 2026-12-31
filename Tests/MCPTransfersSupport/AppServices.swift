@@ -7,6 +7,9 @@ import Foundation
 enum AppPaths {
     static var root: URL = URL(fileURLWithPath: NSTemporaryDirectory(), isDirectory: true)
         .appendingPathComponent("cra-mcp-transfers-default", isDirectory: true)
+    static var supportDir: URL { root }
+    static var chromiumCache: URL { root.appendingPathComponent("Chromium", isDirectory: true) }
+    static var everydayFolders: [URL] { [] }
     static func file(_ name: String) -> URL {
         root.appendingPathComponent(name)
     }

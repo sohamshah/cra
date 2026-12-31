@@ -27,5 +27,7 @@ if gh release view "$ENGINE_RELEASE" >/dev/null 2>&1; then
 else
   gh release create "$ENGINE_RELEASE" "$ASSET" --prerelease --latest=false --title "Engine ${ENGINE_VERSION}" --notes "$NOTES"
 fi
+# The build takes this file and no other of that name: commit the change with the new ENGINE_RELEASE.
+python3 -I scripts/pin-engine.py "$ENGINE_RELEASE" "$CPU" "$ASSET"
 rm -rf "$WORK"
 echo "Published $ENGINE_RELEASE ($CPU)"

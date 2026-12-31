@@ -24,7 +24,7 @@ xcrun clang -fobjc-arc -Wno-incomplete-implementation -Wno-protocol -Wno-objc-pr
 xcrun swiftc -swift-version 5 -parse-as-library ${CRA_TEST_SWIFTC_FLAGS:-} -j "$jobs" -module-cache-path "$TEST_DIR/cache" -I "$TEST_DIR/bridge" \
   "${CRACORE[@]}" "${LOOK[@]}" \
   Sources/Cra/UI/Easel/EaselCanvasView.swift Sources/Cra/UI/Easel/EaselCards.swift \
-  Sources/Cra/UI/Easel/EaselBrowser.swift Tests/EaselCanvasSupport/BrowserServices.swift \
+  Sources/Cra/UI/Easel/EaselBrowser.swift Sources/Cra/Services/EaselFolder.swift Tests/EaselCanvasSupport/BrowserServices.swift \
   Tests/EaselBrowserTests.swift "$TEST_DIR/bridge.o" -o "$TEST_DIR/easel-browser-tests"
 CRA_DATA_DIR="$TEST_DIR/data" "$TEST_DIR/easel-browser-tests"
 [ -z "${CRA_TEST_KEEP:-}" ] || cp "$TEST_DIR/easel-browser-tests" "$CRA_TEST_KEEP/"

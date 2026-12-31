@@ -10,6 +10,9 @@
 "Cra manages this extension. Remove it, or choose its profiles, in Cra's Settings ▸ Extensions." = "Cra gère cette extension. Pour la supprimer ou choisir ses profils, ouvrez Réglages ▸ Extensions.";
 
 // Sources/Cra/App/AppDelegate.swift
+"Restore your sidebar?" = "Restaurer votre barre latérale ?";
+"Cra couldn’t read your spaces and tabs. You can restore the previous backup or start fresh. The backup will be kept either way." = "Cra n’a pas pu lire vos espaces et vos onglets. Vous pouvez restaurer la sauvegarde précédente ou repartir de zéro. Dans les deux cas, la sauvegarde sera conservée.";
+"Start Fresh" = "Repartir de zéro";
 "Downloads in progress" = "Téléchargements en cours";
 "There are downloads in progress. Closing the application will cancel them." = "Quitter Cra annulera les téléchargements en cours.";
 "Close Cra" = "Fermer Cra";
@@ -337,11 +340,11 @@
 "Candy" = "Bonbon";  // Sources/Cra/Services/AppIconManager.swift:107
 "Hologram" = "Hologramme";  // Sources/Cra/Services/AppIconManager.swift:108
 "Neon" = "Néon";  // Sources/Cra/Services/AppIconManager.swift:109
-"Fluted Glass" = "Verre cannelé";  // Sources/Cra/Services/AppIconManager.swift:110
-"Schoolbook" = "Cahier d’école";  // Sources/Cra/Services/AppIconManager.swift:111
+"Fluted Glass" = "Verre strié";  // Sources/Cra/Services/AppIconManager.swift:110
+"Schoolbook" = "Livre d’école";  // Sources/Cra/Services/AppIconManager.swift:111
 "Colorful" = "Multicolore";  // Sources/Cra/Services/AppIconManager.swift:112
-"Canary" = "Canari";  // Sources/Cra/Services/AppIconManager.swift:113
-"Early Birds" = "Lève-tôt";  // Sources/Cra/Services/AppIconManager.swift:114
+"Canary" = "Canary";  // Sources/Cra/Services/AppIconManager.swift:113
+"Early Birds" = "Early Birds";  // Sources/Cra/Services/AppIconManager.swift:114
 "Arcade" = "Arcade";  // Sources/Cra/Services/AppIconManager.swift:115
 "Landscape" = "Paysage";  // Sources/Cra/Services/AppIconManager.swift:116
 "Your own icon" = "Votre propre icône";  // Sources/Cra/Services/AppIconManager.swift:127
@@ -1001,10 +1004,10 @@
 "%@: the address bar at the top of the sidebar" = "%@ : barre d’adresse en haut de la barre latérale";  // Sources/Cra/UI/Settings/GeneralPage.swift:126
 "%@: the address bar in a toolbar above the page" = "%@ : barre d’adresse dans la barre d’outils au-dessus de la page";  // Sources/Cra/UI/Settings/GeneralPage.swift:127
 "Command Bar" = "Barre de commandes";  // Sources/Cra/UI/Settings/GeneralPage.swift:147
-"Over the page, as in Arc" = "Au-dessus de la page, comme Arc";  // Sources/Cra/UI/Settings/GeneralPage.swift:147
+"Over the page, as in Arc" = "Par-dessus la page, comme Arc";  // Sources/Cra/UI/Settings/GeneralPage.swift:147
 "the command bar over the page" = "la barre de commandes par-dessus la page";  // Sources/Cra/UI/Settings/GeneralPage.swift:147
 "Home Page" = "Page d’accueil";  // Sources/Cra/UI/Settings/GeneralPage.swift:148
-"A New Tab with search, as in Dia" = "Un nouvel onglet avec recherche, comme Dia";  // Sources/Cra/UI/Settings/GeneralPage.swift:148
+"A New Tab with search, as in Dia" = "Nouvel onglet avec recherche, comme Dia";  // Sources/Cra/UI/Settings/GeneralPage.swift:148
 "a New Tab with the home page" = "un nouvel onglet avec la page d’accueil";  // Sources/Cra/UI/Settings/GeneralPage.swift:148
 "Web Page" = "Page web";  // Sources/Cra/UI/Settings/GeneralPage.swift:149
 "A page or an extension’s" = "Votre page ou celle d’une extension";  // Sources/Cra/UI/Settings/GeneralPage.swift:149
@@ -1080,7 +1083,7 @@
 "Reset" = "Réinitialiser";  // Sources/Cra/UI/Settings/MemberCardView.swift:197
 "Use your macOS full name" = "Utiliser votre nom complet macOS";  // Sources/Cra/UI/Settings/MemberCardView.swift:198
 "OPEN\nSOURCE" = "OPEN\nSOURCE";  // Sources/Cra/UI/Settings/MemberCardView.swift:326
-"EARLY" = "PIONNIER";  // Sources/Cra/UI/Settings/MemberCardView.swift:421
+"EARLY" = "EARLY";  // Sources/Cra/UI/Settings/MemberCardView.swift:421
 "Share Cra with a Friend" = "Partager Cra avec un ami";  // Sources/Cra/UI/Settings/MemberCardView.swift:531
 "Share Cra" = "Partager Cra";  // Sources/Cra/UI/Settings/MemberCardView.swift:533
 "Cra is free and open source, and it grows by word of mouth. Know someone who’d like it? Send them the link." = "Cra est gratuit et open source, et il grandit par le bouche à oreille. Vous connaissez quelqu’un qui l’aimerait ? Envoyez-lui le lien.";  // Sources/Cra/UI/Settings/MemberCardView.swift:536
@@ -1215,7 +1218,7 @@
 "Pinned Tabs & Favorites" = "Onglets épinglés et favoris";  // Sources/Cra/UI/Settings/ShortcutsPane.swift:144
 "Shortcut Type" = "Type de raccourci";  // Sources/Cra/UI/Settings/ShortcutsPane.swift:147
 "Search tabs, spaces or shortcuts" = "Rechercher un onglet, un espace ou un raccourci";  // Sources/Cra/UI/Settings/ShortcutsPane.swift:151
-"Type a feature name or shortcut (like “⌘E”)" = "Saisissez le nom d’une fonction ou un raccourci (comme ⌘E)";  // Sources/Cra/UI/Settings/ShortcutsPane.swift:151
+"Type a feature name or shortcut (like “⌘E”)" = "Saisissez une commande ou un raccourci (⌘E)";  // Sources/Cra/UI/Settings/ShortcutsPane.swift:151
 "Pin a tab or add a favorite to give it a shortcut." = "Ajoutez un favori ou épinglez un onglet pour lui donner un raccourci.";  // Sources/Cra/UI/Settings/ShortcutsPane.swift:200
 "No matching tabs" = "Aucun onglet correspondant";  // Sources/Cra/UI/Settings/ShortcutsPane.swift:200
 "%@ is already in use by “%@”" = "%@ est déjà utilisé par « %@ »";  // Sources/Cra/UI/Settings/ShortcutsPane.swift:260
@@ -2111,6 +2114,7 @@
 "Start typing to enter text" = "Saisissez votre texte";  // Packages/CraCore/Sources/CraCore/EaselTextBox.swift:80
 "To exit full screen, press ⎋." = "Pour quitter le plein écran, appuyez sur ⎋.";  // Packages/CraCore/Sources/CraCore/ExclusiveAccessNotice.swift:33
 "Your cursor is hidden. Press 'esc' to show cursor." = "Le pointeur est masqué. Appuyez sur Échap pour l’afficher.";  // Packages/CraCore/Sources/CraCore/ExclusiveAccessNotice.swift:34
+"again to exit fullscreen" = "à nouveau pour quitter le plein écran";  // Packages/CraCore/Sources/CraCore/ExclusiveAccessNotice.swift:78
 "Exit" = "Quitter";  // Packages/CraCore/Sources/CraCore/ExitShortcut.swift:14
 "Exit the current context. Such as closing a Peek window or exiting fullscreen." = "Quitter le contexte actuel, par exemple en fermant un Peek ou en quittant le mode plein écran.";  // Packages/CraCore/Sources/CraCore/ExitShortcut.swift:15
 "Edit the shortcut" = "Modifier le raccourci";  // Packages/CraCore/Sources/CraCore/ExitShortcut.swift:19
@@ -3314,7 +3318,7 @@
 "Strict ad blocking" = "Blocage strict des publicités";  // Sources/Cra/UI/Onboarding/OnboardingSteps.swift:114
 "Catches more. A page may break now and then." = "Bloque davantage de contenus. Certaines pages peuvent mal fonctionner.";  // Sources/Cra/UI/Onboarding/OnboardingSteps.swift:115
 "Show video" = "Afficher la vidéo";  // Sources/Cra/UI/PictureInPicture/PictureInPictureStripView.swift:23
-"Same as Mac" = "Comme sur le Mac";  // Sources/Cra/UI/Settings/LanguageMenu.swift:14
+"Same as Mac" = "Langue du système";  // Sources/Cra/UI/Settings/LanguageMenu.swift:14
 "Drag to change the order. The first route that matches is used." = "Glisser les règles pour les réordonner. La première règle qui correspond s’applique.";  // Sources/Cra/UI/Settings/RouteHandleView.swift:49
 "Close the current tab’s group and every tab in it. Pinned groups stay." = "Fermer le groupe de l’onglet actif et tous les onglets qu’il contient. Les groupes épinglés restent ouverts.";  // Sources/Cra/UI/Settings/ShortcutsPane.swift:451
 "Edit Boost…" = "Modifier le Boost…";  // Sources/Cra/UI/Sidebar/LibraryView.swift:1251

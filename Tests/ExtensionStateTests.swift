@@ -57,6 +57,15 @@ enum ExtensionStateTests {
         check(fromLive.first { $0.id == "store" }?.folder.path == store.path, "a relative path sits in the profile's Extensions")
         check(ExtensionImporter.disabledIDs(settings: live) == off, "live disabled IDs match the files'")
 
+        // What another browser installed from its "External Extensions" is that browser's and is not imported; in Cra's
+        // own profiles the store lists it (ExternalInstalls), and never a component extension.
+        let external = live.merging(["external": ["location": 6, "path": unpacked.path]]) { _, new in new }
+        check(Set(ExtensionImporter.extensions(settings: external, inProfile: profile).map(\.id)) == ["store", "fresh"],
+              "an import leaves another browser's external installs out")
+        let listedToo = ExtensionImporter.extensions(settings: external, inProfile: profile, also: [2, 6])
+        check(Set(listedToo.map(\.id)) == ["store", "fresh", "external"] && listedToo.first { $0.id == "external" }?.location == 6,
+              "asked for, external installs are listed with their location: \(listedToo.map(\.id).sorted())")
+
         // Settings must show extension descriptions, not manifest message keys (1Password and
         // LanguageTool). An unavailable optional description is hidden; names retain their fallback.
         let fixture = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
@@ -95,6 +104,20 @@ enum ExtensionStateTests {
               "missing locale files do not expose the key")
         check(ExtensionImporter.localized("__MSG_missing__", manifest: manifest, folder: unpacked) == "__MSG_missing__",
               "existing name fallback remains unchanged")
+        // A manifest's locale and icons, and an ID from the settings, stay in the extension's own folder.
+        try fm.createDirectory(at: profile.appendingPathComponent("outside"), withIntermediateDirectories: true)
+        try Data(#"{"extDescription":{"message":"outside"}}"#.utf8).write(to: profile.appendingPathComponent("outside/messages.json"))
+        var straying = manifest
+        straying["default_locale"] = "../../outside"
+        straying["description"] = "__MSG_extDescription__"
+        check(ExtensionImporter.localizedDescription(manifest: straying, folder: localizedFolder) != "outside", "a locale outside the extension isn't read")
+        let picture = NSImage(size: NSSize(width: 8, height: 8), flipped: false) { NSColor.red.setFill(); $0.fill(); return true }
+        try picture.tiffRepresentation!.write(to: profile.appendingPathComponent("outside/icon.tiff"))
+        check(ExtensionImporter.icon(manifest: ["icons": ["48": "../outside/icon.tiff"]], folder: localizedFolder) == nil, "nor an icon")
+        check(ExtensionImporter.icon(manifest: ["icons": ["48": "../outside/icon.tiff"]], folder: localizedFolder, points: 16) == nil, "nor a toolbar icon")
+        try fm.copyItem(at: profile.appendingPathComponent("outside/icon.tiff"), to: localizedFolder.appendingPathComponent("icon.tiff"))
+        check(ExtensionImporter.icon(manifest: ["icons": ["48": "icon.tiff"]], folder: localizedFolder) != nil, "its own icon is")
+        check(ExtensionImporter.extensions(settings: ["../../evil": live["store"] as Any], inProfile: profile).isEmpty, "an ID that leads out of Extensions isn't imported")
         try messages("de", "not JSON")
         check(description("__MSG_extDescription__") == "Manage passwords.", "invalid catalog falls back to English")
         check(description("__MSG_appDesc__").isEmpty, "invalid catalog without a fallback message hides the key")

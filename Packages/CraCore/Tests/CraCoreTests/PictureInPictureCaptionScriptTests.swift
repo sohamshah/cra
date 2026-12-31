@@ -127,10 +127,16 @@ import Testing
         #expect(frame.run("__craCaptions.next === undefined").toBool(), "only the top window is asked")
         let message = frame.run("JSON.stringify(posted)").toString()!
         let top = Page()
-        top.run("ask(''); fire('message', { data: { channel: 'other', text: 'Not ours' } }); fire('message', { data: null })")
+        top.run("""
+        var kept = [];
+        const send = data => fire('message', { data, stopImmediatePropagation: () => kept.push(data.text) });
+        ask(''); send({ channel: 'other', text: 'Not ours' }); send(null);
+        """)
         #expect(top.answers.isEmpty, "a page's own messages aren't subtitles")
-        top.run("for (const data of \(message)) fire('message', { data })")
+        #expect(top.run("kept.length === 0").toBool(), "and reach the page")
+        top.run("for (const data of \(message)) send(data)")
         #expect(top.line == "From the frame")
+        #expect(top.run("kept.length === \(message).length").toBool(), "the page never hears the channel's name")
     }
 
     @Test func theScriptRunsOncePerPage() {

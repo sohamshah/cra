@@ -20,7 +20,13 @@ public enum PictureInPictureCaptionScript {
             for (const answer of waiting.splice(0)) answer(JSON.stringify(current));
           };
           if (isTop) {
-            addEventListener('message', e => { if (e.data?.channel === channel && typeof e.data.text === 'string') publish(e.data.text.slice(0, 5000)); });
+            // Before the page hears it, as PageScript's own messages: the channel's name is the same on every site until Cra
+            // quits, so a page that knew it could tell visits apart.
+            addEventListener('message', e => {
+              if (e.data?.channel !== channel || typeof e.data.text !== 'string') return;
+              e.stopImmediatePropagation();
+              publish(e.data.text.slice(0, 5000));
+            }, true);
             api.next = last => new Promise(answer => { if (current !== last) answer(JSON.stringify(current)); else waiting.push(answer); });
           }
           const players = '\(players.joined(separator: ","))';

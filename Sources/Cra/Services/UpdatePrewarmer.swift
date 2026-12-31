@@ -1,4 +1,5 @@
 import Foundation
+import Security
 
 /// Runs a downloaded update once, hidden, while it waits to be installed, so the first launch
 /// after the update doesn't wait for macOS to check the new bundle (CraCore `UpdatePrewarm`).
@@ -9,6 +10,7 @@ final class UpdatePrewarmer {
     private var lastRun: Date?
     private var repeating: ScheduledWork?
     private var running: Process?
+    private var quitting = false
 
     init(clock: Scheduler) { self.clock = clock }
 
@@ -28,17 +30,33 @@ final class UpdatePrewarmer {
         build = nil
     }
 
+    /// Cra quits: the program of the staged copy that runs now ends with it, and no other starts. Sparkle moves the copy
+    /// once Cra is gone, and a helper still starting there crashed (crash-update-warm-up-quit). SIGKILL, as a helper
+    /// waiting for macOS's check may not get to a SIGTERM in time, and it leaves no crash report.
+    func craQuits() {
+        quitting = true
+        stop()
+        guard let p = running, p.isRunning else { return }
+        kill(p.processIdentifier, SIGKILL)
+        CraLog.note("update prewarm: \(p.executableURL?.lastPathComponent ?? "?") stopped, Cra quits")
+    }
+
     private func runIfDue() {
         guard let build, running == nil, UpdatePrewarm.isDue(lastRun: lastRun, now: clock.now),
               let id = Bundle.main.bundleIdentifier else { return }
         lastRun = clock.now
         Task.detached(priority: .utility) {
             let picked = UpdatePrewarm.pick(Self.stagedCopies(bundleID: id), version: build, bundleID: id)
+            if let picked, !Self.mayRun(picked.path, bundleID: id) {
+                CraLog.note("update prewarm: \(picked.path) isn't signed as this Cra is; it doesn't run")
+                return
+            }
             await MainActor.run { self.run(picked) }
         }
     }
 
     private func run(_ copy: UpdatePrewarm.Candidate?) {
+        guard !quitting else { return }
         guard let copy else {
             CraLog.note("update prewarm: no staged copy of \(build ?? "?") found")
             return
@@ -90,9 +108,12 @@ final class UpdatePrewarmer {
                 .trimmingCharacters(in: .whitespacesAndNewlines)
             Task { @MainActor in
                 guard let self else { return }
-                guard UpdatePrewarm.renewsFiles(after: outcome) else {
+                switch UpdatePrewarm.next(after: outcome, quitting: self.quitting) {
+                case .nothing: return
+                case .runNext:
                     self.runNext(programs.dropFirst(), path: path, count: count, started: started, done: done)
                     return
+                case .renewFiles: break
                 }
                 CraLog.note("update prewarm: \(exe.lastPathComponent) \(outcome.rawValue) (status \(p.terminationStatus))\(said.isEmpty ? "" : ": \(said)"); its files are swapped for fresh ones")
                 self.renew(path, outcome: outcome, done: done)
@@ -125,13 +146,41 @@ final class UpdatePrewarmer {
         }
     }
 
+    nonisolated private static func stagingFolder(bundleID: String) -> URL? {
+        FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first?
+            .appendingPathComponent(bundleID).appendingPathComponent("org.sparkle-project.Sparkle/Installation")
+    }
+
+    /// Any program of the person's can write to Sparkle's folder, and what runs from here runs as Cra: every program the
+    /// warm-up starts, and the framework they load, must be signed as this Cra is (CraCore `UpdatePrewarm.mayRun`).
+    nonisolated static func mayRun(_ path: String, bundleID: String) -> Bool {
+        let app = URL(fileURLWithPath: path)
+        guard let folder = stagingFolder(bundleID: bundleID), UpdatePrewarm.isWithin(app, folder) else { return false }
+        return isSignedAsThisCra(app)
+    }
+
+    /// The team the Cra that runs is signed by, read once; nil only for a developer's own build. Taken by name: were this
+    /// copy's signature broken, nil would let any signed copy run.
+    nonisolated private static let ownTeam = NewestCopy.namedTeam(of: Bundle.main.bundleURL)
+
+    nonisolated static func isSignedAsThisCra(_ app: URL) -> Bool {
+        let helpers = app.appendingPathComponent(UpdatePrewarm.helpersFolder)
+        let entries = (try? FileManager.default.contentsOfDirectory(atPath: helpers.path)) ?? []
+        let framework = app.appendingPathComponent("Contents/Frameworks/Cra Framework.framework")
+        let parts = [app, framework] + UpdatePrewarm.helperExecutables(helpersEntries: entries).map { app.appendingPathComponent($0) }
+        return parts.allSatisfy { part in
+            guard UpdatePrewarm.isWithin(part, app) || part == app else { return false }
+            guard ownTeam != nil else { return UpdatePrewarm.mayRun(signatureValid: NewestCopy.isUnchanged(part), team: nil, ownTeam: nil) }
+            let team = NewestCopy.teamID(of: part, everyArchitecture: true)
+            return UpdatePrewarm.mayRun(signatureValid: team != nil, team: team, ownTeam: ownTeam)
+        }
+    }
+
     /// Every app bundle in Sparkle's installation folder for this app (a few levels down: Sparkle
     /// keeps each update in its own folder, and its layout differs between versions).
     nonisolated static func stagedCopies(bundleID: String) -> [UpdatePrewarm.Candidate] {
         let fm = FileManager.default
-        guard let caches = fm.urls(for: .cachesDirectory, in: .userDomainMask).first else { return [] }
-        let root = caches.appendingPathComponent(bundleID).appendingPathComponent("org.sparkle-project.Sparkle/Installation")
-        guard let walk = fm.enumerator(at: root, includingPropertiesForKeys: [.contentModificationDateKey],
+        guard let root = stagingFolder(bundleID: bundleID), let walk = fm.enumerator(at: root, includingPropertiesForKeys: [.contentModificationDateKey],
                                        options: [.skipsHiddenFiles, .skipsPackageDescendants]) else { return [] }
         var found: [UpdatePrewarm.Candidate] = []
         for case let url as URL in walk {

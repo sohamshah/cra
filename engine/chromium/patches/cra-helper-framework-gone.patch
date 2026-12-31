@@ -1,10 +1,11 @@
 diff --git a/chrome/app/chrome_main.cc b/chrome/app/chrome_main.cc
 --- a/chrome/app/chrome_main.cc
 +++ b/chrome/app/chrome_main.cc
-@@ -34,6 +34,10 @@
+@@ -34,6 +34,11 @@
  #if BUILDFLAG(IS_MAC)
  #include "chrome/app/chrome_main_mac.h"
  #include "chrome/common/mac/detect_inappropriate_exit.h"
++#include "base/apple/foundation_util.h"
 +#include "base/base_paths.h"
 +#include "base/files/file_path.h"
 +#include "base/files/file_util.h"
@@ -12,7 +13,7 @@ diff --git a/chrome/app/chrome_main.cc b/chrome/app/chrome_main.cc
  #endif
  
  #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_LINUX)
-@@ -69,6 +73,35 @@
+@@ -69,6 +74,49 @@
    return *initial_command_line;
  }
  
@@ -27,12 +28,26 @@ diff --git a/chrome/app/chrome_main.cc b/chrome/app/chrome_main.cc
 +// (crash-helper-app-replaced). Its page can't start either way; Cra offers the
 +// restart into the new copy.
 +bool CraFrameworkGoneUnderHelper(const base::CommandLine& command_line) {
-+  if (!command_line.HasSwitch(switches::kProcessType)) {
++  // A helper started without --type counts too: Cra runs a downloaded update's
++  // helpers with --version (UpdatePrewarm), and macOS starts the Alerts one for
++  // a clicked notification. Both stopped on their bundle when the update was
++  // moved under them (crash-update-warm-up-quit). Not Cra itself.
++  const bool helper = command_line.GetProgram().BaseName().value().find(
++                          " Helper") != std::string::npos;
++  if (!command_line.HasSwitch(switches::kProcessType) && !helper) {
 +    return false;
 +  }
++  // Its Info.plist can go before the rest: it then doesn't know it is a helper
++  // (LSUIElement), looks for the framework inside its own app and stops there.
++  if (helper && !base::apple::IsBackgroundOnlyProcess()) {
++    return true;
++  }
 +  base::FilePath exe;
++  // The path is resolved on disk (realpath), so with the helper's own folder
++  // gone there is none: that is the replaced app too, and taking it for "all
++  // is well" let 1.0.5's Alerts helper stop on its bundle.
 +  if (!base::PathService::Get(base::FILE_EXE, &exe)) {
-+    return false;
++    return true;
 +  }
 +  // <framework>/Versions/<v>/Helpers/<helper>.app/Contents/MacOS/<helper>
 +  base::FilePath version =
@@ -48,7 +63,7 @@ diff --git a/chrome/app/chrome_main.cc b/chrome/app/chrome_main.cc
  }  // namespace
  
  const base::CommandLine& GetInitialBrowserCommandLine() {
-@@ -180,6 +213,10 @@
+@@ -180,6 +228,10 @@
  
  #if BUILDFLAG(IS_MAC)
    chrome::InitializeExitSixtyNineDetector();

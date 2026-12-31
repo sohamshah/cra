@@ -70,3 +70,20 @@ public enum MCPUploadCopy {
         return .written
     }
 }
+
+/// Files an agent never hands to a page, whatever the page talked it into: keys and sign-ins, and Cra's own data.
+public enum MCPUploadPlaces {
+    private static let refused = [".ssh", ".gnupg", ".aws", "Library/Keychains"]
+
+    /// `exports`: the folders in Cra's data where the agent's own PDFs and downloads are saved, which it may pass on.
+    public static func allows(_ path: String, home: String, dataFolders: [String], exports: [String]) -> Bool {
+        let file = parts(path)
+        return exports.contains { file.starts(with: parts($0)) } || !(refused.map { home + "/" + $0 } + dataFolders).contains { file.starts(with: parts($0)) }
+    }
+
+    /// The Mac's disks take upper and lower case as the same name.
+    private static func parts(_ path: String) -> [String] {
+        URL(fileURLWithPath: path).standardizedFileURL.resolvingSymlinksInPath().pathComponents
+            .map { $0.precomposedStringWithCanonicalMapping.lowercased() }
+    }
+}

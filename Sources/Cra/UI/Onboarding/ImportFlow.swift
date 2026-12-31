@@ -663,19 +663,23 @@ extension ImportFlowModel {
     }
 
     private func importExtensions(_ chosen: [ImportableExtension], tile i: Int) async {
-        var failed: [String] = []
+        guard let source else { return }
+        let userData = source.dataDir, map = importedProfiles
+        var failed: [String] = [], withoutData: [String] = []
         for ext in chosen {
             let profiles = targetProfiles(of: ext)
             if let profiles { CraLog.note("import: extension \(ext.id) for \(profiles.sorted().joined(separator: ", "))") }
-            let ok = await Task.detached(priority: .userInitiated) { () -> Bool in
-                (try? ExtensionStore.importExtension(ext, profiles: profiles)) != nil
+            let data = await Task.detached(priority: .userInitiated) {
+                try? ExtensionStore.importExtension(ext, profiles: profiles, from: userData, map: map)
             }.value
-            if ok { importedExtensionCount += 1 } else { failed.append(ext.name) }
+            if data != nil { importedExtensionCount += 1 } else { failed.append(ext.name) }
+            if data == .failed { withoutData.append(ext.name) }
         }
         if importedExtensionCount > 0 { store.settings.chromeEngine = true }
         categories[i].detail = L10n.plural("%lld extensions", importedExtensionCount)
         categories[i].state = failed.isEmpty ? .done : .failed
         if !failed.isEmpty { failures.append(L10n.tr("Extensions import failed for \(failed.joined(separator: ", "))")) }
+        if !withoutData.isEmpty { failures.append(L10n.tr("Imported without settings and sign-ins: \(withoutData.joined(separator: ", "))")) }
     }
 
     /// Restarting is needed for extensions and for staged passwords and cookies.

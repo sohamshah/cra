@@ -31,11 +31,15 @@ final class WebKitBrowser: CraBrowser, WKNavigationDelegate, WKUIDelegate, WKDow
     private var closed = false
     private var pageClosedItself = false
     private var committed = false
+    /// The address the delegate was told last.
+    private var reportedAddress: String?
     /// Main-frame navigations started, as the engine's bridge counts them (BrowserManager reads a page again on a new one).
     private var starts = 0
     /// The page's own navigation to another app's address asks once per load (decidePolicyFor).
     private var appRedirects = AppLinks.RedirectGuard()
     private var lastStatus = 0
+    /// The page a navigation under way leaves, at the address it has in the back list.
+    private var leaving: String?
     private var lastLoadingState: [Bool] = []
     private var observations: [NSKeyValueObservation] = []
     private var observesPlayingAudio = false
@@ -51,6 +55,9 @@ final class WebKitBrowser: CraBrowser, WKNavigationDelegate, WKUIDelegate, WKDow
     var serviceName = ""
     /// WebKit took the page to its own fullscreen window (Chromium's fullscreen is Cra's window).
     private(set) var isContentFullscreen = false
+    /// A page went on its way into WebKit's own full screen or out of it.
+    static let fullscreenChanged = Notification.Name("CraWebKitFullscreenChanged")
+    var fullscreen: WebKitFullscreenClose.State { webView.map(Self.fullscreenState) ?? .out }
     /// WebKit's own full-screen window while the page is in it: the web view's window once it isn't the tab's (#1651).
     var ownFullscreenWindow: NSWindow? {
         guard let w = webView?.window, w !== containerView.window else { return nil }
@@ -344,8 +351,9 @@ final class WebKitBrowser: CraBrowser, WKNavigationDelegate, WKUIDelegate, WKDow
             },
             web.observe(\.url, options: [.new]) { [weak self] web, _ in
                 MainActor.assumeIsolated {
-                    guard let self, !self.closed, let url = web.url?.absoluteString else { return }
-                    self.delegate?.browser(self, didChangeURL: url)
+                    guard let self, !self.closed, let url = web.url?.absoluteString,
+                          ShownPageAddress.showsNow(url, committed: Self.committedAddress(of: web)) else { return }
+                    self.reportAddress(url)
                 }
             },
             web.observe(\.isLoading, options: [.new]) { [weak self] _, _ in
@@ -373,6 +381,7 @@ final class WebKitBrowser: CraBrowser, WKNavigationDelegate, WKUIDelegate, WKDow
                 MainActor.assumeIsolated {
                     self?.isContentFullscreen = web.fullscreenState != .notInFullscreen
                     self?.updateFullscreenBar(web)
+                    NotificationCenter.default.post(name: Self.fullscreenChanged, object: self)
                 }
             },
         ]
@@ -390,6 +399,18 @@ final class WebKitBrowser: CraBrowser, WKNavigationDelegate, WKUIDelegate, WKDow
             return super.observeValue(forKeyPath: keyPath, of: object, change: change, context: context)
         }
         MainActor.assumeIsolated { setPlaying((web.value(forKey: "_isPlayingAudio") as? Bool) ?? false) }
+    }
+
+    /// The address of the page that is in the view. `url` is the next page's from the moment it is asked for.
+    @MainActor
+    private static func committedAddress(of web: WKWebView) -> String? {
+        guard web.responds(to: NSSelectorFromString("_committedURL")) else { return nil }
+        return (web.value(forKey: "_committedURL") as? URL)?.absoluteString
+    }
+
+    private func reportAddress(_ url: String) {
+        reportedAddress = url
+        delegate?.browser(self, didChangeURL: url)
     }
 
     // MARK: State
@@ -542,7 +563,7 @@ final class WebKitBrowser: CraBrowser, WKNavigationDelegate, WKUIDelegate, WKDow
         let s = url.absoluteString
         let mods = action.modifierFlags
         // ⌘-click and middle-click: a new tab, in the background unless ⇧ is down too (Chrome).
-        if mods.contains(.command) || action.buttonNumber == 2 {
+        if mods.contains(.command) || WebKitMouseButton.isMiddle(action.buttonNumber) {
             openLinkTab(s, inBackground: !mods.contains(.shift))
             return decisionHandler(.cancel, preferences)
         }
@@ -579,13 +600,23 @@ final class WebKitBrowser: CraBrowser, WKNavigationDelegate, WKUIDelegate, WKDow
 
     func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
         starts += 1
+        leaving = webView.backForwardList.currentItem?.url.absoluteString
         failedURL = nil
         setCommitted(false)
     }
 
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
         appRedirects.pageLoaded()
+        // Not told while it was on its way (ShownPageAddress), and before anything says whose page this is.
+        if !closed, let url = webView.url?.absoluteString, url != reportedAddress { reportAddress(url) }
         setCommitted(true)
+        // The page left is in neither list: its script put this one in its place (location.replace, a refresh at once).
+        let list = webView.backForwardList
+        if let from = leaving, from != webView.url?.absoluteString,
+           !(list.backList + list.forwardList).contains(where: { $0.url.absoluteString == from }) {
+            delegate?.browser?(self, pageSentOnFromURL: from)
+        }
+        leaving = nil
         // The new page took every frame's link with it, whether or not their scripts' pagehide got here.
         if let url = hover.pageCommitted() { delegate?.browser(self, didChangeStatusMessage: url) }
     }
@@ -639,7 +670,7 @@ final class WebKitBrowser: CraBrowser, WKNavigationDelegate, WKUIDelegate, WKDow
     /// ⌥⌘-click with Settings ▸ Links' "⌥⌘-click opens a Little Window" on: a Little Window, as in a Chromium tab
     /// (#373). WebKit hands over the click's own keys, so it is just now.
     private func opensLittleWindow(_ action: WKNavigationAction) -> Bool {
-        guard action.navigationType == .linkActivated, action.buttonNumber != 2, let url = action.request.url?.absoluteString
+        guard action.navigationType == .linkActivated, !WebKitMouseButton.isMiddle(action.buttonNumber), let url = action.request.url?.absoluteString
         else { return false }
         return delegate?.browser?(self, opensLittleWindowForURL: url, clickModifiers: UInt(action.modifierFlags.rawValue), clickAge: 0) == true
     }
@@ -647,7 +678,7 @@ final class WebKitBrowser: CraBrowser, WKNavigationDelegate, WKUIDelegate, WKDow
     /// Option-click on a link (Arc) or ⌘⌥-click (Chromium): a pane beside this page, as in a
     /// Chromium tab (#298). Not where the delegate has no split (a Little Window).
     private func opensSplit(_ action: WKNavigationAction) -> Bool {
-        guard action.navigationType == .linkActivated, action.buttonNumber != 2, let url = action.request.url?.absoluteString,
+        guard action.navigationType == .linkActivated, !WebKitMouseButton.isMiddle(action.buttonNumber), let url = action.request.url?.absoluteString,
               LinkSplitClick.opensSplit(url, modifiers: action.modifierFlags.rawValue),
               delegate?.responds(to: #selector(CraBrowserDelegate.browser(_:requestsSplitPaneWithURL:))) == true else { return false }
         delegate?.browser?(self, requestsSplitPaneWithURL: url)
@@ -666,7 +697,7 @@ final class WebKitBrowser: CraBrowser, WKNavigationDelegate, WKUIDelegate, WKDow
         if action.navigationType == .linkActivated {
             if opensLittleWindow(action) || opensSplit(action) { return nil }
             let mods = action.modifierFlags
-            if mods.contains(.command) || action.buttonNumber == 2 {
+            if mods.contains(.command) || WebKitMouseButton.isMiddle(action.buttonNumber) {
                 openLinkTab(url, inBackground: !mods.contains(.shift))
             } else if delegate?.browser?(self, opensPeekForURL: url, shiftClick: mods.contains(.shift), newTab: true) != true {
                 openLinkTab(url, inBackground: false)
@@ -887,14 +918,7 @@ final class WebKitBrowser: CraBrowser, WKNavigationDelegate, WKUIDelegate, WKDow
             CraLog.note("WebKit Picture in Picture: \(action) (WebKit: can toggle \(Self.flag(web, "_canTogglePictureInPicture")), active \(Self.flag(web, "_isPictureInPictureActive")))")
             switch action {
             case .toggle: Self.togglePictureInPicture(web)
-            case .page:
-                runPictureInPicture("""
-                (() => { if (document.pictureInPictureElement) return;
-                  const area = v => { const r = v.getBoundingClientRect(); return r.width * r.height; };
-                  const v = [...document.querySelectorAll('video')].filter(v => v.readyState >= 1)
-                    .sort((a, b) => ((b.paused ? 0 : 1) - (a.paused ? 0 : 1)) || (area(b) - area(a)))[0];
-                  v?.requestPictureInPicture().catch(() => {}); })()
-                """)
+            case .page: runPictureInPicture(PictureInPictureRequest.script(engine: .webKit, automatic: automatic, request: true))
             case .exit: Self.endPictureInPicture(web)
             case .none: break
             }
@@ -1026,8 +1050,23 @@ final class WebKitBrowser: CraBrowser, WKNavigationDelegate, WKUIDelegate, WKDow
         const v = document.pictureInPictureElement;
         if (v && e.target === v && (ev === 'play' || ev === 'pause')) post({ t: 'pipPlaying', on: ev === 'play' });
       }, true);
-      addEventListener('enterpictureinpicture', e => post({ t: 'pip', on: true, playing: !e.target.paused }), true);
-      addEventListener('leavepictureinpicture', () => post({ t: 'pip', on: false }), true);
+      // A detached video's leave never reaches the window. If the player also releases its source,
+      // WebKit can report only the move back inline. Stop listening before the next episode (#2210).
+      let pipEvents;
+      addEventListener('enterpictureinpicture', ({ target: pip }) => {
+        pipEvents?.abort();
+        const events = new AbortController();
+        pipEvents = events;
+        const leave = () => {
+          events.abort();
+          post({ t: 'pip', on: false });
+        };
+        pip.addEventListener('leavepictureinpicture', leave, { signal: events.signal });
+        pip.addEventListener('webkitpresentationmodechanged', () => {
+          if (\(PictureInPictureRequest.webKitReleasedVideo)) leave();
+        }, { signal: events.signal });
+        post({ t: 'pip', on: true, playing: !pip.paused });
+      }, true);
       {
         // Every frame reports the link under the pointer in it, as Chromium's frames do; `f` names the frame, whose ""
         // clears only its own link (FrameLinkHover), and `top` says whether it is the top one, where a ⇧-click peeks.

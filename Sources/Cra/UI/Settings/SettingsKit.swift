@@ -242,9 +242,13 @@ struct SettingsHeader: View {
 /// 11 pt secondary note under a card.
 struct SettingsFootnote: View {
     let text: String
-    init(_ text: String) { self.text = text }
+    private let isError: Bool
+    init(_ text: String) { self.text = text; isError = false }
+    /// Something that went wrong, in red. A colour put on from outside only tints the grey a footnote has, which left the
+    /// red at 2 : 1 in Dark.
+    init(error text: String) { self.text = text; isError = true }
     var body: some View {
-        Text(L10n.lookup(text)).font(.system(size: 11)).foregroundStyle(.settingsMuted)
+        Text(L10n.lookup(text)).font(.system(size: 11)).foregroundStyle(isError ? AnyShapeStyle(Color.settingsProblem) : AnyShapeStyle(.settingsMuted))
             .padding(.leading, SettingsMetrics.cardRowInset)
             .padding(.top, 6)
             .fixedSize(horizontal: false, vertical: true)

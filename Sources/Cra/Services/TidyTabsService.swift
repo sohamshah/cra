@@ -345,7 +345,7 @@ extension TidyTabsService {
             bySite[site, default: []].append(id)
         }
         return TidyTabsModel.Answer(request: request, proposals: order.map {
-            TidyTabs.Proposal(name: $0.replacingOccurrences(of: "www.", with: ""), tabs: bySite[$0] ?? [])
+            TidyTabs.Proposal(name: WebHost.withoutWWW($0), tabs: bySite[$0] ?? [])
         })
     }
 }

@@ -189,4 +189,98 @@ struct LiveFolderTextTests {
         #expect(saved.contains("Sign back in to GitHub."))
         #expect(try JSONDecoder().decode(LiveFolderPluginConfiguration.self, from: Data(saved.utf8)) == plugin)
     }
+
+    @Test(.bug("https://github.com/crabrowser/cra/discussions/240"))
+    func untitledDocumentItemsLocalizeWithoutTranslatingRealDocumentTitles() throws {
+        let blank = LiveFolderPluginItem(id: "blank", url: "https://docs.google.com/document/d/abc1234567/edit", title: "")
+        let spaces = LiveFolderPluginItem(id: "spaces", url: "https://app.notion.com/p/0a1b2c3d000040008000000000000001", title: "  \n\t ")
+        let settings = LiveFolderPluginItem(id: "settings", url: "https://docs.google.com/document/d/def1234567/edit", title: "Settings")
+        let history = LiveFolderPluginItem(id: "history", url: "https://docs.google.com/document/d/ghi1234567/edit", title: "History")
+        let today = LiveFolderPluginItem(id: "today", url: "https://docs.google.com/document/d/jkl1234567/edit", title: "Today")
+        let padded = LiveFolderPluginItem(id: "padded", url: "https://docs.google.com/document/d/mno1234567/edit", title: "  Settings  ")
+        let literalUntitled = LiveFolderPluginItem(id: "lit", url: "https://docs.google.com/document/d/pqr1234567/edit", title: "Untitled")
+
+        var plugin = LiveFolderPluginConfiguration(id: "cra.documents", settings: [:], filters: ["docs", "notion"], sessionOrigins: [])
+        plugin.snapshot = LiveFolderPluginSnapshot(items: [blank, spaces, settings, history, today, padded, literalUntitled])
+        try plugin.snapshot?.validate()
+
+        var badAction = LiveFolderPluginSnapshot(items: [], actions: [.init(title: "", url: "https://accounts.google.com/ServiceLogin")])
+        badAction.warning = nil
+        #expect(throws: LiveFolderPluginError.self) { try badAction.validate() }
+
+        #expect(plugin.localized.snapshot?.items.map(\.title) == ["Untitled", "Untitled", "Settings", "History", "Today", "  Settings  ", "Untitled"])
+
+        for (language, expectedUntitled) in [("zh-Hans", "无标题"), ("zh-Hant", "未命名")] {
+            let folder = URL(fileURLWithPath: #filePath).appendingPathComponent("../../../../../resources/l10n").standardized
+            let loaded = L10nCatalog.load(language: language, from: folder)
+            try #require(loaded.language == language)
+            L10n.using(loaded) {
+                #expect(plugin.localized.snapshot?.items.map(\.title)
+                        == [expectedUntitled, expectedUntitled, "Settings", "History", "Today", "  Settings  ", "Untitled"])
+
+                var blankTab = SidebarItem.tab(blank.url, title: "", parent: nil)
+                var bt = TabData(url: blank.url, title: "")
+                bt.liveItemURL = blank.url
+                blankTab.data = .tab(bt)
+                #expect(blankTab.displayTitle == expectedUntitled)
+
+                var spacedTab = SidebarItem.tab(spaces.url, title: "   ", parent: nil)
+                var st = TabData(url: spaces.url, title: "   ")
+                st.liveItemURL = spaces.url
+                spacedTab.data = .tab(st)
+                #expect(spacedTab.displayTitle == expectedUntitled)
+
+                var realTab = SidebarItem.tab(settings.url, title: "Settings", parent: nil)
+                var rt = TabData(url: settings.url, title: "Settings")
+                rt.liveItemURL = settings.url
+                realTab.data = .tab(rt)
+                #expect(realTab.displayTitle == "Settings")
+
+                var renamedTab = blankTab
+                renamedTab.title = "Custom Name"
+                #expect(renamedTab.displayTitle == "Custom Name")
+
+                var awayTab = blankTab
+                var at = awayTab.tab!
+                at.url = "https://example.com/page"
+                awayTab.data = .tab(at)
+                #expect(awayTab.displayTitle == "example.com")
+
+                let normalTab = SidebarItem.tab("https://example.com/page", title: "", parent: nil)
+                #expect(normalTab.displayTitle == "example.com")
+            }
+        }
+
+        let encoded = try JSONEncoder().encode(plugin)
+        let decoded = try JSONDecoder().decode(LiveFolderPluginConfiguration.self, from: encoded)
+        #expect(decoded.snapshot?.items.first?.title == "")
+    }
+
+    /// The iPhone's Spaces name the Mac's rows themselves: an untitled document there reads as on the Mac, not as its
+    /// site's host.
+    @Test(.bug("https://github.com/crabrowser/cra/discussions/240"))
+    func anUntitledDocumentReadsTheSameOnTheIPhone() throws {
+        var document = SidebarDocument.fresh()
+        let container = document.spaces[0].pinnedContainerID
+        func row(_ url: String, title: String, live: String?) -> SidebarItem {
+            var item = SidebarItem.tab(url, title: title, parent: container)
+            var tab = TabData(url: url, title: title)
+            tab.liveItemURL = live
+            item.data = .tab(tab)
+            return item
+        }
+        let doc = "https://docs.google.com/document/d/abc1234567/edit"
+        let rows = [row(doc, title: "", live: doc), row(doc, title: "Settings", live: doc),
+                    row("https://example.com/page", title: "", live: doc), row("https://example.com/page", title: "", live: nil)]
+        document.items += rows
+        document.items[try #require(document.items.firstIndex { $0.id == container })].children = rows.map(\.id)
+        let folder = URL(fileURLWithPath: #filePath).appendingPathComponent("../../../../../resources/l10n").standardized
+        for (catalog, untitled) in [(L10nCatalog.load(language: "zh-Hans", from: folder), "无标题"), (L10nCatalog.load(language: "fr", from: folder), "Sans titre")] {
+            L10n.using(catalog) {
+                let expected = [untitled, "Settings", "example.com", "example.com"]
+                #expect(MobileSpaces.spaces(in: document)[0].rows.map(\.title) == expected)
+                #expect(rows.map(\.displayTitle) == expected, "and the Mac's rows agree")
+            }
+        }
+    }
 }

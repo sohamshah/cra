@@ -67,12 +67,21 @@ public enum Scriptlets {
     public static func isTrusted(source address: String) -> Bool {
         if address.isEmpty { return true }  // My filters
         guard let url = URL(string: address), url.scheme == "https", let host = url.host?.lowercased() else { return false }
-        if host == "ublockorigin.github.io" { return url.path.hasPrefix("/uAssets/") || url.path.hasPrefix("/uAssetsCDN/") }
-        if host == "ublockorigin.pages.dev" { return true }
-        if host == "raw.githubusercontent.com" || host == "cdn.jsdelivr.net" {
-            return url.path.lowercased().contains("/ublockorigin/uassets")
+        // The owner and repository are read from their own places in the path: anyone can name a folder "uBlockOrigin/uAssets".
+        let written = url.path(percentEncoded: true).lowercased()
+        let path = written.split(separator: "/", omittingEmptySubsequences: false).dropFirst().map(String.init)
+        guard !written.contains("%2e"), !written.contains("%2f"), !written.contains("%5c"), !written.contains("\\"),
+              !path.contains("."), !path.contains("..") else { return false }
+        let repositories: Set = ["uassets", "uassetscdn"]
+        switch host {
+        case "ublockorigin.github.io": return path.count > 1 && repositories.contains(path[0])
+        case "ublockorigin.pages.dev": return true
+        case "raw.githubusercontent.com": return path.count > 2 && path[0] == "ublockorigin" && repositories.contains(path[1])
+        case "cdn.jsdelivr.net":
+            return path.count > 3 && path[0] == "gh" && path[1] == "ublockorigin"
+                && repositories.contains(String(path[2].prefix { $0 != "@" }))
+        default: return false
         }
-        return false
     }
 
     public struct Rule: Equatable, Sendable {
@@ -654,6 +663,16 @@ public struct ScriptletTable: Equatable, Sendable {
         Self.appendJSONStringBytes(x, to: &out)
         out.append(UInt8(ascii: "}"))
         return String(decoding: out, as: UTF8.self)
+    }
+
+    /// `kept`, a table `json(paused:)` wrote, for these paused hosts instead; nil when it is no table.
+    /// Its other keys come before `,"p":` and after it as they are: a quote inside one is escaped, so neither
+    /// marker can stand in one.
+    public static func json(_ kept: String, paused: [String]) -> String? {
+        guard let start = kept.range(of: #","p":["#), let end = kept.range(of: #"],"r":""#, range: kept.index(before: start.upperBound)..<kept.endIndex) else { return nil }
+        var hosts: [UInt8] = []
+        appendJSONStringArray(paused, to: &hosts)
+        return kept.replacingCharacters(in: kept.index(before: start.upperBound)..<kept.index(after: end.lowerBound), with: String(decoding: hosts, as: UTF8.self))
     }
 
     private static let hexDigits: [UInt8] = Array("0123456789abcdef".utf8)

@@ -1,4 +1,4 @@
-import CraCore
+@testable import CraCore
 import Foundation
 import Testing
 
@@ -243,6 +243,13 @@ struct MCPReplTests {
         #expect(MCPReplJSON.parseIPCFrame(overLine) == nil)
     }
 
+    @Test func screenshotSlashesCountOnceInTheReply() {
+        let data = String(repeating: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/", count: 8_125)
+        let image = ["type": "image", "mimeType": "image/jpeg", "data": data]
+        #expect(MCPReplJSON.fitsEnvelopeLimits(result: ["content": [image, image], "isError": false]))
+        #expect(!MCPReplJSON.fitsEnvelopeLimits(result: ["content": [image, image, image], "isError": false]))
+    }
+
     @Test func envelopeLimitsAccountForWorstCaseRequestIDAndContentCap() throws {
         // Normal result fits.
         let small: [String: Any] = ["content": [["type": "text", "text": "ok"]], "isError": false]
@@ -271,8 +278,8 @@ struct MCPReplTests {
             "isError": false,
             "structuredContent": ["blob": ""],
         ]
-        let shortEnvelope = try JSONSerialization.data(withJSONObject: MCPProtocol.result(id: 1, value: baselineResult), options: [.sortedKeys])
-        let worstEnvelope = try JSONSerialization.data(withJSONObject: MCPProtocol.result(id: MCPReplLimits.worstCaseRequestIDPlaceholder, value: baselineResult), options: [.sortedKeys])
+        let shortEnvelope = try MCPProtocol.encodeReply(MCPProtocol.result(id: 1, value: baselineResult))
+        let worstEnvelope = try MCPProtocol.encodeReply(MCPProtocol.result(id: MCPReplLimits.worstCaseRequestIDPlaceholder, value: baselineResult))
         let idDelta = worstEnvelope.count - shortEnvelope.count
         #expect(idDelta > 1_500)
 
@@ -284,7 +291,7 @@ struct MCPReplTests {
             "isError": false,
             "structuredContent": ["blob": borderlineBlob],
         ]
-        let encodedWithShort = try JSONSerialization.data(withJSONObject: MCPProtocol.result(id: 1, value: borderlineResult), options: [.sortedKeys])
+        let encodedWithShort = try MCPProtocol.encodeReply(MCPProtocol.result(id: 1, value: borderlineResult))
         #expect(encodedWithShort.count <= MCPProtocol.messageLimit)
         #expect(!MCPReplJSON.fitsEnvelopeLimits(result: borderlineResult))
 
@@ -1351,9 +1358,8 @@ struct MCPReplTests {
             probeContent.removeLast()
             var singleProbe = probeResult
             singleProbe["content"] = probeContent
-            let baselineBytes = try JSONSerialization.data(
-                withJSONObject: MCPProtocol.result(id: MCPReplLimits.worstCaseRequestIDPlaceholder, value: singleProbe),
-                options: [.sortedKeys]
+            let baselineBytes = try MCPProtocol.encodeReply(
+                MCPProtocol.result(id: MCPReplLimits.worstCaseRequestIDPlaceholder, value: singleProbe)
             ).count
             // Pick img1 so [img1] alone fits with ~30 bytes of headroom, but adding img2's omission entry exceeds 1 MiB.
             let tightLength = 4 + (MCPProtocol.messageLimit - baselineBytes) - 30

@@ -98,7 +98,19 @@ go), at most 5, newest first. Then, by the setting:
 - `body`: `exception`, `termination`, `asi`, `ktriageinfo`, `faultingThread`, `threads` (id, name,
   queue, triggered, frames; no registers), `lastExceptionBacktrace`, `usedImages` (name, uuid,
   base, size, arch, bundle id and version; no path), `legacyInfo`, `sharedCache`, `bundleInfo`,
-  `cpuType`, `translated`, `procName`, `procRole`, `modelCode`, `osVersion`, `uptime`.
+  `cpuType`, `translated`, `procName`, `procRole`, `modelCode`, `osVersion`, `uptime`, and one thing
+  macOS's report doesn't have, `craMemory` (Victor, 29 Dec 2026): how much memory Cra was using.
+
+| `craMemory` | Example | Notes |
+|---|---|---|
+| `craMB` | `412` | Cra itself. |
+| `pagesMB`, `gpuMB`, `utilityMB` | `1830` | Its page, GPU and other helpers, each kind added up. Left out when there were none. |
+| `secondsBefore` | `41` | How long before the crash that was. |
+
+The numbers are the last ones the performance recorder wrote in the session that crashed
+(`Perf/blackbox.previous.json`; CraCore's `CrashMemory`). There is no `craMemory` when performance recording is
+off, when Cra crashed before the recorder's first write (about a minute after launch), or when the file is from
+another session or from after the crash.
 
 When AppKit stops Cra on an Objective-C exception, Cra ends the app itself with the exception's
 name, reason and the frames it was thrown from (image name + offset, no paths) as the termination

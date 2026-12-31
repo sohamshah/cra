@@ -258,7 +258,7 @@ public enum MCPReplJSON {
         }
         let envelope = MCPProtocol.result(id: MCPReplLimits.worstCaseRequestIDPlaceholder, value: result)
         guard JSONSerialization.isValidJSONObject(envelope),
-              let encoded = try? JSONSerialization.data(withJSONObject: envelope, options: [.sortedKeys]) else {
+              let encoded = try? MCPProtocol.encodeReply(envelope) else {
             return false
         }
         return encoded.count <= MCPProtocol.messageLimit

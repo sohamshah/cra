@@ -50,6 +50,9 @@ final class PermissionPromptView: NSView {
 
     required init?(coder: NSCoder) { fatalError() }
 
+    /// The prompt is on screen from `time`: Allow's wait starts.
+    func shown(at time: TimeInterval) { buttons.forEach { $0.shown(at: time) } }
+
     private var textHeight: CGFloat { ceil(question.fittingSize.height) }
 
     override var fittingSize: NSSize {
@@ -89,11 +92,14 @@ final class PermissionPromptView: NSView {
         let title: String
         let prominent: Bool
         private let label = NSTextField(labelWithString: "")
+        /// Allow's wait; nil for Not Now, which answers at once.
+        private var acceptDelay: PromptAcceptDelay?
         private var pressed = false { didSet { needsDisplay = true } }
 
         init(title: String, prominent: Bool) {
             self.title = title
             self.prominent = prominent
+            acceptDelay = prominent ? PromptAcceptDelay() : nil
             super.init(frame: .zero)
             label.stringValue = title
             label.font = .heading(13, .semibold)
@@ -106,6 +112,8 @@ final class PermissionPromptView: NSView {
         }
 
         required init?(coder: NSCoder) { fatalError() }
+
+        func shown(at time: TimeInterval) { acceptDelay?.shown(at: time) }
 
         override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
@@ -139,13 +147,19 @@ final class PermissionPromptView: NSView {
             NSBezierPath(rect: box).stroke()
         }
 
-        override func mouseDown(with event: NSEvent) { pressed = true }
+        override func mouseDown(with event: NSEvent) { pressed = acceptDelay?.pressBegan(at: event.timestamp) ?? true }
 
         override func mouseUp(with event: NSEvent) {
             pressed = false
-            if bounds.contains(convert(event.locationInWindow, from: nil)) { action() }
+            let counts = acceptDelay?.pressEnded() ?? true
+            if counts, bounds.contains(convert(event.locationInWindow, from: nil)) { action() }
         }
 
-        override func accessibilityPerformPress() -> Bool { action(); return true }
+        override func accessibilityPerformPress() -> Bool {
+            acceptDelay?.pressBegan(at: ProcessInfo.processInfo.systemUptime)
+            guard acceptDelay?.pressEnded() ?? true else { return false }
+            action()
+            return true
+        }
     }
 }

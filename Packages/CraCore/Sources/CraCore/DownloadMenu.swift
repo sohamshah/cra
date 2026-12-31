@@ -8,7 +8,7 @@ import Foundation
 /// ("Paused") but no item that pauses one.
 public enum DownloadMenu {
     public enum Action: Equatable, Sendable {
-        case open, copy, showInFinder, pause, resume, cancel, hide, moveToTrash
+        case open, copy, showInFinder, pause, resume, cancel, keep, discard, hide, moveToTrash
     }
 
     /// The kinds Arc names a file by (ARCFoundationBase's URL+DownloadDestination), tested in
@@ -34,13 +34,15 @@ public enum DownloadMenu {
 
     /// The menu's groups, a separator between two. A finished file can be opened, copied, shown,
     /// hidden from the list or trashed; a running or paused one shown (once its file exists),
-    /// paused or resumed and cancelled; a failed or cancelled one only hidden.
+    /// paused or resumed and cancelled; a held one kept or discarded (#3051); a failed or cancelled one only hidden.
     public static func sections(for row: DownloadList.Listed, fileExists: (String) -> Bool) -> [[Action]] {
         switch row {
         case .finished(let e):
             guard fileExists(e.path) else { return [[.hide]] }
             return [[.open, .copy, .showInFinder], [.hide, .moveToTrash]]
         case .live(let l):
+            // Never Show in Finder: a file at its path is another one, its own still has a temporary name.
+            if case .held(let hold) = l.row { return [hold.menuAnswers.map(\.menuAction)] }
             guard l.running else { return [[.hide]] }
             let show: [[Action]] = !l.path.isEmpty && fileExists(l.path) ? [[.showInFinder]] : []
             return show + [[l.paused ? .resume : .pause, .cancel]]
@@ -56,6 +58,8 @@ public enum DownloadMenu {
         case .pause: return L10n.tr("Pause Download")
         case .resume: return L10n.tr("Resume Download")
         case .cancel: return L10n.tr("Cancel Download")
+        case .keep: return L10n.tr("Keep Download")
+        case .discard: return L10n.tr("Discard Download")
         case .hide: return L10n.tr("Hide from Cra")
         case .moveToTrash: return L10n.tr("Move to Trash")
         }

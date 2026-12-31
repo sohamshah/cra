@@ -13,7 +13,7 @@ xcrun swiftc -swift-version 5 -emit-module -emit-object -parse-as-library -modul
 xcrun swiftc -swift-version 5 -parse-as-library ${CRA_TEST_SWIFTC_FLAGS:-} \
   "${CRACORE[@]}" -I "$TEST_DIR" \
   "$TEST_DIR/CraEngine.o" \
-  Sources/Cra/Services/MCPTransfers.swift \
+  Sources/Cra/Services/MCPTransfers.swift Sources/Cra/Services/CraDownloadHold.swift \
   Tests/MCPTransfersSupport/AppServices.swift \
   Tests/MCPTransfersTests.swift \
   -o "$TEST_DIR/mcp-transfers-tests"

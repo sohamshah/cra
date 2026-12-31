@@ -164,6 +164,21 @@ struct MCPAgentAidsTests {
         #expect(MCPFieldValue.normalized(type: "date", value: "") == "")
     }
 
+    /// Meta's post scheduler set the right hour, and page_fill still reported a failure (yooness on #2939).
+    @Test(.bug("https://github.com/crabrowser/cra/issues/2939"))
+    func aNumberFieldHoldsItsNumberHoweverThePageWritesIt() {
+        func holds(_ wanted: String, _ value: String, now: String? = nil, text: String? = nil) -> Bool {
+            MCPFieldValue.spinHolds(wanted, value: value, valueNow: now, valueText: text)
+        }
+        #expect(holds("9", "9") && holds("9", "09") && holds("09", "9") && holds("0", "00"))
+        #expect(holds("9", "", now: "9") && holds("09", "", now: "9"), "the text is emptied, the number is said")
+        #expect(holds("pm", "", now: "1", text: "PM"))
+        #expect(!holds("9", "10") && !holds("9", "", now: "10") && !holds("9", ""))
+        #expect(!holds("9", "10", now: "9"), "the text people see decides")
+        #expect(!holds("", "09", now: "9") && holds("", ""), "clearing it is not the same as a number left in it")
+        #expect(!holds("nine", "", now: "9") && !holds("pm", "AM", text: "PM"))
+    }
+
     @Test func rangeAcceptsOnlyFiniteHTMLDecimals() {
         for valid in ["0", "-3", "42.5", ".5", "-.5", "1e2", "1E-2", "1e+2", ".5e2", "00042", "-0", "1e-400", "1.7976931348623157e+308"] {
             #expect(MCPFieldValue.normalized(type: "range", value: valid) == valid, "expected \(valid.debugDescription) to be accepted")
@@ -191,6 +206,47 @@ struct MCPAgentAidsTests {
         #expect(MCPSiteNotes.site("localhost:3000") == "localhost:3000")
         for bad in ["../../etc/passwd", "file:///etc/hosts", "a/b", "", "chrome://settings", "exa mple.com"] { #expect(MCPSiteNotes.site(bad) == nil) }
         #expect(MCPSiteNotes.fileName("127.0.0.1:8792") == "127.0.0.1_8792.md")
+    }
+
+    @Test func siteKeysRejectNonHostCharsAndInvalidPorts() {
+        for bad in [
+            // Bare userinfo, schemes, query, fragment, paths, percent-encoding.
+            "alice@example.com", "user:pass@example.com", "mailto:a@b.com",
+            "example.com?a=1", "example.com:3000?a=1",
+            "example.com#frag", "example.com:3000#frag",
+            "example.com/path", "example.com:3000/p", "example.com\\path", "//example.com",
+            "example.com%2f", "example.com%2e", "a%2eb.com",
+            "http:example.com", "javascript:alert(1)", "foo?https://evil.com", "foo@https://evil.com", "example.com:80/",
+            // Internal whitespace, control chars, invisible format chars, non-ASCII digits.
+            "example.com\n", "example.com\r", "exa\tmple.com",
+            "exa\u{00AD}mple.com", "exa\u{200B}mple.com", "exa\u{00A0}mple.com",
+            "exa\u{FEFF}mple.com", "exa\u{202E}mple.com", "example.com\0",
+            "²example.com", "١٢٣.com",
+            // Empty, malformed, or out-of-range ports.
+            "example.com:", ":8080", "example.com:abc", "example.com:0",
+            "example.com:65536", "example.com:99999", "example.com:80:80",
+            "https://example.com:0/x", "https://example.com:65536/x", "http://127.0.0.1:99999/x",
+            // IPv6 literals remain unsupported.
+            "[::1]", "[::1]:8080", "::1", "https://[::1]:8080/x",
+        ] {
+            #expect(MCPSiteNotes.site(bad) == nil, "expected \(bad.debugDescription) to be rejected")
+        }
+
+        // Valid bare hosts, ports, and full http(s) URLs.
+        #expect(MCPSiteNotes.site("example.com") == "example.com")
+        #expect(MCPSiteNotes.site("  example.com  ") == "example.com")
+        #expect(MCPSiteNotes.site("Mail.Google.com:443") == "mail.google.com")
+        #expect(MCPSiteNotes.site("example.com:80") == "example.com:80")
+        #expect(MCPSiteNotes.site("example.com:1") == "example.com:1")
+        #expect(MCPSiteNotes.site("example.com:65535") == "example.com:65535")
+        #expect(MCPSiteNotes.site("localhost") == "localhost")
+        #expect(MCPSiteNotes.site("localhost:3000") == "localhost:3000")
+        #expect(MCPSiteNotes.site("127.0.0.1:8792") == "127.0.0.1:8792")
+        #expect(MCPSiteNotes.site("https://example.com/path?a=1#frag") == "example.com")
+        #expect(MCPSiteNotes.site("http://example.com:443/x") == "example.com")
+        #expect(MCPSiteNotes.site("https://example.com:80/x") == "example.com:80")
+        #expect(MCPSiteNotes.site("https://example.com:65535/x") == "example.com:65535")
+        #expect(MCPSiteNotes.site("https://xn--mnchen-3ya.de/path") == "münchen.de")
     }
 
     @Test func siteNotesWriteClassificationAndCrossOriginRefusal() {

@@ -46,6 +46,8 @@ public enum DownloadList {
         public var cancelled = false
         /// Paused from its menu (#272): still in progress for Chromium, so quitting would cancel it.
         public var paused = false
+        /// Chromium has all its bytes and waits for Keep or Discard (#3051).
+        public var hold: DownloadHold?
         /// When Chromium last reported on it.
         public var updated: Date
         /// When it last received bytes (Chromium reports a stalled one again and again, unchanged).
@@ -70,12 +72,20 @@ public enum DownloadList {
             moved = updated
         }
 
-        /// Still in progress, paused or not.
-        public var running: Bool { !failed && !cancelled }
+        /// Still in progress, paused or not. A held one isn't: nothing more happens until it is answered.
+        public var running: Bool { !failed && !cancelled && hold == nil }
         public var row: DownloadRow.State {
-            failed ? .failed : cancelled ? .cancelled : paused ? .paused
+            if let hold, !failed, !cancelled { return .held(hold) }
+            return failed ? .failed : cancelled ? .cancelled : paused ? .paused
                 : .downloading(received: received, total: total, bytesPerSecond: bytesPerSecond)
         }
+    }
+
+    /// Why an automatic update restart waits: it would cancel a download in progress, and drop a held file nobody has
+    /// answered, maybe while no one is at the Mac. Quitting yourself doesn't ask about a held one (#3051).
+    public static func updateBlocker(_ live: [Live]) -> String? {
+        if live.contains(where: \.running) { return "a download is in progress" }
+        return live.contains { $0.hold != nil && !$0.failed && !$0.cancelled } ? "a download waits for Keep or Discard" : nil
     }
 
     /// How far the downloads still in progress have got together, 0…1, for the ring on the Library
@@ -136,6 +146,11 @@ public enum DownloadList {
             return false
         }
 
+        public var live: Live? {
+            if case .live(let l) = self { return l }
+            return nil
+        }
+
         public var id: String {
             switch self {
             case .finished(let e): return e.id.uuidString
@@ -172,6 +187,12 @@ public enum DownloadList {
         return entries.filter { newest[$0.path]?.id == $0.id }
     }
 
+    /// The finished downloads left once `range` of the download history in `profile`'s folder is deleted (Chrome's
+    /// Delete browsing data). One saved before Cra kept profiles goes with any of them.
+    public static func kept(_ entries: [Entry], clearing range: BrowsingDataClear.Range, profile: String) -> [Entry] {
+        entries.filter { !range.contains($0.date) || ($0.profile ?? profile) != profile }
+    }
+
     /// What downloads.json keeps: never an incognito download (#899).
     public static func saved(_ entries: [Entry]) -> [Entry] { entries.filter { !$0.incognito } }
 
@@ -204,10 +225,20 @@ public enum DownloadList {
     /// people go to look for it.
     public static func library(entries: [Entry], live: [Live], query: String, incognito: Bool = false,
                                fileExists: (String) -> Bool) -> [Listed] {
-        let needle = query.lowercased().trimmingCharacters(in: .whitespaces)
         let finished = newestPerPath(entries).filter { $0.incognito == incognito && fileExists($0.path) }.map(Listed.finished)
         let running = live.filter { $0.incognito == incognito }.map(Listed.live)
         let all = (finished + running).sorted { $0.date > $1.date }
-        return needle.isEmpty ? all : all.filter { $0.name.lowercased().contains(needle) }
+        return shown(all, query: query)
+    }
+
+    /// Search the rows already checked for the Library's empty state, without looking up their paths again.
+    public static func shown(_ rows: [Listed], query: String, filter: DownloadFilter = DownloadFilter()) -> [Listed] {
+        let needle = query.lowercased().trimmingCharacters(in: .whitespaces)
+        if needle.isEmpty && filter.isEmpty { return rows }
+        return rows.filter { row in
+            guard needle.isEmpty || row.name.lowercased().contains(needle) else { return false }
+            guard case .finished(let entry) = row else { return filter.isEmpty }
+            return filter.shows(profile: entry.profile ?? "Default")
+        }
     }
 }

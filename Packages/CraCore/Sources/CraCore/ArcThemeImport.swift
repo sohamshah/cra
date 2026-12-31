@@ -4,16 +4,24 @@ import Foundation
 public enum ArcThemeImport {
     /// Arc's blendedGradient → SpaceTheme. An Auto theme (appearanceBased) keeps both halves and
     /// follows macOS; Light and Dark ones (single) keep their one look.
-    public static func theme(from space: [String: Any]) -> SpaceTheme? { theme(from: space, bakesOverlay: false) }
+    public static func theme(from space: [String: Any]) -> SpaceTheme? { theme(from: space, recipe: .current) }
 
-    /// `bakesOverlay`: the overlay baked into two stops, as Cra imported a three-colour space until #1581, so an import
-    /// saved then still finds its Arc space (`pad(for:inSidebar:)`).
-    static func theme(from space: [String: Any], bakesOverlay: Bool) -> SpaceTheme? {
+    /// How the stops come out of Arc's colours. The ones before `current` are kept so an import saved then still finds its
+    /// Arc space (`pad(for:inSidebar:)`).
+    enum Recipe: CaseIterable {
+        case current
+        /// Until #2944: a light see-through theme's bottom stop only 30 % of the way to the second base colour.
+        case nearEnd
+        /// Until #1581: that, and a three-colour space's overlay baked into the two stops.
+        case bakedOverlay
+    }
+
+    static func theme(from space: [String: Any], recipe: Recipe) -> SpaceTheme? {
         guard let info = space["customInfo"] as? [String: Any], let wt = info["windowTheme"] as? [String: Any],
               let bg = wt["background"] as? [String: Any] else { return nil }
         if let ab = bg["appearanceBased"] as? [String: Any] {
-            let light = (ab["light"] as? [String: Any]).flatMap { theme(variant: $0, appearance: "light", windowTheme: wt, bakesOverlay: bakesOverlay) }
-            let dark = (ab["dark"] as? [String: Any]).flatMap { theme(variant: $0, appearance: "dark", windowTheme: wt, bakesOverlay: bakesOverlay) }
+            let light = (ab["light"] as? [String: Any]).flatMap { theme(variant: $0, appearance: "light", windowTheme: wt, recipe: recipe) }
+            let dark = (ab["dark"] as? [String: Any]).flatMap { theme(variant: $0, appearance: "dark", windowTheme: wt, recipe: recipe) }
             if let light, let dark {
                 var t = SpaceTheme(light: light, dark: dark)
                 // One texture for both halves, as Cra keeps it: the light half's, else the dark one's (#1293).
@@ -23,7 +31,7 @@ public enum ArcThemeImport {
             return dark ?? light
         }
         guard let single = (bg["single"] as? [String: Any])?["_0"] as? [String: Any],
-              var t = theme(variant: single, appearance: "auto", windowTheme: wt, bakesOverlay: bakesOverlay) else { return nil }
+              var t = theme(variant: single, appearance: "auto", windowTheme: wt, recipe: recipe) else { return nil }
         // A `single` theme never follows macOS in Arc. Without `contentOverBackgroundAppearance` it
         // takes the side its colours suit (#171).
         if t.followsSystem { t.appearance = t.isDark ? "dark" : "light" }
@@ -60,9 +68,10 @@ public enum ArcThemeImport {
               let containers = (root["sidebar"] as? [String: Any])?["containers"] as? [[String: Any]] else { return nil }
         // A container's `spaces` is Arc's id, value pairs: the values are the dictionaries.
         for space in containers.flatMap({ ($0["spaces"] as? [Any] ?? []).compactMap { $0 as? [String: Any] } }) {
-            // A three-colour space imported before #1581 has its overlay baked into two stops.
-            let matches = [Self.theme(from: space), Self.theme(from: space, bakesOverlay: true)].contains { t in
-                t.map { $0.colors == theme.colors && $0.accent == theme.accent && $0.dark?.colors == theme.dark?.colors } ?? false
+            let matches = Recipe.allCases.contains { recipe in
+                guard let t = Self.theme(from: space, recipe: recipe) else { return false }
+                return t.accent == theme.accent && t.dark?.colors == theme.dark?.colors
+                    && (t.colors == theme.colors || recipe == .current && isRepaired(theme.colors, of: t.colors))
             }
             guard matches, let pad = pad(from: space) else { continue }
             return pad
@@ -70,9 +79,16 @@ public enum ArcThemeImport {
         return nil
     }
 
+    /// Whether `colors` are the stops of the import `fresh` as `SpaceTheme.repairedStops` gives them: the bottom one within its rounding.
+    private static func isRepaired(_ colors: [String], of fresh: [String]) -> Bool {
+        guard colors.count == fresh.count, colors.count > 1, colors[0] == fresh[0], colors.dropFirst(2) == fresh.dropFirst(2),
+              let a = HexColor.components(colors[1]), let b = HexColor.components(fresh[1]) else { return false }
+        return max(abs(a.r - b.r), abs(a.g - b.g), abs(a.b - b.b)) <= 3.5 / 255
+    }
+
     /// One half of `background`: its own `contentOverBackgroundAppearance` wins over `appearance`.
     private static func theme(variant v: [String: Any], appearance: String, windowTheme wt: [String: Any],
-                              bakesOverlay: Bool) -> SpaceTheme? {
+                              recipe: Recipe) -> SpaceTheme? {
         var appearance = appearance
         if let a = v["contentOverBackgroundAppearance"] as? String { appearance = a }
         let vibrant = v["isVibrant"] as? Bool ?? false
@@ -106,7 +122,7 @@ public enum ArcThemeImport {
         // Arc's third colour is the overlay's visible end ([clear, third]), a gradient of its own over the base from the
         // top down (SpaceGradient.overlayOpacity, #1581): it comes over as the theme's third colour, and the base's two
         // stops are what a two-colour theme of the same base makes. Until #1581 it was baked into those two stops.
-        let third = bakesOverlay ? nil : saved.last(where: { comp($0, "alpha") > 0 })
+        let third = recipe == .bakedOverlay ? nil : saved.last(where: { comp($0, "alpha") > 0 })
         let overlays = third == nil ? saved : []
         // Arc blends an overlay gradient onto the base gradient and the wheel
         // mixes the two base colours; bake both into our two stops (fitted to
@@ -131,8 +147,9 @@ public enum ArcThemeImport {
         if vibrant && appearance != "dark" {
             // Fitted to Arc over white and black backdrops: the top stop is the
             // first base colour nudged toward the second and 30% toward white;
-            // the bottom stop is the base colour pulled 30% toward the overlay's
-            // end colour (or the second base colour) and 20% toward white.
+            // the bottom stop is the second base colour, 20% toward white (#2944:
+            // Arc's captures show it whole). Until then it was the first pulled 30%
+            // toward the second, or toward the overlay's end colour before #1581.
             // Opacity ramps 0.45 → 0.59 (see SpacePalette).
             func rgb(_ c: [String: Any]) -> (Double, Double, Double) { (comp(c, "red"), comp(c, "green"), comp(c, "blue")) }
             func mix(_ a: (Double, Double, Double), _ b: (Double, Double, Double), _ t: Double) -> (Double, Double, Double) {
@@ -144,7 +161,7 @@ public enum ArcThemeImport {
             let b0 = rgb(base[0]), b1 = rgb(base[min(1, base.count - 1)])
             let end = overlays.last(where: { comp($0, "alpha") > 0 }).map(rgb) ?? b1
             let white = (1.0, 1.0, 1.0)
-            colors = [hexOf(mix(mix(b0, b1, 0.15), white, 0.30)), hexOf(mix(mix(b0, end, 0.30), white, 0.20))]
+            colors = [hexOf(mix(mix(b0, b1, 0.15), white, 0.30)), hexOf(mix(recipe == .current ? b1 : mix(b0, end, 0.30), white, 0.20))]
         }
         let accent = String(format: "#%02X%02X%02X", Int((comp(base[0], "red") * 255).rounded()),
                             Int((comp(base[0], "green") * 255).rounded()), Int((comp(base[0], "blue") * 255).rounded()))

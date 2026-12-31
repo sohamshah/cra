@@ -1,0 +1,26 @@
+# A script's `set URL of tab` and `make new tab with properties {URL:…}` take a javascript: address only when `execute`
+# does: with View ▸ Developer ▸ Allow JavaScript from Apple Events on (off by default). Such an address runs in the page the
+# tab shows. Refused, the tab keeps its address and its page, and no tab is made. Scripts use raw codes, as in applescript.
+budget rss=700 stalls50=10
+cra://open?url=${PAGE}?n=scripted
+expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
+wait 1
+cra://debug?applescript=tell%20current%20application%20to%20set%20%C2%ABclass%20URL%20%C2%BB%20of%20%C2%ABclass%20acTa%C2%BB%20of%20%C2%ABclass%20WiND%C2%BB%201%20to%20%22javascript%3Avoid%28document.title%3D%27ran-off%27%29%22
+expect-log Cra applescript → error .*Allow JavaScript from Apple Events
+cra://debug?applescript=tell%20current%20application%20to%20set%20%C2%ABclass%20URL%20%C2%BB%20of%20%C2%ABclass%20acTa%C2%BB%20of%20%C2%ABclass%20WiND%C2%BB%201%20to%20%22%20JavaScript%3Avoid%28document.title%3D%27ran-off%27%29%22
+expect-log AppleScript: refused a javascript: address
+cra://debug?applescript=tell%20current%20application%20to%20make%20new%20%C2%ABclass%20tAbB%C2%BB%20at%20end%20of%20every%20%C2%ABclass%20tAbB%C2%BB%20of%20%C2%ABclass%20WiND%C2%BB%201%20with%20properties%20%7B%C2%ABclass%20URL%20%C2%BB%3A%22javascript%3Avoid%28document.title%3D%27ran-off%27%29%22%7D
+wait 1
+cra://debug?applescript=tell%20current%20application%20to%20get%20%22after%20refusal%20%22%20%26%20%C2%ABclass%20URL%20%C2%BB%20of%20%C2%ABclass%20acTa%C2%BB%20of%20%C2%ABclass%20WiND%C2%BB%201%20%26%20%22%20tabs%20%22%20%26%20%28count%20%C2%ABclass%20tAbB%C2%BB%20of%20%C2%ABclass%20WiND%C2%BB%201%29
+expect-log Cra applescript → after refusal http://127\.0\.0\.1:[0-9]+/page\.html\?n=scripted tabs 1$
+cra://debug?cdp=Runtime.evaluate&params={"expression":"'title:'+document.title"}
+expect-log "value":"title:
+reject-log "value":"title:ran-off
+# Any other address opens as before.
+cra://debug?applescript=tell%20current%20application%20to%20set%20%C2%ABclass%20URL%20%C2%BB%20of%20%C2%ABclass%20acTa%C2%BB%20of%20%C2%ABclass%20WiND%C2%BB%201%20to%20%22${PAGE}%3Fn%3Dsecond%22
+until-log cra://debug?applescript=tell%20current%20application%20to%20get%20%22now%20at%20%22%20%26%20%C2%ABclass%20URL%20%C2%BB%20of%20%C2%ABclass%20acTa%C2%BB%20of%20%C2%ABclass%20WiND%C2%BB%201 Cra applescript → now at http://127\.0\.0\.1:[0-9]+/page\.html\?n=second$
+# With the switch on, both ways to run a script in the page work.
+cra://action/allowAppleEventsJavaScript
+cra://debug?applescript=tell%20current%20application%20to%20set%20%C2%ABclass%20URL%20%C2%BB%20of%20%C2%ABclass%20acTa%C2%BB%20of%20%C2%ABclass%20WiND%C2%BB%201%20to%20%22javascript%3Avoid%28document.title%3D%27ran-on%27%29%22
+until-log cra://debug?cdp=Runtime.evaluate&params={"expression":"'on:'+document.title"} "value":"on:ran-on"
+reject-log fault:

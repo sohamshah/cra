@@ -26,6 +26,10 @@ struct SiteControlCenterActions {
     /// Cra's "Clear Site Data" (#853): everything the page's origin keeps, then a reload past the cache.
     var clearSiteData: () -> Void = {}
     var siteSettings: () -> Void = {}
+    /// Never Suggest (Discussion #1550): hides the page's site from the command bar's suggestions. nil where there is
+    /// nothing to hide; `neverSuggested` then says whether that's because the site is hidden already.
+    var neverSuggest: (() -> Void)?
+    var neverSuggested = false
     /// The lock: the page's certificate. nil without one (http, Chromium's pages).
     var showCertificate: (() -> Void)?
     /// A WebKit page's "Learn more" (docs/protected-media.md).
@@ -406,7 +410,10 @@ struct SiteControlCenterColors {
     var tileHover: NSColor { tone(.hover, dark ? .white.withAlphaComponent(0.09) : .black.withAlphaComponent(0.08)) }
     var text: NSColor { tone(.ink, dark ? NSColor(hex: "#DCDCDC") : NSColor(hex: "#232325")) }
     var header: NSColor { tone(.ink, dark ? NSColor(hex: "#D4D4D5") : NSColor(hex: "#2A2A2C")) }
+    /// The grey of glyphs and icons: solid, since an extension's icon is tinted with it over its own black.
     var secondary: NSColor { tone(.muted, dark ? NSColor(hex: "#979798") : NSColor(hex: "#6E6E73")) }
+    /// A setting's second line, which on a dark popover lets it through, as Arc's does (#2918).
+    var subtitle: NSColor { tone(.muted, dark ? .white.withAlphaComponent(SiteControlCenterTones.darkSubtitleWhite) : secondary) }
     var footerDivider: NSColor { tone(.rule, dark ? .white.withAlphaComponent(0.18) : divider) }
     var divider: NSColor { tone(.rule, dark ? .white.withAlphaComponent(0.1) : .black.withAlphaComponent(0.1)) }
     /// The Secure pill and the "…" under the settings. On a dark popover Arc lays 4 % white over its translucent
@@ -428,7 +435,7 @@ struct SiteControlCenterColors {
     /// Light themes invert Arc's dark-theme pair: a near-white badge vanishes on light tiles.
     var accent: NSColor { tone(.focalFill, dark ? NSColor(hex: "#F0F1FE") : lightAccent ?? NSColor(hex: "#232325")) }
     var inactive: NSColor {
-        tone(.engraving, dark ? NSColor(hex: "#6A6A6F") : lightAccent?.withAlphaComponent(SiteControlCenterTones.lightOffOpacity) ?? NSColor(hex: "#C7C7CC"))
+        tone(.engraving, dark ? .white.withAlphaComponent(SiteControlCenterTones.darkOffWhite) : lightAccent?.withAlphaComponent(SiteControlCenterTones.lightOffOpacity) ?? NSColor(hex: "#C7C7CC"))
     }
     /// An unpinned extension's badge under the pointer, which lets through what is behind it (#1815).
     var pinHover: NSColor { (dark ? NSColor.white : .black).withAlphaComponent(SiteControlCenterMotion.badgeOpacity) }
@@ -438,7 +445,7 @@ struct SiteControlCenterColors {
              : [NSColor(hex: hovered ? "#FFFFFF" : "#FDFDFD"), NSColor(hex: hovered ? "#F2F2F2" : "#EDEDED")]
     }
     var actionHighlight: NSColor { ForkIdentity.wearsItsLook ? .clear : dark ? NSColor(hex: "#69696A") : .white }
-    /// "theme=#RRGGBB follows=yes on=#RRGGBB off=#RRGGBB@0.30 outline=0.31", for a scenario (#1215).
+    /// "theme=#RRGGBB follows=yes on=#RRGGBB off=#RRGGBB@0.30 outline=0.31 subtitle=#RRGGBB@1.00", for a scenario (#1215).
     var debugDescription: String {
         func hex(_ c: NSColor) -> String {
             let s = c.usingColorSpace(.sRGB) ?? c
@@ -446,7 +453,8 @@ struct SiteControlCenterColors {
             return String(format: "#%02X%02X%02X", ch(s.redComponent), ch(s.greenComponent), ch(s.blueComponent))
         }
         return "theme=\(themeColor ?? "none") follows=\(lightAccent != nil ? "yes" : "no") on=\(hex(accent)) "
-            + String(format: "off=%@@%.2f outline=%.2f", hex(inactive), inactive.alphaComponent, actionOutline.alphaComponent)
+            + String(format: "off=%@@%.2f outline=%.2f subtitle=%@@%.2f", hex(inactive), inactive.alphaComponent,
+                     actionOutline.alphaComponent, hex(subtitle), subtitle.alphaComponent)
     }
     /// Arc's light hairline (#1215): #ADB0B8 round a #FBFBFB button.
     var actionOutline: NSColor { tone(.controlLine, dark ? NSColor(hex: "#141115") : .black.withAlphaComponent(SiteControlCenterTones.lightOutlineOpacity)) }
@@ -1144,7 +1152,7 @@ private final class SiteSettingRow: SiteHoverView {
         }
         let s = NSTextField.sidebarLabel(size: 13)
         s.stringValue = subtitle
-        s.textColor = colors.secondary
+        s.textColor = colors.subtitle
         s.frame = NSRect(x: 40 - SidebarText.inset, y: 17, width: textWidth + 2 * SidebarText.inset, height: 16)
         addSubview(s)
         // One button for VoiceOver, which an NSView isn't unless it says so.
@@ -1276,7 +1284,7 @@ private final class SiteLinkLabel: SiteHoverView {
         super.init(frame: .zero)
         onClick = action
         label.stringValue = text
-        label.textColor = colors.secondary
+        label.textColor = colors.subtitle
         addSubview(label)
         setAccessibilityLabel(text)
         setAccessibilityRole(.link)
@@ -1290,7 +1298,7 @@ private final class SiteLinkLabel: SiteHoverView {
     }
 
     override func refresh() {
-        label.textColor = hovered ? colors.text : colors.secondary
+        label.textColor = hovered ? colors.text : colors.subtitle
         guard window != nil, !Self.atOnce else { return }
         let fade = CATransition()
         fade.duration = SiteControlCenterMotion.duration
@@ -1371,7 +1379,7 @@ private final class SiteMoreButton: SiteFooterButton {
     static func menu(_ actions: SiteControlCenterActions) -> NSMenu {
         let menu = NSMenu()
         menu.autoenablesItems = false
-        for group in SiteMoreMenu.groups {
+        for group in SiteMoreMenu.groups(offersNeverSuggest: actions.neverSuggest != nil || actions.neverSuggested) {
             if menu.numberOfItems > 0 { menu.addItem(.separator()) }
             for row in group {
                 let run: () -> Void
@@ -1383,10 +1391,17 @@ private final class SiteMoreButton: SiteFooterButton {
                 case .newBoost: run = { actions.newBoost?() }
                 case .manageExtensions: run = actions.manageExtensions
                 case .addExtension: run = actions.addExtension
+                case .neverSuggest: run = { actions.neverSuggest?() }
                 case .allSiteSettings: run = actions.siteSettings
                 }
                 let item = BlockMenuItem(title: row.title, action: run)
                 if row == .newBoost { item.isEnabled = actions.newBoost != nil }
+                // Hidden already: ticked and off. Settings ▸ Design ▸ Command Bar ▸ Excluded sites brings it back.
+                if row == .neverSuggest {
+                    item.isEnabled = actions.neverSuggest != nil
+                    item.state = actions.neverSuggested ? .on : .off
+                    item.toolTip = L10n.tr("Hide sites from command bar suggestions without removing history.")
+                }
                 menu.addItem(item)
             }
         }
@@ -1396,8 +1411,8 @@ private final class SiteMoreButton: SiteFooterButton {
     /// cra://debug?siteControlsPress=More:<row>: the "…" menu's row run as a pick would, or its rows listed.
     func debugPick(_ title: String) -> String {
         let menu = Self.menu(actions)
-        let titles = menu.items.map { $0.isSeparatorItem ? "-" : $0.title }.joined(separator: "|")
-        guard let item = menu.items.first(where: { $0.title == title }) as? BlockMenuItem else { return "more menu: \(titles)" }
+        let titles = menu.items.map { $0.isSeparatorItem ? "-" : $0.title + ($0.state == .on ? " (on)" : "") }.joined(separator: "|")
+        guard let item = menu.items.first(where: { $0.title == title && $0.isEnabled }) as? BlockMenuItem else { return "more menu: \(titles)" }
         item.perform()
         return "more menu picked \(title): \(titles)"
     }
@@ -1473,6 +1488,7 @@ final class SiteControlCenterPopover: NSObject, NSPopoverDelegate {
         acts.clearCache = closing(actions.clearCache)
         acts.clearCookies = closing(actions.clearCookies)
         acts.clearSiteData = closing(actions.clearSiteData)
+        acts.neverSuggest = actions.neverSuggest.map(closing)
         acts.showCertificate = actions.showCertificate.map(closing)
         acts.learnAboutProtectedMedia = closing(actions.learnAboutProtectedMedia)
         // The page opens again in the other engine: the popover's content would be the old page's.

@@ -1,0 +1,18 @@
+# What was typed in an incognito window's command bar went to the search engine for suggestions, before Return. Chrome asks
+# nothing off the record, nor does Cra on the iPhone (CraCore SearchSuggestionRequest). A normal window still asks.
+# commandBarHold keeps each request waiting for commandBarAnswer, so no engine is asked here, and no host resolves.
+arg --host-resolver-rules=MAP * ~NOTFOUND
+seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true, "showToolbar": false, "searchSuggestions": true}
+wait 2
+cra://debug?commandBarHold=1
+cra://commandbar?query=herbat
+wait 1
+cra://debug?commandBarAnswer=herbaty
+expect-log command bar answer for herbat: in
+cra://action/newIncognitoWindow
+wait 3
+cra://commandbar?query=private
+wait 1
+cra://debug?commandBarAnswer=privately
+expect-log command bar answer for private: none waiting
+reject-log command bar answer for private: in

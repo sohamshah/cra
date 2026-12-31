@@ -43,6 +43,19 @@ final class CommandTextField {
         if cell.selection != selection { cell.selection = selection }
     }
 
+    /// The text cursor's colour on Liquid Glass, nil for macOS' own (#2433).
+    func setCursor(_ colour: NSColor?) {
+        guard let cell, cell.cursor != colour else { return }
+        cell.cursor = colour
+    }
+
+    /// cra://debug?commandBarCursor: the colour the field's editor draws its text cursor in, "#RRGGBB", or "system".
+    var debugCursor: String {
+        guard let colour = cell?.editor.insertionPointColor, colour != .textInsertionPointColor else { return "system" }
+        guard let c = colour.usingColorSpace(.sRGB) else { return "?" }
+        return String(format: "#%02X%02X%02X", Int((c.redComponent * 255).rounded()), Int((c.greenComponent * 255).rounded()), Int((c.blueComponent * 255).rounded()))
+    }
+
     /// cra://debug?commandBarType: "subtitle" when the selection takes the space's subtitle colour `subtitle` (#2115),
     /// "row" when it takes the selected row's colour `row` (a site search's), else "system".
     func debugSelection(row: NSColor, subtitle: NSColor?) -> String {
@@ -206,10 +219,11 @@ final class CommandTextField {
         /// supplies leads the list as its "Switch to Tab" row, and Enter switches to that tab, as
         /// in Arc 1.171 ("youtube" → youtube.com with a pinned YouTube). Asking again for the
         /// completed address put the typed row first and opened the site in a new tab instead
-        /// (reported on X, 1 Nov 2026).
+        /// (reported on X, 1 Nov 2026). A page on a one-word host leads the same way (CraCore TypedCompletion, #2957).
         private func acceptSelectedCompletion(_ textView: NSTextView) {
-            guard pendingCompletion != nil, textView.selectedRange.length > 0 else { return }
-            if controller.result.inlineCompletion == pendingCompletion, controller.result.items.first?.tabID != nil { return }
+            guard let completion = pendingCompletion, textView.selectedRange.length > 0 else { return }
+            if controller.result.inlineCompletion == completion, let first = controller.result.items.first,
+               TypedCompletion.returnRunsRow(completion: completion, openTab: first.tabID != nil) { return }
             lastTyped = textView.string
             controller.update(query: textView.string, allowCompletion: false)
         }

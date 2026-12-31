@@ -14,6 +14,8 @@ struct ImportableExtension: Identifiable {
     let icon: NSImage?
     /// The source profile folders it is installed in, and whether it is on there (GitHub #131).
     var profiles: [String: Bool] = [:]
+    /// Chrome's Manifest::Location (1 internal, 4 unpacked).
+    var location: Int = 1
 
     /// Where Cra loads it: the profiles that have it on, else (picked though off) every one that has it.
     var sourceProfiles: Set<String> {
@@ -23,8 +25,8 @@ struct ImportableExtension: Identifiable {
 }
 
 enum ExtensionImporter {
-    /// Chrome's Manifest::Location: 1 internal (Web Store), 4 unpacked. Component
-    /// (5) and external installs belong to the browser itself and are skipped.
+    /// Chrome's Manifest::Location: 1 internal (Web Store), 4 unpacked. Component (5) extensions are the browser's
+    /// own, and external installs come from descriptors on that browser's side: neither is imported.
     private static let importableLocations: Set<Int> = [1, 4]
 
     static func extensions(inBrowserSupportDir supportDir: URL) -> [ImportableExtension] {
@@ -108,10 +110,11 @@ enum ExtensionImporter {
     static func extensions(inProfile dir: URL) -> [ImportableExtension] { extensions(settings: settings(inProfile: dir), inProfile: dir) }
 
     /// The profile's extensions.settings, from its files or (Cra's own profiles) live from Chromium.
-    static func extensions(settings: [String: Any], inProfile dir: URL) -> [ImportableExtension] {
+    /// `also`: more locations to list, for Cra's own profiles (ExternalInstalls).
+    static func extensions(settings: [String: Any], inProfile dir: URL, also locations: Set<Int> = []) -> [ImportableExtension] {
         settings.compactMap { id, value -> ImportableExtension? in
-            guard let s = value as? [String: Any], let location = s["location"] as? Int,
-                  importableLocations.contains(location), let path = s["path"] as? String else { return nil }
+            guard ExtensionFiles.isFolderName(id), let s = value as? [String: Any], let location = s["location"] as? Int,
+                  importableLocations.contains(location) || locations.contains(location), let path = s["path"] as? String else { return nil }
             let folder = path.hasPrefix("/") ? URL(fileURLWithPath: path, isDirectory: true)
                 : dir.appendingPathComponent("Extensions", isDirectory: true).appendingPathComponent(path, isDirectory: true)
             guard let data = try? Data(contentsOf: folder.appendingPathComponent("manifest.json")),
@@ -120,7 +123,8 @@ enum ExtensionImporter {
             if manifest["theme"] != nil || manifest["app"] != nil { return nil }
             return ImportableExtension(id: id, name: localized(manifest["name"] as? String ?? id, manifest: manifest, folder: folder),
                                        version: manifest["version"] as? String ?? "", folder: folder,
-                                       isEnabled: !isDisabled(s), icon: icon(manifest: manifest, folder: folder))
+                                       isEnabled: !isDisabled(s), icon: icon(manifest: manifest, folder: folder),
+                                       location: location)
         }
     }
 
@@ -135,9 +139,8 @@ enum ExtensionImporter {
         guard value.hasPrefix("__MSG_"), value.hasSuffix("__") else { return value }
         let key = String(value.dropFirst(6).dropLast(2)).lowercased()
         let locales = [manifest["default_locale"] as? String, "en", "en_US"].compactMap { $0 }
-        for locale in locales {
-            let url = folder.appendingPathComponent("_locales/\(locale)/messages.json")
-            guard let data = try? Data(contentsOf: url),
+        for locale in locales where ExtensionFiles.isFolderName(locale) {
+            guard let url = ExtensionFiles.file("_locales/\(locale)/messages.json", in: folder), let data = try? Data(contentsOf: url),
                   let messages = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { continue }
             for (k, v) in messages where k.lowercased() == key {
                 if let m = (v as? [String: Any])?["message"] as? String { return m }
@@ -151,7 +154,7 @@ enum ExtensionImporter {
         guard let icons = manifest["icons"] as? [String: String] else { return nil }
         let sized = icons.compactMap { k, v in Int(k).map { ($0, v) } }.sorted { $0.0 < $1.0 }
         guard let pick = sized.first(where: { $0.0 >= minPixels }) ?? sized.last else { return nil }
-        return NSImage(contentsOf: folder.appendingPathComponent(pick.1))
+        return ExtensionFiles.file(pick.1, in: folder).flatMap { NSImage(contentsOf: $0) }
     }
 
     /// The manifest icons Chromium draws at `points` on 1x and 2x screens, in one image of that
@@ -178,7 +181,7 @@ enum ExtensionImporter {
     static func icon(_ icons: [String: String], folder: URL, points: Int) -> NSImage? {
         var image: NSImage?
         for file in ExtensionIcons.files(icons, points: points) {
-            guard let loaded = NSImage(contentsOf: folder.appendingPathComponent(file)) else { continue }
+            guard let url = ExtensionFiles.file(file, in: folder), let loaded = NSImage(contentsOf: url) else { continue }
             for rep in loaded.representations {
                 // The first file's shape sets the image's; a square icon is points × points.
                 let aspect = rep.pixelsWide > 0 && rep.pixelsHigh > 0 ? Double(rep.pixelsHigh) / Double(rep.pixelsWide)

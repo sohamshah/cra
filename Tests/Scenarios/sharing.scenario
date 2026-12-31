@@ -6,12 +6,16 @@
 home
 seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true, "showToolbar": false, "shareUsageStats": true, "crashReports": "send"}
 seed sharing.json {"crashesSeenUntil": "2001-01-01T00:00:00Z"}
+# The black box of the session that crashed, 41 s before it did, as the recorder's rotation leaves it at launch:
+# the report carries its memory (CraCore's CrashMemory decides whose numbers go).
+seed Perf/blackbox.previous.json {"generatedAt": "2026-11-10T10:59:19Z", "session": {"startedAt": "2026-11-10T10:50:01Z"}, "processes": [{"kind": "browser", "footprintBytes": 432013312, "available": true}]}
 crash-report ${FIXTURES}/CrashReports/Cra-2026-11-10-120000.ips
 env CRA_SHARING_ENDPOINT=${ORIGIN}
 expect-log sharing: stats on, crash reports send
 # Unforced, 30 s after launch, as a real Mac sends it (0.1.38 dropped this timer and sent nothing).
 wait 5
 expect-log sharing: usage stats sent
+expect-log sharing: 1 new crash reports, send, 1 with Cra's memory
 expect-log sharing: crash report sent
 cra://debug?sharing=stats
 wait 2

@@ -1,0 +1,62 @@
+# A click on Allow in a permission prompt's first half second does nothing: a page can get someone clicking and raise the
+# prompt under the pointer. Each click goes through the event queue, stamped `after` seconds from when its prompt came up,
+# so the script's own pace doesn't matter. In both forms (the popover from the address field, a Little Window's card), and
+# from the start again for a prompt that comes back with its tab and for the next request.
+budget rss=1000 stalls50=40
+pace 0.5
+seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true}
+
+cra://debug?windowSize=1200x800
+cra://open?url=${ORIGIN}/features.html?n=asker
+expect-log GET /features.html\?n=asker
+wait 2
+
+# The popover: too early, then its tab goes behind and comes back.
+cra://debug?cdp=Runtime.evaluate&params={"expression":"settle('midi',navigator.requestMIDIAccess({sysex:true}))","userGesture":true}
+expect-log permission popover: Allow 127\.0\.0\.1:[0-9]+ to control and reprogram your MIDI devices\?$
+cra://debug?permissionCard=Allow&click=1&after=0.1
+expect-log permission card: popover: .*MIDI devices\? .*; clicked Allow 0\.1 s after it came up
+wait 1   # nothing may change
+cra://debug?cdp=Runtime.evaluate&params={"expression":"'early midi '+state.midi"}
+expect-log "value":"early midi waiting"
+cra://open?url=${PAGE}?n=other
+expect-log permission: 127\.0\.0\.1 wants .* → waits for its tab again
+cra://action/previousTab
+expect-log permission: 127\.0\.0\.1 wants .* → asks now
+cra://debug?permissionCard=Allow&click=1&after=0.2
+expect-log permission card: popover: .*; clicked Allow 0\.2 s after it came up
+wait 1   # nothing may change
+cra://debug?cdp=Runtime.evaluate&params={"expression":"'back midi '+state.midi"}
+expect-log "value":"back midi waiting"
+
+# Another request: Chromium asks the newer one first and the older one again after it. Late enough for the first, and the
+# next one's prompt, up the moment that is answered, waits from its own start.
+cra://debug?cdp=Runtime.evaluate&params={"expression":"settle('screens',window.getScreenDetails())","userGesture":true}
+expect-log permission popover: Allow 127\.0\.0\.1:[0-9]+ to manage windows on all your displays\?$
+cra://debug?permissionCard=Allow&click=1&after=1
+expect-log permission card: popover: .*displays\? .*; clicked Allow 1\.0 s after it came up
+until-log cra://debug?cdp=Runtime.evaluate&params={"expression":"'late_screens_'+state.screens"} "value":"late_screens_ok"
+cra://debug?permissionCard=Allow&click=1&after=0.3
+expect-log permission card: popover: .*MIDI devices\? .*; clicked Allow 0\.3 s after it came up
+wait 1   # nothing may change
+cra://debug?cdp=Runtime.evaluate&params={"expression":"'next midi '+state.midi"}
+expect-log "value":"next midi waiting"
+# Not Now needs no wait.
+cra://debug?permissionCard=Not%20Now&click=1&after=0
+until-log cra://debug?cdp=Runtime.evaluate&params={"expression":"'denied_midi_'+state.midi"} "value":"denied_midi_[A-Za-z]+Error"
+
+# A Little Window's card.
+cra://open?url=${ORIGIN}/features.html?n=little&little=1
+expect-log GET /features.html\?n=little
+wait 2
+cra://debug?target=little&cdp=Runtime.evaluate&params={"expression":"settle('notify',Notification.requestPermission())","userGesture":true}
+until-log cra://debug?permissionCard=1&label=little permission card panels little: 1$
+cra://debug?permissionCard=Allow&click=1&after=0.1
+expect-log permission card: .* on the page; key window unchanged\); clicked Allow 0\.1 s after it came up
+wait 1   # nothing may change
+cra://debug?target=little&cdp=Runtime.evaluate&params={"expression":"'early little '+state.notify+' '+Notification.permission"}
+expect-log "value":"early little waiting default"
+cra://debug?permissionCard=Allow&click=1&after=1
+until-log cra://debug?permissionCard=1&label=answered permission card panels answered: 0$
+until-log cra://debug?target=little&cdp=Runtime.evaluate&params={"expression":"'late_little_'+state.notify+'_'+Notification.permission"} "value":"late_little_ok_granted"
+reject-log fault:

@@ -83,6 +83,12 @@ public struct LiveFolderSessionOrigin: Hashable, Sendable {
         return candidate == (scheme, host, port)
     }
 
+    /// A page's address as a plugin may know it: empty for a page outside its own sites.
+    public static func visible(_ address: String?, to origins: [LiveFolderSessionOrigin]) -> String {
+        guard let address, let url = URL(string: address), origins.contains(where: { $0.permits(url) }) else { return "" }
+        return address
+    }
+
     private static func parts(_ components: URLComponents) -> (String, String, Int)? {
         guard let scheme = components.scheme?.lowercased(), ["https", "http"].contains(scheme),
               let host = components.host?.lowercased(), !host.isEmpty, !host.contains("*"),

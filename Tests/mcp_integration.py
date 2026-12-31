@@ -207,6 +207,64 @@ class Fixture(http.server.BaseHTTPRequestHandler):
                 'document.getElementById("container-with-shadow-input").attachShadow({mode:"open"}).innerHTML="<input type=password value=SECRET_FIELD_SHADOW>";'
                 '</script>'
             )
+        if self.path == "/read-links":
+            leading_noise = (
+                ''.join(f'<a href="">Empty {i}</a>' for i in range(15))
+                + ''.join(f'<a href="   \t\n">Whitespace {i}</a>' for i in range(10))
+                + ''.join(f'<a href="javascript:void({i})">JS {i}</a>' for i in range(15))
+                + '<a href="  JaVa\tScRiPt:\nalert(1)">JS Obfuscated</a>'
+                + ''.join('<a href="/dup">Dup</a>' for _ in range(15))
+            )
+            tail_links = ''.join(f'<a href="/tail-{i}">Tail {i}</a>' for i in range(50))
+            page = (
+                '<!doctype html><meta charset="utf-8"><title>Read links dedup fixture</title>'
+                '<main>'
+                f'<section id="noise-links">{leading_noise}</section>'
+                '<section id="kinds">'
+                '<a href="/dup">Dup Different Text</a>'
+                '<a href="/dup-2">Dup</a>'
+                '<a href="/about">About</a>'
+                '<a href="#section">Jump</a>'
+                '<a href="mailto:hi@example.com">Email</a>'
+                '<a href="/javascript:doc">JS Doc</a>'
+                '<a href="/icon"></a>'
+                '<svg><a href="/svg-ignored"><text>SVG</text></a></svg>'
+                '</section>'
+                '<section id="scoped-dup">'
+                '<a href="/vis-after-hidden" style="display:none">Hidden First</a>'
+                '<a href="">Scoped Empty</a>'
+                '<a href="javascript:void(0)">Scoped JS</a>'
+                '<a href="/vis-after-hidden">Hidden First</a>'
+                '<a href="/scoped-ok">Scoped OK</a>'
+                '<a href="/scoped-ok">Scoped OK</a>'
+                '</section>'
+                f'<section id="tail-links">{tail_links}</section>'
+                '</main>'
+            )
+        if self.path == "/snapshot-ax-states":
+            page = (
+                '<!doctype html><meta charset="utf-8"><title>Snapshot AX states fixture</title>'
+                '<button id="ax-plain-btn" type="button">Plain Button</button>'
+                '<input id="ax-plain-input" type="text" aria-label="Plain Input">'
+                '<input id="ax-valid-email" type="email" value="a@b.com" aria-label="Valid Email">'
+                '<select id="ax-plain-select" aria-label="Plain Select"><option>One</option></select>'
+                '<div id="ax-plain-listbox" role="listbox" aria-label="Plain Listbox"><div role="option">Alpha</div></div>'
+                '<div id="ax-false-listbox" role="listbox" aria-label="False Multiselect" aria-multiselectable="false"><div role="option">Beta</div></div>'
+                '<input id="ax-ro-native" readonly aria-label="Readonly Input">'
+                '<textarea id="ax-ro-textarea" readonly aria-label="Readonly Area"></textarea>'
+                '<input id="ax-ro-aria" aria-readonly="true" aria-label="Aria Readonly Input">'
+                '<input id="ax-ro-aria-false" aria-readonly="false" aria-label="Aria Readonly False">'
+                '<input id="ax-inv-true" aria-invalid="true" aria-label="Invalid True">'
+                '<input id="ax-inv-grammar" aria-invalid="grammar" aria-label="Invalid Grammar">'
+                '<input id="ax-inv-spelling" aria-invalid="spelling" aria-label="Invalid Spelling">'
+                '<input id="ax-inv-false" aria-invalid="false" aria-label="Invalid False">'
+                '<input id="ax-inv-native" type="email" value="not-an-email" aria-label="Native Invalid Email">'
+                '<button id="ax-press-false" type="button" aria-pressed="false" onclick="this.setAttribute(\'aria-pressed\', this.getAttribute(\'aria-pressed\') === \'true\' ? \'false\' : \'true\')">Toggle Off</button>'
+                '<button id="ax-press-true" type="button" aria-pressed="true">Toggle On</button>'
+                '<button id="ax-press-mixed" type="button" aria-pressed="mixed">Toggle Mixed</button>'
+                '<select id="ax-multi-native" multiple aria-label="Multi Select"><option>A</option><option>B</option></select>'
+                '<div id="ax-multi-listbox" role="listbox" aria-label="Multi Listbox" aria-multiselectable="true"><div role="option">A</div><div role="option">B</div></div>'
+            )
         if self.path == "/snapshot-viewport":
             cross_src = f"http://localhost:{self.server.server_port}/snapshot-viewport-cross"
             page = (
@@ -546,6 +604,32 @@ try:
     value(input_tool("page_fill", "#shown-in-hidden", text="arrives"))
     check("a visible field inside a visibility:hidden block takes input",
           value(evaluate(client, tab, "document.querySelector('#shown-in-hidden').value"))["result"]["value"] == "arrives")
+    # promise: #2939
+    # A clear field over the text people see in its place takes input (Meta's post scheduler); a clear button there doesn't.
+    value(input_tool("page_fill", "#clear-hour", text="11"))
+    check("a clear field over its text takes input",
+          value(evaluate(client, tab, "document.querySelector('#clear-hour').value"))["result"]["value"] == "11")
+    # A number field that writes 9 as 09, or keeps it only in aria-valuenow, took it; one that caps it at 12 didn't.
+    value(input_tool("page_fill", "#padded-hour", text="9"))
+    check("a number field may write its number another way",
+          value(evaluate(client, tab, "document.querySelector('#padded-hour').value"))["result"]["value"] == "09")
+    value(input_tool("page_fill", "#aria-hour", text="9"))
+    check("a number field may keep its number in aria-valuenow",
+          value(evaluate(client, tab, "document.querySelector('#aria-hour').getAttribute('aria-valuenow')"))["result"]["value"] == "9")
+    # promise: #2999
+    # Meta's own field takes each key and never gets a text or an input event: the number is only in aria-valuenow.
+    for tool, hour in [("page_fill", "18"), ("page_type", "21")]:
+        value(input_tool(tool, "#keyed-hour", text=hour))
+        held = value(evaluate(client, tab, "(n => n.getAttribute('aria-valuenow') + '|' + n.value)(document.querySelector('#keyed-hour'))"))
+        check(tool + " into a number field that keeps every key", held["result"]["value"] == hour + "|", held)
+    kept = input_tool("page_type", "#keyed-hour", text="7")["result"]
+    check("a number field that made another number of it is reported", kept["isError"] and "differs from the requested edit" in json.dumps(kept), kept)
+    capped = input_tool("page_fill", "#capped-hour", text="45")["result"]
+    check("a number field that holds another number is reported", capped["isError"] and "differs from the requested edit" in json.dumps(capped), capped)
+    refusal = input_tool("page_click", "#clear-button")["result"]
+    check("a clear button over text is refused", refusal["isError"]
+          and refusal["structuredContent"]["input"]["reason"] == "not_visible"
+          and value(evaluate(client, tab, "document.querySelector('#clear-button').dataset.clicked || ''"))["result"]["value"] == "", refusal)
     check("rejects unsupported key", "error" in input_tool("page_press", "#name", key="F999"))
     check("rejects oversized text", "error" in input_tool("page_type", "#name", text="x" * 20001))
     value(input_tool("page_fill", "#multiline", text="first\nsecond"))
@@ -655,6 +739,37 @@ try:
           not holder_thread.is_alive()
           and value(holder_reply["res"])["result"]["value"] == "batch-hold-done",
           holder_reply.get("res"))
+    # promise: #3065
+    # Reads sent together on one tab each get their turn; a click sent meanwhile is refused, as before.
+    def send_together(calls):
+        ids = []
+        for name, arguments in calls:
+            client.next_id += 1
+            ids.append(client.next_id)
+            client.proc.stdin.write(json.dumps({"jsonrpc": "2.0", "id": client.next_id, "method": "tools/call",
+                                                "params": {"name": name, "arguments": {"tabId": batch_tab, **arguments}}}).encode() + b"\n")
+        client.proc.stdin.flush()
+        pending, replies = bytearray(), []
+        while len(replies) < len(ids):
+            assert select.select([client.proc.stdout], [], [], 30)[0], "MCP response timeout"
+            data = os.read(client.proc.stdout.fileno(), 65536)
+            assert data, "MCP connection closed"
+            pending.extend(data)
+            *lines, rest = bytes(pending).split(b"\n")
+            pending[:] = rest
+            replies += [json.loads(line) for line in lines if line.strip()]
+        results = {reply["id"]: reply["result"] for reply in replies}
+        return [results[i] for i in ids], [ids.index(reply["id"]) for reply in replies]
+    together, order = send_together([("page_wait", {"selector": "#absent", "timeoutMs": 1500}), ("page_snapshot", {}),
+                                     ("page_click", {"selector": "body"}), ("page_read", {})])
+    check("reads sent during a page_wait run after it, in order", not together[1]["isError"] and not together[3]["isError"]
+          and [i for i in order if i != 2] == [0, 1, 3], (order, together))
+    check("a click sent during a page_wait is refused at once", order[0] == 2 and
+          together[2]["structuredContent"]["error"]["code"] == "tab_busy", (order, together[2]))
+    together, order = send_together([("page_wait", {"selector": "#absent", "timeoutMs": 16000}), ("page_read", {})])
+    check("a read behind a longer action is refused after 12 s", order == [1, 0] and
+          together[1].get("structuredContent", {}).get("error", {}).get("code") == "tab_busy", (order, together[1]))
+    check("the tab is free again afterwards", "batch-wake-done" in value(client.tool("page_read", {"tabId": batch_tab}))["text"])
     handoff_batch_tab = value(client.tool("tab_open", {"url": url + "/batch-wake", "windowless": True, "handoffCapable": True}))["tabId"]
     value(client.tool("page_wait", {"tabId": handoff_batch_tab, "url": url + "/batch-wake"}))
     batch_step_started.clear()
@@ -1191,7 +1306,7 @@ try:
     owner.proc.stdin.write(json.dumps({"jsonrpc":"2.0", "id":owner.next_id, "method":"tools/call", "params":{"name":"page_fill", "arguments":{"tabId":tab, "selector":"#name", "text":"z"*90, "humanize":True}}}).encode() + b"\n")
     owner.proc.stdin.flush()
     eventually(lambda: "/input-progress?length=3" in seen_paths)
-    check("input is already underway before cancellation", client.tool("page_read", {"tabId":tab})["result"].get("isError"))
+    check("input is already underway before cancellation", evaluate(client, tab, "1")["result"].get("isError"))
     check("concurrent navigation cannot interrupt input", client.tool("page_navigate", {"tabId":tab,"url":url+"/must-not-open"})["result"]["isError"])
     owner.proc.terminate()
     owner.proc.wait(timeout=5)
@@ -1199,6 +1314,42 @@ try:
     check("disconnect cancels remaining typing", 0 < len(value(evaluate(client, tab, "document.querySelector('#name').value"))["result"]["value"]) < 90)
     value(input_tool("page_fill", "#name", text="after disconnect"))
     check("input works after cancelled owner", True)
+    # Cancelling page_console(clear=true) during its 200 ms first-capture sleep must fail
+    # with page_unavailable and leave the buffered entry intact.
+    console_cancel_tab = value(client.tool("tab_open", {"url": url + "/next?console-cancel=1"}))["tabId"]
+    value(client.tool("page_wait", {"tabId": console_cancel_tab, "url": url + "/next?console-cancel=1"}))
+    value(evaluate(client, console_cancel_tab, "console.log('keep-after-cancel'); true"))
+    console_cancel_id = send_tool_async(client, "page_console", {"tabId": console_cancel_tab, "clear": True})
+    time.sleep(0.08)
+    client.proc.stdin.write(json.dumps({"jsonrpc": "2.0", "method": "notifications/cancelled", "params": {"requestId": console_cancel_id}}).encode() + b"\n")
+    client.proc.stdin.flush()
+    cancelled_console = read_one_reply(client)
+    check("cancelled first page_console(clear=true) returns page_unavailable",
+          cancelled_console["id"] == console_cancel_id
+          and cancelled_console["result"].get("isError") is True
+          and cancelled_console["result"].get("structuredContent", {}).get("error", {}).get("code") == "page_unavailable",
+          cancelled_console)
+    kept_after_cancel = value(client.tool("page_console", {"tabId": console_cancel_tab}))
+    check("cancelled first page_console(clear=true) preserves buffered entry",
+          any("keep-after-cancel" in e.get("text", "") for e in kept_after_cancel.get("entries", [])),
+          kept_after_cancel)
+    value(client.tool("tab_close", {"tabId": console_cancel_tab}))
+    # A JS dialog opening during page_console(clear=true)'s 200 ms first-capture sleep must fail
+    # with tab_busy and leave the buffered entry intact after the dialog is dismissed.
+    console_dialog_tab = value(client.tool("tab_open", {"url": url + "/next?console-dialog=1"}))["tabId"]
+    value(client.tool("page_wait", {"tabId": console_dialog_tab, "url": url + "/next?console-dialog=1"}))
+    value(evaluate(client, console_dialog_tab, "console.log('keep-after-dialog'); setTimeout(() => alert('mid-sleep'), 60); true"))
+    dialog_console = client.tool("page_console", {"tabId": console_dialog_tab, "clear": True})["result"]
+    check("dialog during first page_console(clear=true) returns tab_busy",
+          dialog_console.get("isError") is True
+          and dialog_console.get("structuredContent", {}).get("error", {}).get("code") == "tab_busy",
+          dialog_console)
+    value(client.tool("page_dialog", {"tabId": console_dialog_tab, "action": "dismiss"}))
+    kept_after_dialog = value(client.tool("page_console", {"tabId": console_dialog_tab}))
+    check("dialog during first page_console(clear=true) preserves buffered entry",
+          any("keep-after-dialog" in e.get("text", "") for e in kept_after_dialog.get("entries", [])),
+          kept_after_dialog)
+    value(client.tool("tab_close", {"tabId": console_dialog_tab}))
     value(input_tool("page_click", "#next"))
     eventually(lambda: "/next" in seen_paths)
     check("native link click navigates", True)
@@ -1293,6 +1444,44 @@ try:
           and many["links"][-1] == {"text": "Item 49", "url": url + "/item-49"}
           and all("/hidden-before" not in link["url"] for link in many["links"]),
           {"count": len(many["links"]), "first": many["links"][0], "last": many["links"][-1]})
+    links_tab = value(client.tool("tab_open", {"url": url + "/read-links"}))["tabId"]
+    eventually(lambda: any(t["id"] == links_tab and t["loaded"] for t in tabs(client)))
+    value(client.tool("page_wait", {"tabId": links_tab, "url": url + "/read-links"}))
+    full_links_read = value(client.tool("page_read", {"tabId": links_tab}))
+    full_links = full_links_read["links"]
+    check("full-page page_read filters empty/javascript hrefs and deduplicates (text, url) before 50-link cap",
+          len(full_links) == 50
+          and full_links[0] == {"text": "Dup", "url": url + "/dup"}
+          and full_links[1] == {"text": "Dup Different Text", "url": url + "/dup"}
+          and full_links[2] == {"text": "Dup", "url": url + "/dup-2"}
+          and full_links[3] == {"text": "About", "url": url + "/about"}
+          and full_links[4] == {"text": "Jump", "url": url + "/read-links#section"}
+          and full_links[5] == {"text": "Email", "url": "mailto:hi@example.com"}
+          and full_links[6] == {"text": "JS Doc", "url": url + "/javascript:doc"}
+          and full_links[7] == {"text": "", "url": url + "/icon"}
+          and full_links[8] == {"text": "Hidden First", "url": url + "/vis-after-hidden"}
+          and full_links[9] == {"text": "Scoped OK", "url": url + "/scoped-ok"}
+          and full_links[-1] == {"text": "Tail 39", "url": url + "/tail-39"}
+          and all(link["url"] != url + "/read-links" for link in full_links)
+          and all(not link["url"].lower().startswith("javascript:") for link in full_links)
+          and all("/svg-ignored" not in link["url"] for link in full_links)
+          and len({(link["text"], link["url"]) for link in full_links}) == 50,
+          {"count": len(full_links), "head": full_links[:10], "tail": full_links[-3:]})
+    offset_read = value(client.tool("page_read", {"tabId": links_tab, "offset": 5, "maxChars": 20}))
+    check("offset > 0 page_read keeps exact key set with deduplicated links and document",
+          set(offset_read) == {"title", "url", "text", "nextOffset", "links", "contentTrust", "document"}
+          and offset_read["links"] == full_links,
+          offset_read)
+    no_links_read = value(client.tool("page_read", {"tabId": links_tab, "links": False}))
+    check("links=false omits links key on /read-links", "links" not in no_links_read)
+    scoped_dup = value(client.tool("page_read", {"tabId": links_tab, "selector": "#scoped-dup"}))
+    check("scoped page_read skips hidden duplicate before visible link and drops empty/javascript/visible duplicates",
+          scoped_dup["links"] == [
+              {"text": "Hidden First", "url": url + "/vis-after-hidden"},
+              {"text": "Scoped OK", "url": url + "/scoped-ok"},
+          ],
+          scoped_dup["links"])
+    value(client.tool("tab_close", {"tabId": links_tab}))
     p1 = value(client.tool("page_read", {"tabId": read_tab, "selector": "#emoji-long"}))
     p2 = value(client.tool("page_read", {"tabId": read_tab, "selector": "#emoji-long", "offset": p1["nextOffset"]}))
     mid = value(client.tool("page_read", {"tabId": read_tab, "selector": "#emoji-long", "offset": 20000}))
@@ -1503,6 +1692,74 @@ try:
           {"full_trunc": full_budget["truncated"], "vp": [e["name"] for e in vp_budget["elements"]],
            "q": [e["name"] for e in vp_query["elements"]], "off": [e["name"] for e in vp_offset["elements"]]})
     value(client.tool("tab_close", {"tabId": vp_tab}))
+    # AX state surfacing (readonly, invalid, pressed, multiselectable): zero noise on defaults, compact/diff/changes parity.
+    ax_tab = value(client.tool("tab_open", {"url": url + "/snapshot-ax-states", "windowless": True}))["tabId"]
+    value(client.tool("page_wait", {"tabId": ax_tab, "url": url + "/snapshot-ax-states"}))
+    try:
+        ax_snap = value(client.tool("page_snapshot", {"tabId": ax_tab}))
+        ax_cmp = value(client.tool("page_snapshot", {"tabId": ax_tab, "compact": True}))
+        def ax_row(snap, name):
+            return next(e for e in snap["elements"] if e.get("name") == name)
+        new_ax_keys = {"readonly", "invalid", "pressed", "multiselectable"}
+        for default_name in ("Plain Button", "Plain Input", "Valid Email", "Plain Select", "Plain Listbox",
+                             "False Multiselect", "Aria Readonly False", "Invalid False"):
+            row = ax_row(ax_snap, default_name)
+            check(f"AX default element {default_name!r} omits new state keys",
+                  new_ax_keys.isdisjoint(row.keys()), row)
+        check("AX readonly surfaces true only on readonly inputs, textareas, and aria-readonly=true",
+              ax_row(ax_snap, "Readonly Input").get("readonly") is True
+              and ax_row(ax_snap, "Readonly Area").get("readonly") is True
+              and ax_row(ax_snap, "Aria Readonly Input").get("readonly") is True
+              and "readonly" not in ax_row(ax_snap, "Aria Readonly False"),
+              {n: ax_row(ax_snap, n) for n in ("Readonly Input", "Readonly Area", "Aria Readonly Input", "Aria Readonly False")})
+        check("AX invalid surfaces true and native HTML5 :invalid while omitting false",
+              ax_row(ax_snap, "Invalid True").get("invalid") == "true"
+              # Chromium currently collapses aria-invalid="grammar"/"spelling" to "true" over CDP;
+              # accept either so future Chromium versions emitting spec tokens directly still pass.
+              and ax_row(ax_snap, "Invalid Grammar").get("invalid") in ("true", "grammar")
+              and ax_row(ax_snap, "Invalid Spelling").get("invalid") in ("true", "spelling")
+              and ax_row(ax_snap, "Native Invalid Email").get("invalid") == "true"
+              and "invalid" not in ax_row(ax_snap, "Invalid False")
+              and "invalid" not in ax_row(ax_snap, "Valid Email"),
+              {n: ax_row(ax_snap, n) for n in ("Invalid True", "Invalid Grammar", "Invalid Spelling", "Native Invalid Email", "Invalid False", "Valid Email")})
+        check("AX pressed surfaces toggle tristate while ordinary buttons omit pressed",
+              ax_row(ax_snap, "Toggle Off").get("pressed") == "false"
+              and ax_row(ax_snap, "Toggle On").get("pressed") == "true"
+              and ax_row(ax_snap, "Toggle Mixed").get("pressed") == "mixed"
+              and "pressed" not in ax_row(ax_snap, "Plain Button"),
+              {n: ax_row(ax_snap, n) for n in ("Toggle Off", "Toggle On", "Toggle Mixed", "Plain Button")})
+        check("AX multiselectable surfaces true on select[multiple] and aria-multiselectable=true only",
+              ax_row(ax_snap, "Multi Select").get("multiselectable") is True
+              and ax_row(ax_snap, "Multi Listbox").get("multiselectable") is True
+              and "multiselectable" not in ax_row(ax_snap, "Plain Select")
+              and "multiselectable" not in ax_row(ax_snap, "Plain Listbox")
+              and "multiselectable" not in ax_row(ax_snap, "False Multiselect"),
+              {n: ax_row(ax_snap, n) for n in ("Multi Select", "Multi Listbox", "Plain Select", "Plain Listbox", "False Multiselect")})
+        check("AX new states preserve exact compact=true round-trip parity",
+              exact_equal(decode_compact(ax_cmp), ax_snap),
+              {"cmp_sample": ax_cmp["elements"][:5], "def_sample": ax_snap["elements"][:5]})
+        toggle_ref = ax_row(ax_snap, "Toggle Off")["ref"]
+        ax_base_id = ax_snap["snapshotId"]
+        click_toggle = value(client.tool("page_click", {"tabId": ax_tab, "ref": toggle_ref}))
+        changed_lines = click_toggle.get("changes", {}).get("changed", [])
+        check("AX action changes diff reports pressed=false -> pressed=true",
+              any("pressed=true" in line and "was [pressed=false]" in line for line in changed_lines),
+              click_toggle.get("changes"))
+        value(evaluate(client, ax_tab, "document.getElementById('ax-plain-input').setAttribute('aria-invalid', 'grammar'); document.getElementById('ax-ro-aria').removeAttribute('aria-readonly'); true"))
+        ax_delta = value(client.tool("page_snapshot", {"tabId": ax_tab, "since": ax_base_id}))
+        ax_changed = {e["name"]: e for e in ax_delta.get("changed", [])}
+        check("AX since diff reports transitions and previous values for pressed, invalid, and readonly",
+              ax_delta.get("diffFallback") is None
+              and ax_changed.get("Toggle Off", {}).get("pressed") == "true"
+              and ax_changed.get("Toggle Off", {}).get("previous", {}).get("pressed") == "false"
+              and ax_changed.get("Plain Input", {}).get("invalid") in ("true", "grammar")
+              and "invalid" in ax_changed.get("Plain Input", {}).get("previous", {})
+              and ax_changed.get("Plain Input", {}).get("previous", {}).get("invalid") is None
+              and "readonly" not in ax_changed.get("Aria Readonly Input", {})
+              and ax_changed.get("Aria Readonly Input", {}).get("previous", {}).get("readonly") is True,
+              ax_delta)
+    finally:
+        value(client.tool("tab_close", {"tabId": ax_tab}))
     # Presence-only download observation on regular tabs (isolated CRA_TEST_DOWNLOADS_DIR, never ~/Downloads).
     forbidden_download_keys = {"downloadId", "filename", "suggestedName", "path", "size", "bytes", "receivedBytes", "totalBytes"}
     def observed_download_only(reply, filename):
@@ -1629,9 +1886,25 @@ try:
     excess = subprocess.run([str(executable), "--mcp", str(socket_path)],
                             input=b'{"jsonrpc":"2.0","id":1,"method":"ping"}\n',
                             capture_output=True, timeout=5)
-    # The refusal comes first. When the ping was sent before it, the bridge answers that too.
-    refused = excess.stdout.splitlines()
-    check("33rd client is refused", excess.returncode != 0 and refused and json.loads(refused[0]).get("error", {}).get("code") == -32001, excess)
+    # One answer, by the ping's id: Cra reads the ping before it refuses, however late it comes (MCPConnection.admit).
+    refused = [json.loads(line) for line in excess.stdout.splitlines()]
+    check("33rd client is refused", excess.returncode != 0 and [(r.get("id"), r.get("error", {}).get("code")) for r in refused] == [(1, -32001)], excess)
+    # Full, Cra asks the agents quiet for 15 minutes for their places (#459), and only as many as it takes to have a
+    # quarter free. This client keeps its place, with the pages it opened.
+    held = value(client.tool("tab_open", {"url": url + "/regression", "windowless": True}))["tabId"]
+    asked = "32 agents connected, asked 9 quiet ones for their places"
+    command("cra://debug?mcpQuiet=600")
+    check("nobody quiet for less than 15 minutes is asked", peers[0].call("ping")["result"] == {}
+          and asked not in (profile / "cra.log").read_text())
+    command("cra://debug?mcpQuiet=901")
+    eventually(lambda: asked in (profile / "cra.log").read_text())
+    newcomer = Client()
+    check("a full Cra makes room for a new agent", isinstance(tabs(newcomer), list))
+    check("the agents that gave their place back still work", all(peer.call("ping")["result"] == {} for peer in peers)
+          and isinstance(tabs(peers[0]), list))
+    check("an agent with a page open kept its place", value(client.tool("page_read", {"tabId": held}))["url"] == url + "/regression")
+    value(client.tool("tab_close", {"tabId": held}))
+    newcomer.close()
     for peer in peers:
         peer.close()
     check("existing client survives capacity limit", client.call("ping")["result"] == {})

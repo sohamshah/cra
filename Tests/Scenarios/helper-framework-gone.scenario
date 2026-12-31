@@ -5,5 +5,14 @@
 # new copy (app-replaced-while-running).
 helper-framework-gone Renderer
 helper-framework-gone Aperitif Renderer
+# The whole folder gone, the helper's own app with it: Chrome then finds no path for the helper itself, and it still
+# stopped on its bundle (Alerts helper reports from the day 1.0.6 took 1.0.5's place).
+helper-framework-gone Alerts folder
+helper-framework-gone Renderer folder
+# Files go one by one: without its own Info.plist a helper doesn't know it is one, and looked for the framework inside its
+# own app. With --type, and started bare as the update warm-up and macOS do (crash-update-warm-up-quit).
+helper-framework-gone Renderer plist
+helper-framework-gone Alerts plist bare
+helper-framework-gone Aperitif Alerts plist bare
 cra://open?url=${PAGE}?n=after
 expect-log GET /page\.html\?n=after

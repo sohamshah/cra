@@ -1,0 +1,30 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>App link in a frame</title>
+<!-- A page whose frame, on another site (frame.localhost, a secure origin as this page's 127.0.0.1 is), opens another
+     app's address. ask(how) has the frame do it:
+       open      window.open
+       noopener  window.open with noopener and noreferrer
+       command   a ⌘-clicked link
+     ?sandbox: the frame is sandboxed, so its origin is opaque. ?inner: the frame's own page. -->
+<body>
+<script>
+  const address = 'macappstore://apps.apple.com/app/id1';
+  function go(how) {
+    if (how === 'open') { window.open(address); return; }
+    if (how === 'noopener') { window.open(address, '_blank', 'noopener,noreferrer'); return; }
+    const a = document.createElement('a');
+    a.href = address;
+    document.body.append(a);
+    a.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, metaKey: true }));
+  }
+  function ask(how) { document.querySelector('iframe').contentWindow.postMessage(how, '*'); return 'asked'; }
+  if (location.search.includes('inner')) {
+    addEventListener('message', e => go(e.data));
+  } else {
+    const f = document.createElement('iframe');
+    if (location.search.includes('sandbox')) f.sandbox = 'allow-scripts allow-popups';
+    f.src = `http://frame.localhost:${location.port}/app-link-frame.html?inner&${location.search.slice(1)}`;
+    document.body.append(f);
+  }
+</script>

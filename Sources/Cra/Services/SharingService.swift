@@ -160,18 +160,22 @@ final class SharingService {
                                                      modified: (try? $0.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast) }
             let pending = CrashReports.pending(files, seenUntil: seen, now: now)
             var reports: [(name: String, data: Data)] = []
+            var withMemory = 0
             if choice != .never {
+                let last = pending.send.isEmpty ? nil : CrashMemory.lastSession()
                 for name in pending.send {
                     guard let text = try? String(contentsOf: Self.reportsFolder.appendingPathComponent(name), encoding: .utf8),
-                          let data = CrashReports.reduce(ips: text, id: UUID(), home: home) else { continue }
+                          let data = CrashReports.reduce(ips: text, id: UUID(), home: home,
+                                                          last: last, thisLaunch: CrashMemory.thisLaunch()) else { continue }
                     reports.append((name, data))
+                    if data.range(of: Data("\"craMemory\"".utf8)) != nil { withMemory += 1 }
                 }
             }
-            await MainActor.run { [reports] in
+            await MainActor.run { [reports, withMemory] in
                 self.state.crashesSeenUntil = pending.seenUntil
                 self.file.save(self.state)
                 guard !reports.isEmpty else { return }
-                CraLog.note("sharing: \(reports.count) new crash reports, \(choice.rawValue)")
+                CraLog.note("sharing: \(reports.count) new crash reports, \(choice.rawValue), \(withMemory) with Cra's memory")
                 switch choice {
                 case .send: self.send(reports.map(\.data))
                 case .ask: self.ask(reports)

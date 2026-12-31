@@ -545,6 +545,9 @@ private final class LibraryListView: NSView, NSTextFieldDelegate, NSTableViewDat
     private var scrollHover: NSObjectProtocol?
     /// This page's files at MediaScanner: each window's Media page reads its own search's.
     private let mediaPage = UUID()
+    private var easelScan: Task<Void, Never>?
+    private var easelRevision: Int?
+    private var easelEntries: [EaselEntry]?
     /// The width the grid rows were last sized for.
     private var gridWidth: CGFloat = 0
     private let searchBox = NSView()
@@ -563,7 +566,7 @@ private final class LibraryListView: NSView, NSTextFieldDelegate, NSTableViewDat
         guard let cell = table.view(atColumn: 0, row: i, makeIfNecessary: true) as? LibraryItemCell else { return "no cell" }
         let shown = cell.debugHoverMore()
         let items = cell.downloadMenu()?.items.map { $0.isSeparatorItem ? "|" : $0.title } ?? []
-        return "more=\(shown ? 1 : 0) menu=\(items.joined(separator: ", ")) tip=\(cell.debugTip) icon=\(cell.debugIcon)"
+        return "more=\(shown ? 1 : 0) menu=\(items.joined(separator: ", ")) tip=\(cell.debugTip) icon=\(cell.debugIcon)\(cell.debugAnswers)"
     }
 
     /// Scenarios (#1172): over 2.5 s of a running download, how many tip anchors left the window (each one restarts the
@@ -697,6 +700,7 @@ private final class LibraryListView: NSView, NSTextFieldDelegate, NSTableViewDat
         if let scrollHover { NotificationCenter.default.removeObserver(scrollHover) }
         if let mediaHiddenObserver { NotificationCenter.default.removeObserver(mediaHiddenObserver) }
         // Its files and its walk, if one waits, are no one's now.
+        easelScan?.cancel()
         let page = mediaPage
         Task { @MainActor in MediaScanner.shared.forget(page) }
     }
@@ -716,7 +720,7 @@ private final class LibraryListView: NSView, NSTextFieldDelegate, NSTableViewDat
 
     private func observe() {
         withObservationTracking {
-            _ = store.archive
+            _ = store.shownArchive
             _ = DownloadHistory.shared.entries
             _ = DownloadHistory.shared.live
             _ = DownloadHistory.shared.thumbnails.count
@@ -731,12 +735,41 @@ private final class LibraryListView: NSView, NSTextFieldDelegate, NSTableViewDat
         } onChange: { [weak self] in
             Task { @MainActor in self?.observe() }
         }
+        // Drawn on or renamed, an easel is written 0.4 s later or as its tab closes: whatever brings the list back here
+        // reads the files again. Typing in the search field doesn't.
+        easelRevision = nil
         reload()
     }
 
     private var needle: String { query.lowercased().trimmingCharacters(in: .whitespaces) }
 
+    /// A page owns one index, read again when something it observes changes. Typing filters the last scan.
+    private func scanEaselsIfNeeded() {
+        let revision = EaselFiles.Changes.shared.count
+        guard easelRevision != revision else { return }
+        easelRevision = revision
+        easelScan?.cancel()
+        let folder = AppPaths.file(SettingsSync.easelsName)
+        easelScan = Task.detached(priority: .userInitiated) { [weak self] in
+            let entries = EaselFolder.entries(in: folder)
+            await self?.showEasels(entries, revision: revision)
+        }
+    }
+
+    private func showEasels(_ entries: [EaselEntry], revision: Int) {
+        guard !Task.isCancelled, page == .easels, revision == EaselFiles.Changes.shared.count else { return }
+        easelScan = nil
+        easelEntries = entries
+        reload()
+    }
+
     private func reload(pageChanged: Bool = false) {
+        if pageChanged {
+            easelScan?.cancel()
+            easelScan = nil
+            easelEntries = nil
+            easelRevision = nil
+        }
         var out: [Row] = []
         mediaCard?.isHidden = true
         searchBox.alphaValue = 1
@@ -767,10 +800,7 @@ private final class LibraryListView: NSView, NSTextFieldDelegate, NSTableViewDat
         case .downloads:
             // Running, failed and cancelled downloads too, as in the tray (#245).
             let all = DownloadHistory.shared.library(query: "", incognito: incognito)
-            let shown = (needle.isEmpty ? all : DownloadHistory.shared.library(query: query, incognito: incognito)).filter {
-                guard case .finished(let e) = $0 else { return downloadFilter.isEmpty }
-                return downloadFilter.shows(profile: e.profile ?? "Default")
-            }
+            let shown = DownloadList.shown(all, query: query, filter: downloadFilter)
             for (label, indices) in Self.grouped(shown, date: \.date) {
                 out.append(.header(label))
                 for i in indices { out.append(.download(shown[i])) }
@@ -779,10 +809,14 @@ private final class LibraryListView: NSView, NSTextFieldDelegate, NSTableViewDat
             empty.show(symbol: "arrow.down.circle", title: all.isEmpty ? L10n.tr("Nothing here yet!") : L10n.tr("No matches"),
                        detail: all.isEmpty ? L10n.tr("Come back after you’ve found some cool stuff to save.") : nil)
         case .easels:
-            let all = EaselFiles.all()
-            let shown = needle.isEmpty ? all : all.filter { $0.title.lowercased().contains(needle) }
+            scanEaselsIfNeeded()
+            guard let scanned = easelEntries else { break }
+            let all = EaselFiles.all(onDisk: scanned)
+            // An open easel's name stays once its canvas has gone, also when the scan came before the file had it.
+            easelEntries = all
+            let text = needle
+            let entries = text.isEmpty ? all : all.filter { $0.title.lowercased().contains(text) }
             // Arc: one grid, newest edit first, two to a row, no day headers.
-            let entries = shown.map { EaselEntry(id: $0.id, title: $0.title, edited: $0.edited) }
             out = stride(from: 0, to: entries.count, by: 2).map { .easels(Array(entries[$0..<min($0 + 2, entries.count)])) }
             // Arc's empty Easels page: "Out of ideas!"
             empty.show(symbol: "pencil.and.scribble", title: all.isEmpty ? L10n.tr("Out of ideas!") : L10n.tr("No matches"),
@@ -799,7 +833,8 @@ private final class LibraryListView: NSView, NSTextFieldDelegate, NSTableViewDat
         case .archive:
             let filter = archiveFilter
             let text = needle
-            let shown = text.isEmpty && filter.isEmpty ? store.archive : store.archive.filter {
+            let archive = store.shownArchive
+            let shown = text.isEmpty && filter.isEmpty ? archive : archive.filter {
                 filter.shows($0) && (text.isEmpty || $0.item.displayTitle.lowercased().contains(text)
                     || ($0.item.tab?.url.lowercased().contains(text) ?? false))
             }
@@ -809,15 +844,15 @@ private final class LibraryListView: NSView, NSTextFieldDelegate, NSTableViewDat
                 out.append(.header(label))
                 for i in indices { out.append(.archived(shown[i])) }
             }
-            empty.show(symbol: "archivebox", title: store.archive.isEmpty ? L10n.tr("Nothing here yet!") : L10n.tr("No matches"),
-                       detail: store.archive.isEmpty ? L10n.tr("Tabs you close end up here.") : nil)
+            empty.show(symbol: "archivebox", title: store.shownArchive.isEmpty ? L10n.tr("Nothing here yet!") : L10n.tr("No matches"),
+                       detail: store.shownArchive.isEmpty ? L10n.tr("Tabs you close end up here.") : nil)
         }
         let inPlace = !pageChanged && (page == .downloads || page == .boosts)
             && ListRefresh.inPlace(old: rows.map(\.refreshKey), new: out.map(\.refreshKey))
         rows = out
         needsLayout = true
         let wasHidden = empty.isHidden
-        empty.isHidden = !out.isEmpty || (page == .media && mediaContent == .introduction)
+        empty.isHidden = !out.isEmpty || (page == .media && mediaContent == .introduction) || (page == .easels && easelEntries == nil)
         if empty.isHidden {
             empty.cancelAppearance()
         } else if wasHidden || pageChanged {
@@ -1023,7 +1058,7 @@ private final class LibraryListView: NSView, NSTextFieldDelegate, NSTableViewDat
         case .archive:
             let m = NSMenu()
             m.autoenablesItems = false
-            MenuItems.add(m, L10n.tr("Clear Archive"), enabled: !store.archive.isEmpty) { SidebarMenus.confirmClearArchive(store, in: window) }
+            MenuItems.add(m, L10n.tr("Clear Archive"), enabled: !store.shownArchive.isEmpty) { SidebarMenus.confirmClearArchive(store, in: window) }
             return m
         default: return nil
         }
@@ -1269,8 +1304,7 @@ extension LibraryListView: NSMenuDelegate {
             let actions = actions, store = store
             MenuItems.add(menu, L10n.tr("Restore")) { actions.restoreArchived(e.id) }
             MenuItems.add(menu, L10n.tr("Copy Link")) {
-                NSPasteboard.general.clearContents()
-                NSPasteboard.general.setString(CleanURL.withoutTrackers(e.item.tab?.url ?? ""), forType: .string)
+                CopyURL.put(CleanURL.withoutTrackers(e.item.tab?.url ?? ""), on: AppDelegate.pasteboard)
             }
             menu.addItem(.separator())
             MenuItems.add(menu, L10n.tr("Remove from Archive")) { store.removeFromArchive(e.id) }
@@ -1342,6 +1376,8 @@ private final class LibraryItemCell: NSView, NSDraggingSource {
     private let restoreButton = LibraryRowAction(symbol: "arrow.uturn.backward", label: L10n.tr("Restore"))
     /// A download's ••• on hover (Arc 1.17x, #649): Arc's row menu from a click, as a right-click gives it.
     private let moreButton = LibraryRowAction(symbol: "ellipsis", label: L10n.tr("More"))
+    /// A held download's Keep and Discard (#3051), there without the pointer.
+    private let answers = DownloadHoldAnswersView()
     private var listed: DownloadHistory.Listed?
     private var downAt: NSPoint?
     private var hovering = false { didSet { if hovering != oldValue { refreshHover(); needsLayout = true } } }
@@ -1364,7 +1400,7 @@ private final class LibraryItemCell: NSView, NSDraggingSource {
         card.addSubview(progressBadge)
         card.addSubview(title)
         card.addSubview(detail)
-        [binButton, restoreButton, moreButton].forEach(card.addSubview)
+        [binButton, restoreButton, moreButton, answers].forEach(card.addSubview)
     }
 
     /// The download's menu, as the ••• and a right-click show it (DownloadRowMenu, Arc's Download Context Menu).
@@ -1388,6 +1424,8 @@ private final class LibraryItemCell: NSView, NSDraggingSource {
     /// Scenarios (#1172): what stands in the row's tile, a running download's ring or the file's picture.
     var debugIcon: String { progressBadge.isHidden ? "file" : "ring \(Int(progressBadge.side))pt" }
 
+    var debugAnswers: String { answers.debugReadout }
+
     /// Scenarios: an archived row's Restore, as its click sends it.
     func debugRestore() { restore?() }
 
@@ -1402,6 +1440,7 @@ private final class LibraryItemCell: NSView, NSDraggingSource {
         listed = nil
         isDownloadRow = false
         progressBadge.isHidden = true
+        answers.show(nil, dark: colors.isDark)
         self.preview = preview
         self.restore = restore
         self.remove = remove
@@ -1449,6 +1488,7 @@ private final class LibraryItemCell: NSView, NSDraggingSource {
             }
             detail.stringValue = DownloadRow.subtitle(l.row, now: Date())
         }
+        answers.show(listed.live, dark: colors.isDark)
         progressBadge.isHidden = progress == nil
         if let progress { progressBadge.set(progress: progress) }
         if progress != nil {
@@ -1508,11 +1548,16 @@ private final class LibraryItemCell: NSView, NSDraggingSource {
         binButton.isHidden = !showsButtons
         restoreButton.isHidden = !showsButtons
         // Downloads uses the same trailing slot for its menu (#649).
-        let showsMore = hovering && isDownloadRow && listed != nil
-        moreButton.frame = restoreButton.frame
+        let showsMore = hovering && isDownloadRow && listed != nil && listed?.live?.hold?.showsMore != false
+        // A held one's answers keep their place; the ••• comes in beside them (DownloadHold.showsMore).
+        let answersWidth = answers.width
+        answers.frame = NSRect(x: card.bounds.width - DownloadsTrayRow.cancelInset - answersWidth, y: (h - DownloadHoldButtons.height) / 2,
+                               width: answersWidth, height: DownloadHoldButtons.height)
+        moreButton.frame = answers.isHidden ? restoreButton.frame
+            : restoreButton.frame.offsetBy(dx: answers.frame.minX - DownloadHoldButtons.gap - restoreButton.frame.maxX, dy: 0)
         moreButton.isHidden = !showsMore
         // HStack(spacing: 10) ends in a Spacer, so the text stops 10 + 8 pt short of the edge.
-        let end = showsButtons ? binButton.frame.minX - 4 : showsMore ? moreButton.frame.minX - 8 : card.bounds.width - 18
+        let end = showsButtons ? binButton.frame.minX - 4 : showsMore ? moreButton.frame.minX - 8 : !answers.isHidden ? answers.frame.minX - 8 : card.bounds.width - 18
         let tx = x + t + 10, tw = max(0, end - tx)
         // Arc centres the 17 and 15 pt lines with 2 pt between them.
         let top = (h - 34) / 2

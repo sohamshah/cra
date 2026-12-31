@@ -44,6 +44,8 @@ enum MCPInputTests {
         await checkChooserPreservesFilesWhenSetFileInputFilesThrows()
         await checkChooserPreservesFilesWhenCancelledAfterSetFileInputFiles()
         await checkChooserFrameRefusalDoesNotStage()
+        await checkFillAcceptsANumberFieldThatWritesItsNumberAnotherWay()
+        await checkANumberFieldThatKeepsEveryKeyTakesItsNumber()
         if !failures.isEmpty {
             for message in failures { fputs("FAIL: \(message)\n", stderr) }
             fputs("MCP input: \(failures.count) failed, \(checks) checks\n", stderr)
@@ -935,5 +937,70 @@ enum MCPInputTests {
         expect(discardedCalls.isEmpty, "frame chooser refusal must NEVER call discardUploads")
         expect(!browser.calls.contains { $0.method == "Page.setInterceptFileChooserDialog" },
                "frame chooser refusal must NEVER intercept choosers")
+    }
+
+    /// page_fill (or `tool`) of an empty number field whose page answers "9" with `value` and `valueNow`, `after` readings
+    /// late. Without `inputEvent` the page kept the key, so the field never got an input event.
+    @MainActor
+    private static func fillHour(value: String, valueNow: String? = nil, after: Int = 0, spin: Bool = true,
+                                 tool: String = "page_fill", inputEvent: Bool = true) async -> [String: Any] {
+        let browser = CraBrowser()
+        let counts = ["pointerdown": 1, "mousedown": 1, "pointerup": 1, "mouseup": 1, "click": 1, "keydown": 1, "keyup": 1, "input": inputEvent ? 1 : 0]
+        makeBaseHandler(browser: browser, counts: counts)
+        let base = browser.handler
+        var typed = false, readings = 0
+        browser.handler = { method, params in
+            if method == "Input.dispatchKeyEvent" || method == "Input.insertText", params["text"] as? String == "9" { typed = true }
+            let fn = params["functionDeclaration"] as? String ?? ""
+            guard method == "Runtime.callFunctionOn" else { return base?(method, params) ?? ("{}", nil) }
+            if fn.contains("this.retarget()") { return (json(["result": ["value": false]]), nil) }
+            if fn.contains("this.focusToken()") { return (json(["result": ["value": "token"]]), nil) }
+            if fn.contains("expandedChanged") { return (json(["result": ["value": ["counts": counts]]]), nil) }
+            guard (params["arguments"] as? [[String: Any]])?.count == 3 else { return base?(method, params) ?? ("{}", nil) }
+            if typed { readings += 1 }
+            let answered = typed && readings > after
+            return (json(["result": ["value": [
+                "x": 100.0, "y": 100.0, "hasHitPoint": true, "covered": false, "inViewport": true,
+                "counts": counts, "kind": "field", "editable": true, "value": answered ? value : "", "start": 0, "end": 0,
+                "multiline": false, "focused": true, "src": "", "inputType": "text", "autocomplete": "", "autofilled": false,
+                "spin": spin ? ["now": answered ? valueNow as Any? ?? NSNull() : NSNull(), "text": NSNull()] as Any : NSNull()
+            ] as [String: Any]]]), nil)
+        }
+        let input = MCPInput(browser: browser, position: CGPoint(x: 10, y: 10), canContinue: { true })
+        return await input.run(name: tool, arguments: ["selector": "#hour", "text": "9"])
+    }
+
+    // promise: #2939
+    @MainActor
+    private static func checkFillAcceptsANumberFieldThatWritesItsNumberAnotherWay() async {
+        let differs = "The field value differs from the requested edit"
+        for (name, result) in [
+            ("shows 9", await fillHour(value: "9")),
+            ("writes 09", await fillHour(value: "09")),
+            ("keeps 9 only in aria-valuenow", await fillHour(value: "", valueNow: "9")),
+            ("says 9 a moment later", await fillHour(value: "", valueNow: "9", after: 2)),
+        ] {
+            expect(result["isError"] as? Bool != true, "page_fill of a number field that \(name) must succeed, got: \(resultText(from: result))")
+        }
+        for (name, result) in [
+            ("a number field that holds 12", await fillHour(value: "12", valueNow: "9")),
+            ("a number field that took nothing", await fillHour(value: "")),
+            ("a text field that shows 09", await fillHour(value: "09", spin: false)),
+        ] {
+            expect(resultText(from: result).contains(differs), "page_fill of 9 into \(name) must be reported, got: \(resultText(from: result))")
+        }
+    }
+
+    /// Meta's hour field takes each key itself: no text, no input event, the number only in aria-valuenow.
+    // promise: #2999
+    @MainActor
+    private static func checkANumberFieldThatKeepsEveryKeyTakesItsNumber() async {
+        for tool in ["page_fill", "page_type"] {
+            let took = await fillHour(value: "", valueNow: "9", tool: tool, inputEvent: false)
+            expect(took["isError"] as? Bool != true, "\(tool) into a field that keeps every key must succeed, got: \(resultText(from: took))")
+            let other = await fillHour(value: "", valueNow: "19", tool: tool, inputEvent: false)
+            expect(resultText(from: other).contains("The field value differs from the requested edit"),
+                   "\(tool) of 9 into a field that made 19 of it must be reported, got: \(resultText(from: other))")
+        }
     }
 }

@@ -70,6 +70,7 @@ final class CommandBarView: NSView {
         return "field=\(field) selection=\(selection) \(row)"
     }
 
+    var debugCursor: String { text.debugCursor }
     /// cra://debug?commandBarRowFill (#2433): the selected row's fill as last drawn, "#RRGGBB at 0.86".
     var debugRowFill: String {
         guard let c = shownHighlight?.usingColorSpace(.sRGB) else { return "none" }
@@ -243,19 +244,19 @@ final class CommandBarView: NSView {
 
     required init?(coder: NSCoder) { fatalError() }
 
-    private var shownTones: (theme: SpaceTheme?, dark: Bool, bar: CommandBarTones, light: LittleCard.LightTones?)?
+    private var shownTones: (theme: SpaceTheme?, dark: Bool, tint: RGB?, bar: CommandBarTones, light: LittleCard.LightTones?)?
 
     /// The space's palette in the bar's own appearance (CraCore CommandBarTones), worked out once per
     /// theme and appearance rather than on every keystroke.
     private func tones(dark: Bool) -> (CommandBarTones, LittleCard.LightTones?) {
         let lightCard = card != nil && !dark
-        if let t = shownTones, t.theme == controller.theme, t.dark == dark, (t.light != nil) == lightCard {
+        if let t = shownTones, t.theme == controller.theme, t.dark == dark, t.tint == card?.tint, (t.light != nil) == lightCard {
             return (t.bar, t.light)
         }
         let theme = controller.theme ?? SpaceTheme(colors: ["#010220"], intensity: 1, noise: 0, appearance: "dark")
         let bar = CommandBarTones(theme: theme, dark: dark)
-        let light = lightCard ? LittleCard.LightTones(theme: theme) : nil
-        shownTones = (controller.theme, dark, bar, light)
+        let light = lightCard ? LittleCard.LightTones(theme: theme, tint: card?.tint) : nil
+        shownTones = (controller.theme, dark, card?.tint, bar, light)
         return (bar, light)
     }
 
@@ -399,7 +400,8 @@ final class CommandBarView: NSView {
         let panel = glassy ? CommandBarTones.glassPanel(dark: dark) : CommandBarTones.panel(dark: dark)
         tint.layer?.backgroundColor = Self.ink(panel.rgb, panel.alpha).cgColor
         if glassy {
-            glass.show(in: self, opacity: 1, dark: dark, cornerRadius: compact ? CGFloat(SidebarAddressPanel.cornerRadius) : 12,
+            let inside = CommandBarTones.glassTint(dark: dark, macOS: ProcessInfo.processInfo.operatingSystemVersion.majorVersion)
+            glass.show(in: self, opacity: 1, dark: dark, tint: inside.map { Self.ink($0.rgb, $0.alpha) }, cornerRadius: compact ? CGFloat(SidebarAddressPanel.cornerRadius) : 12,
                        regular: CommandBarTones.glass == .regular)
             glass.fit(to: bounds)
         } else {
@@ -424,11 +426,12 @@ final class CommandBarView: NSView {
             closeTile.layer?.backgroundColor = NSColor(lightCard.close).cgColor
             closeTile.contentTintColor = secondary
         } else {
-            tint.layer?.backgroundColor = LittlePalette.cardBar.cgColor
-            border.strokeColor = LittlePalette.cardBarBorder.cgColor
-            divider.layer?.backgroundColor = LittlePalette.cardDivider.cgColor
-            closeTile.layer?.backgroundColor = LittlePalette.cardClose.cgColor
-            closeTile.contentTintColor = LittlePalette.cardCloseGlyph
+            let fixed = LittleFixedTones.arc.tinted(by: card?.tint)
+            tint.layer?.backgroundColor = NSColor(fixed.cardBar).cgColor
+            border.strokeColor = NSColor(fixed.cardBarBorder).cgColor
+            divider.layer?.backgroundColor = NSColor(fixed.cardDivider).cgColor
+            closeTile.layer?.backgroundColor = NSColor(fixed.cardClose).cgColor
+            closeTile.contentTintColor = NSColor(fixed.cardCloseGlyph)
         }
         if CommandBarSlip.isOn { colourSlip(glassy: glassy) }
         let scope = c.scope
@@ -464,6 +467,7 @@ final class CommandBarView: NSView {
         shownHighlight = highlight
         shownFieldFill = fieldFill
         text.setSelectionFill(fieldFill, ink: fieldInk)
+        text.setCursor(CommandBarTones.cursor(dark: dark, glass: glassy).map { Self.ink($0) })
         // Not in Arc (#457, off by default): the site's colour fills the bar until its search ends. The wash
         // still plays on Tab and fades into it.
         shownFill = if c.isOpen, case .site(let site) = scope {
@@ -974,6 +978,8 @@ struct CommandBarCard: Equatable {
     var bottom: CGFloat
     var closeTrailing: CGFloat
     var dividerInset: CGFloat
+    /// The space's colour with "Little Window in the space’s color" on (#3059), nil for Arc's own card.
+    var tint: RGB?
 }
 
 /// The glow's panel reaches 420 pt past the bar, so near the top of the screen it crosses the

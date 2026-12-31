@@ -86,6 +86,12 @@ if let refusal = HeadlessLaunch.refusal(headless: HeadlessLaunch.isHeadless(argu
     exit(1)
 }
 
+// The everyday folder takes none of the variables that are there for tests (`TestHooks`), whoever started Cra.
+for name in TestHooks.variablesLeftOut(ProcessInfo.processInfo.environment.keys, folderIsOwn: AppPaths.allowsTestHooks) {
+    NSLog("Cra: \(name) ignored: it needs a data folder of its own (CRA_DATA_DIR)")
+    unsetenv(name)
+}
+
 MainActor.assumeIsolated {
     // Start-up phases count from here, before AppDelegate decodes the data folder's files.
     AutoFillHeuristics.install()
@@ -136,12 +142,14 @@ MainActor.assumeIsolated {
     CraLog.startSession(owner: profileIsFree)
     // Cookies and passwords move from the mock keychain to Cra's Keychain item first,
     // staged imports included, so everything below writes with the key Chromium reads.
-    SafeStorage.prepare(profileIsFree: profileIsFree && noOtherCra && !isHeadless)
+    // A Cra something outside may drive never uses that item (LaunchControl).
+    SafeStorage.prepare(profileIsFree: profileIsFree && noOtherCra && !isHeadless, mayUseKeychainKey: LaunchControl.mayUseKeychainKey)
     // This fork's own: Chromium drops the sign-ins it can't decrypt. A headless run has no sign-ins (SafeStorage).
     if !isHeadless { BlasKeyGate.waitUntilOpen() }
     if profileIsFree {
         let profile = AppPaths.chromiumCache.appendingPathComponent("Default", isDirectory: true)
         if CredentialImport.hasPending { CredentialImport.applyPending(root: AppPaths.chromiumCache) }
+        ExtensionDataImport.applyPending(root: AppPaths.chromiumCache)
         CredentialImport.repairImportedCookies(profileDir: profile)
         for folder in ProfileCleanup.chromiumFolders {
             CredentialImport.repairImportedLogins(profileDir: AppPaths.chromiumCache.appendingPathComponent(folder, isDirectory: true))
@@ -167,7 +175,7 @@ MainActor.assumeIsolated {
     var scopes = extensions.profiles
     if profileIsFree {
         do {
-            paths.append(try ChromiumFilterLists.install())
+            paths.append(try ChromiumFilterLists.install(restoreRules: delegate.store.settings.craBlocks(on: .chromium)))
             scopes = scopes.map { $0 + ",*" }
         } catch { CraLog.note("network filter setup failed: " + error.localizedDescription) }
     }
@@ -191,15 +199,13 @@ MainActor.assumeIsolated {
     CraLog.note(DevToolsPipeDescriptors.logLine(found: pipeDescriptorsAtLaunch, freed: freed))
     // Cra.app replaced while this Cra started: the new copy opens instead of Chrome stopping on its files.
     ReplacedAtLaunch.check()
-    // The everyday profile takes no --remote-debugging switch (ChromiumArguments). CRA_TEST_EVERYDAY_PROFILE=1 has a
-    // scenario's folder count as that profile; nothing makes the everyday one count as another.
-    let everydayProfile = HeadlessLaunch.isEverydayProfile(chromiumFolder: AppPaths.chromiumCache, defaultFolder: AppPaths.defaultSupportDir)
-        || ProcessInfo.processInfo.environment["CRA_TEST_EVERYDAY_PROFILE"] == "1"
-    let chromiumArguments = ChromiumArguments.forChromium(ProcessInfo.processInfo.arguments, everydayProfile: everydayProfile)
+    // The everyday profile takes no --remote-debugging switch (ChromiumArguments), nor does a copy of it (OutsideControl).
+    let chromiumArguments = ChromiumArguments.forChromium(ProcessInfo.processInfo.arguments, everydayProfile: !LaunchControl.current.switches)
     if !chromiumArguments.leftOut.isEmpty {
         // Engine -28 and later.
         if CraEngineRuntime.responds(to: #selector(CraEngineRuntime.setArguments(_:))) { CraEngineRuntime.setArguments(chromiumArguments.kept) }
-        CraLog.note("launch: left out on the everyday profile: \(chromiumArguments.leftOut.joined(separator: " "))")
+        let folder = LaunchControl.profileIsEveryday ? "the everyday profile" : "a profile with Cra's Keychain key"
+        CraLog.note("launch: left out on \(folder): \(chromiumArguments.leftOut.joined(separator: " "))")
     }
     let started = CraEngineRuntime.initialize(withCachePath: AppPaths.chromiumCache.path,
                                            userAgentProduct: "",

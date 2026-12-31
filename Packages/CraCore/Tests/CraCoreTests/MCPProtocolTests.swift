@@ -1,4 +1,4 @@
-import CraCore
+@testable import CraCore
 import CoreGraphics
 import Foundation
 import Testing
@@ -326,6 +326,35 @@ struct MCPProtocolTests {
         }
         for url in ["javascript:alert(1)", "file:///etc/passwd", "cra://action/quit", "/relative", "https:missing-host"] {
             #expect(!MCPProtocol.navigable(url))
+        }
+    }
+
+    @Test func emptyHostURLsAreNotNavigable() {
+        for url in [
+            "https://:443",
+            "https://user@",
+            "https://user:pass@:443/path",
+            "https://:443/path?a=1#b",
+            "http://@",
+            "http://:@",
+            "http://user:pass@",
+            "https://[]/",
+            "http://",
+            "https:///path",
+            "https://?q=1",
+            "https://#frag",
+        ] {
+            #expect(!MCPProtocol.navigable(url), "\(url) must not be navigable")
+        }
+        for url in [
+            "https://example.com",
+            "http://localhost:8080",
+            "http://[::1]:8080",
+            "http://127.0.0.1/",
+            "https://user@example.com",
+            "https://user:pass@example.com:8443/path?q=1#f",
+        ] {
+            #expect(MCPProtocol.navigable(url), "\(url) must remain navigable")
         }
     }
 
@@ -714,6 +743,8 @@ struct MCPProtocolTests {
                 return ["action": "set", "domains": ["example.com"], "requestHeaders": ["X-Test": "1"]]
             case "browser_repl":
                 return ["code": "return 1;"]
+            case "page_wait" where key == "match":
+                return ["tabId": "id", "event": "console"]
             default:
                 return ["tabId": "id"]
             }
@@ -872,14 +903,22 @@ struct MCPProtocolTests {
         #expect(MCPProtocol.problem(name: "folder_delete", arguments: ["folder": "Old", "moveTabsToToday": "yes"]) == "moveTabsToToday must be true or false.")
     }
 
+    @Test func tabMoveRejectsSelfAsAfterCaseInsensitively() {
+        let id = "00000000-0000-4000-8000-00000000000a"
+        #expect(MCPProtocol.problem(name: "tab_move", arguments: ["tabId": id, "after": id]) == "after must be another tab from tabs_list.")
+        #expect(MCPProtocol.problem(name: "tab_move", arguments: ["tabId": id, "after": id.uppercased(), "space": "Work"]) == "after must be another tab from tabs_list.")
+        #expect(MCPProtocol.problem(name: "tab_move", arguments: ["tabId": id, "after": "00000000-0000-4000-8000-00000000000b"]) == nil)
+        // Non-UUID tabIds stay open for MCPServer's unknownTab reply instead of turning into -32602.
+        #expect(MCPProtocol.problem(name: "tab_move", arguments: ["tabId": "id", "after": "id"]) == nil)
+    }
+
     @Test func toolsListWireSizeStaysWithinBudget() throws {
-        // Match MCPSession.swift wire serialization (compact JSON, sorted keys).
         let fullResponse = MCPProtocol.result(id: 1, value: ["tools": MCPProtocol.tools])
-        let fullData = try JSONSerialization.data(withJSONObject: fullResponse, options: [.sortedKeys])
+        let fullData = try MCPProtocol.encodeReply(fullResponse)
         let disabled = MCPSettings(allowsScripts: false, allowsHistory: false, allowsRepl: false).disabledTools
         let defaultTools = MCPProtocol.tools.filter { !disabled.contains($0["name"] as? String ?? "") }
         let defaultResponse = MCPProtocol.result(id: 1, value: ["tools": defaultTools])
-        let defaultData = try JSONSerialization.data(withJSONObject: defaultResponse, options: [.sortedKeys])
+        let defaultData = try MCPProtocol.encodeReply(defaultResponse)
 
         #expect(MCPProtocol.tools.count == 42)
         #expect(defaultTools.count == 37)
@@ -887,7 +926,7 @@ struct MCPProtocolTests {
         #expect(defaultData.count <= 30_000, "tools/list default wire size \(defaultData.count) B exceeds 30,000 B budget")
 
         let compactTools = MCPProtocol.tools.filter { $0["name"] as? String == "browser_repl" }
-        let compactData = try JSONSerialization.data(withJSONObject: MCPProtocol.result(id: 1, value: ["tools": compactTools]), options: [.sortedKeys])
+        let compactData = try MCPProtocol.encodeReply(MCPProtocol.result(id: 1, value: ["tools": compactTools]))
         #expect(compactTools.count == 1)
         #expect(compactData.count <= 1_000, "compact tools/list wire size \(compactData.count) B unexpectedly large")
 

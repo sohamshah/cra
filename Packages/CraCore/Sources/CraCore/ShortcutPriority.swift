@@ -154,10 +154,12 @@ public struct UseBothPresses: Equatable, Sendable {
         return true
     }
 
-    /// The toast's words after the keys' cap, as Arc's "[⌘S] again to Hide Sidebar" (#2135): the action's
-    /// name without a menu's "…".
+    /// The toast's words after the keys' cap, as Arc's "[⌘S] again to Hide Sidebar" (#2135), in Cra's language: the
+    /// action's name without a menu's "…". `action` is its English name (`KeyAction.name`); the toast is found by
+    /// these words when it has to go, so both sides pass the same.
     public static func againText(_ action: String) -> String {
-        "again to " + action.trimmingCharacters(in: CharacterSet(charactersIn: "…"))
+        let name = L10n.lookup(action).replacingOccurrences(of: "…", with: "").trimmingCharacters(in: .whitespaces)
+        return L10n.tr("again to \(name)")
     }
 
     /// `offerAfter` after the press of `action` at `pressedAt`: true when the page kept it. Cra then

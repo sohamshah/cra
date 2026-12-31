@@ -40,8 +40,9 @@ enum TestGesture {
     /// `modifiers`: keys held through the click (an Option-click on a link, #298). `right`: the
     /// right button (Back's history menu, #416).
     /// `gap`: seconds between a multi-click's presses, still counted as one double-click (#1087: a slower pair).
+    /// `time`: when the click says it was made, on `systemUptime`'s clock; now without one.
     static func click(at point: NSPoint, in window: NSWindow, clicks: Int = 1, modifiers: NSEvent.ModifierFlags = [],
-                      right: Bool = false, gap: TimeInterval = 0) {
+                      right: Bool = false, gap: TimeInterval = 0, time: TimeInterval? = nil) {
         let (window, point) = routed(window, point)
         let target = inputWindow(window)
         // clickAt measures from the top left, even when the front window is a different height.
@@ -50,7 +51,8 @@ enum TestGesture {
         // A double-click is two presses, the second with clickCount 2, as AppKit counts them.
         func press(_ count: Int) {
             for (type, pressure) in [(down, Float(1)), (up, 0)] {
-                guard let e = NSEvent.mouseEvent(with: type, location: location, modifierFlags: modifiers, timestamp: ProcessInfo.processInfo.systemUptime,
+                guard let e = NSEvent.mouseEvent(with: type, location: location, modifierFlags: modifiers,
+                                                 timestamp: time ?? ProcessInfo.processInfo.systemUptime,
                                                  windowNumber: target.windowNumber, context: nil, eventNumber: 0, clickCount: count,
                                                  pressure: pressure) else { return }
                 post(e)

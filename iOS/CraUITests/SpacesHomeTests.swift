@@ -156,6 +156,44 @@ final class SpacesHomeTests: BrowserTestCase {
         XCTAssertFalse(app.buttons["space-tab-Inbox"].exists, "not the one iCloud Drive still has")
     }
 
+    // promise: #2866
+    /// A long press on a tab in the Spaces sheet: Edit… gives it a name, Remove takes it out of the list. Both show at once
+    /// and go to the Mac as this phone's requests; the Mac's own file is never written.
+    func testALongPressOnATabRenamesAndRemovesIt() throws {
+        let folder = try macFolder()
+        launch(["-CraOpenURL", Self.page("First"), "-CraSearch", "NO", "-CraSyncDir", folder.path])
+        waitForPage("First")
+        openSpacesFromTheTabRow()
+        passSharePrompt()
+        let inbox = app.buttons["space-tab-Inbox"]
+        XCTAssertTrue(inbox.waitForExistence(timeout: 8))
+        inbox.press(forDuration: 1.2)
+        XCTAssertTrue(app.buttons["space-tab-edit"].waitForExistence(timeout: 5), "the menu came up")
+        keep("space-tab-menu")
+        app.buttons["space-tab-edit"].tap()
+        let field = app.alerts.textFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        XCTAssertEqual(field.value as? String, "Inbox", "the name it has")
+        field.tap()
+        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 8) + "Post")
+        keep("space-tab-rename")
+        app.buttons["Save"].tap()
+        let post = app.buttons["space-tab-Post"]
+        XCTAssertTrue(post.waitForExistence(timeout: 5), "the new name, at once")
+        XCTAssertEqual(try requests(in: folder).map(\.action), [.rename])
+
+        post.press(forDuration: 1.2)
+        XCTAssertTrue(app.buttons["space-tab-remove"].waitForExistence(timeout: 5))
+        app.buttons["space-tab-remove"].tap()
+        XCTAssertTrue(post.waitForNonExistence(timeout: 5), "gone from the list")
+        XCTAssertFalse(app.buttons["space-tab-Inbox"].exists)
+        keep("space-tab-removed")
+        for _ in 0..<20 where try requests(in: folder).map(\.action) != [.unpin] { usleep(250_000) }
+        XCTAssertEqual(try requests(in: folder).map(\.action), [.unpin], "a removed tab's name isn't sent")
+        XCTAssertEqual(try String(contentsOf: folder.appendingPathComponent("sidebar.json"), encoding: .utf8), SpacesTests.macSidebar,
+                       "the Mac's file is untouched")
+    }
+
     /// This phone's requests beside the Mac's bundle, once there are `count` of them (or after a few seconds).
     private func requests(in folder: URL, count: Int = 1) throws -> [PhonePins.Request] {
         let decoder = JSONDecoder()

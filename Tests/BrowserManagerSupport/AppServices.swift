@@ -56,19 +56,20 @@ enum TestRoot { case today }
     /// What the lists hide on a host, as a case sets it: the hiding stylesheet and the procedural selectors.
     var styles: [String: String] = [:]
     var procedurals: [String: [String]] = [:]
-    func isPaused(url: String) -> Bool { false }
+    var pausedURL: String?
+    func isPaused(url: String) -> Bool { url == pausedURL }
     /// Settings ▸ Privacy ▸ Ad blocker, as a case sets it.
     var adBlocker = AdBlocker.cra
     func blocks(on engine: PageEngine) -> Bool { adBlocker.blocker(on: engine) == .cra }
     /// The pop-ups a case's `$popup` rules stop, by address, and the page each was asked from (PopupFilters).
     var stoppedPopups: Set<String> = []
     private(set) var popupOpeners: [String] = []
-    func blocksPopup(url: String, opener: String) -> Bool {
+    func blocksPopup(url: String, opener: String, on engine: PageEngine) -> Bool {
         popupOpeners.append(opener)
         return stoppedPopups.contains(url)
     }
-    func style(for host: String) -> String { styles[host] ?? "" }
-    func procedural(for host: String) -> [String] { procedurals[host] ?? [] }
+    func style(for host: String, on engine: PageEngine) -> String { styles[host] ?? "" }
+    func procedural(for host: String, on engine: PageEngine) -> [String] { procedurals[host] ?? [] }
 }
 /// The filter lists' page scripts (#845): the selectors named, so a case can see which ran.
 @MainActor enum FilterPageScripts {
@@ -82,6 +83,7 @@ enum LinkTabPlacement { typealias Slot = SidebarStore.LinkSlot }
     static let documentReplaced = Notification.Name("CraSidebarDocumentReplaced")
     struct Settings {
         var autoPictureInPicture = false
+        var autoPictureInPictureOnMinimize = true
         /// Hosts whose Site Control Center switch turned automatic Picture in Picture off.
         var autoPictureInPictureOff: Set<String> = []
         func allowsAutoPictureInPicture(url: String) -> Bool {
@@ -135,6 +137,11 @@ enum LinkTabPlacement { typealias Slot = SidebarStore.LinkSlot }
     var standaloneWindows: Set<UUID> = []
     func isStandalone(space id: UUID?) -> Bool { id.map { standaloneSpaces.contains($0) || incognitoItems.contains($0) } ?? false }
     func isStandalone(window id: UUID?) -> Bool { id.map(standaloneWindows.contains) ?? false || isStandalone(space: focusedSpace) }
+    /// Tabs of a locked space (Discussion #929).
+    var lockedItems: Set<UUID> = []
+    func isLocked(item id: UUID) -> Bool { lockedItems.contains(id) }
+    var lockedSpaces: Set<UUID> = []
+    func isLocked(space id: UUID?) -> Bool { id.map(lockedSpaces.contains) ?? false }
     var pinnedItems: Set<UUID> = []
     var favoriteItems: Set<UUID> = []
     func isPinned(_ id: UUID) -> Bool { pinnedItems.contains(id) || favoriteItems.contains(id) }
@@ -241,6 +248,7 @@ enum LinkTabPlacement { typealias Slot = SidebarStore.LinkSlot }
     /// The URLs a finished load counted as visits, in order.
     var visits: [String] = []
     func recordVisit(url: String, title: String, profile: UUID?) { visits.append(url) }
+    func takeBackVisit(url: String) { visits.lastIndex(of: url).map { _ = visits.remove(at: $0) } }
     /// The titles a page set while it loaded or just after, by the visit they went to (HistoryTitle, PR #1029).
     var retitled: [(url: String, title: String)] = []
     func retitleVisit(url: String, title: String) { retitled.append((url, title)) }
@@ -322,13 +330,24 @@ typealias AppSettings = SidebarStore.Settings
 enum BrowsingDataClear {
     enum Range { case allTime }
     static func historyRange(messageJSON: String, now: Date) -> Range? { nil }
+    static func downloadsRange(messageJSON: String, now: Date) -> Range? { nil }
     struct WebKitClear {}
     static func webKitClear(messageJSON: String, now: Date) -> WebKitClear? { nil }
+}
+@MainActor
+final class DownloadHistory {
+    static let shared = DownloadHistory()
+    func clear(_ range: BrowsingDataClear.Range, profile: String) {}
 }
 enum TabSwitcherMetrics { static let thumbnail = NSSize(width: 320, height: 200) }
 enum HitchMonitor { static func mark(_ event: String) {} }
 /// BrowserManager wakes a profile's sleeping filter worker when a page opens (#2145); the harness has no filters.
-enum ChromiumFilterLists { @MainActor static func syncIfNeeded(for browser: CraBrowser) {} }
+@MainActor enum ChromiumFilterLists {
+    static func syncIfNeeded(for browser: CraBrowser) {}
+    static var restoringRules = false
+    static var pending: [@MainActor () -> Void] = []
+    static func afterRestoringPauses(_ ready: @escaping @MainActor () -> Void) { pending.append(ready) }
+}
 /// A committed page lets its own redirect to another app ask once again (#560); no sheets here.
 @MainActor enum AppLinkPrompt { static func pageLoaded(_ browser: CraBrowser) {} }
 @MainActor

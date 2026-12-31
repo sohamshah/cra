@@ -110,6 +110,7 @@ final class SpaceCreationView: NSView, NSTextFieldDelegate, NSPopoverDelegate {
     private func show(_ draft: SpaceCreationDraft?) {
         guard let draft else { return }
         if name.stringValue != draft.title, name.currentEditor() == nil { name.stringValue = draft.title }
+        iconButton.normalizeSize = store.settings.normalizeSpaceIconSize
         iconButton.icon = draft.icon
         create.isOn = draft.canCreate
         pill.title = store.profileName(draft.profile)
@@ -248,7 +249,8 @@ final class SpaceCreationView: NSView, NSTextFieldDelegate, NSPopoverDelegate {
         }
         let picker = SpaceIconPicker(current: draft.icon.emoji, currentSymbol: draft.icon.symbol, currentImage: draft.icon.image,
                                      onPick: { set(.emoji($0)) }, onPickSymbol: { set(.symbol($0)) },
-                                     onPickImage: { set(.image($0)) }, onRemove: { set(.none) })
+                                     onPickImage: { set(.image($0)) }, onRemove: { set(.none) },
+                                     normalizeImageSize: store.settings.normalizeSpaceIconSize)
         let host = NSHostingController(rootView: picker)
         host.sizingOptions = []
         host.preferredContentSize = picker.size
@@ -427,18 +429,25 @@ final class SpaceCreationView: NSView, NSTextFieldDelegate, NSPopoverDelegate {
         let image: NSImage?
         let face: String
         let side = A.cardIcon
+        let normalize = store.settings.normalizeSpaceIconSize
         switch icon {
         case .emoji(let e):
             face = e
-            image = SpaceMenuIcon.image(emoji: e, symbol: nil, size: side)
+            let emojiSize = normalize ? SpaceIconImage.normalizedEmojiFontSize(for: e, target: side) : side
+            image = SpaceMenuIcon.image(emoji: e, symbol: nil, size: emojiSize)
         case .symbol(let s):
             face = s
-            image = NSImage(systemSymbolName: s, accessibilityDescription: nil)?
-                .withSymbolConfiguration(.init(pointSize: side * 0.8, weight: .medium).applying(.init(hierarchicalColor: .black)))
+            if normalize, let fitted = SpaceIconImage.normalizedSymbol(s, points: side, weight: .medium) {
+                image = SpaceIconImage.inked(fitted, .black)
+            } else {
+                image = NSImage(systemSymbolName: s, accessibilityDescription: nil)?
+                    .withSymbolConfiguration(.init(pointSize: side * 0.8, weight: .medium).applying(.init(hierarchicalColor: .black)))
+            }
         case .image(let d):
             face = "image"
             // In black like the symbol, when the space will draw it in the theme's ink.
-            image = NSImage(data: d).map { SpaceIconImage.tintsByDefault(d) ? SpaceIconImage.inked($0, .black) : $0 }
+            let raw = normalize ? SpaceIconImage.image(d, points: side, template: false, normalized: true) : NSImage(data: d)
+            image = raw.map { SpaceIconImage.isOneColour(d) ? SpaceIconImage.inked($0, .black) : $0 }
         case .none:
             face = "empty"
             image = nil
@@ -503,6 +512,7 @@ final class SpaceCreationIconButton: NSView {
     var onClick: () -> Void = {}
     var ink: NSColor = .secondaryLabelColor { didSet { needsDisplay = true } }
     var icon: SpaceIcon = .none { didSet { if icon != oldValue { refresh() } } }
+    var normalizeSize = false { didSet { if normalizeSize != oldValue { refresh() } } }
     private let emoji = EmojiLabel.sidebar(size: 14)
     private let symbol = NSImageView()
     private var hovered = false { didSet { needsDisplay = true } }
@@ -535,15 +545,23 @@ final class SpaceCreationIconButton: NSView {
         symbol.isHidden = true
         switch icon {
         case .emoji(let e):
+            emoji.font = .systemFont(ofSize: normalizeSize ? SpaceIconImage.normalizedEmojiFontSize(for: e, target: SpaceIconSize.headerTarget) : 14)
             emoji.stringValue = e
             emoji.isHidden = false
         case .symbol(let s):
-            symbol.image = NSImage(systemSymbolName: s, accessibilityDescription: nil)
+            symbol.image = normalizeSize
+                ? SpaceIconImage.normalizedSymbol(s, points: SpaceIconSize.headerTarget, weight: .medium)
+                : NSImage(systemSymbolName: s, accessibilityDescription: nil)
             symbol.isHidden = false
         case .image(let d):
             // A template, tinted as the symbols are, when the space will draw it in the theme's ink.
-            symbol.image = NSImage(data: d)
-            symbol.image?.isTemplate = SpaceIconImage.tintsByDefault(d)
+            symbol.image = normalizeSize
+                ? SpaceIconImage.image(d, points: SpaceIconSize.headerTarget, template: SpaceIconImage.isOneColour(d), normalized: true)
+                : {
+                    let raw = NSImage(data: d)
+                    raw?.isTemplate = SpaceIconImage.isOneColour(d)
+                    return raw
+                }()
             symbol.isHidden = false
         case .none: break
         }

@@ -2,6 +2,7 @@ import AppKit
 import CraCore
 import CraEngine
 import Foundation
+import Sparkle
 
 // MARK: - Minimal app doubles so production DarkWebsitesSetting, LiveFolderManager and SoftwareUpdater compile directly.
 
@@ -20,6 +21,7 @@ final class SidebarStore {
 
     let clock: Scheduler
     var settings = AppSettings()
+    var profiles: [BrowserProfile] = []
     var chromiumProfilePaths: [String?] = [nil]
     var liveFolders: [SidebarItem] = []
     var liveFolderVersions: [UUID: UUID] = [:]
@@ -88,10 +90,14 @@ final class SidebarStore {
     }
     func rename(_ id: UUID, to title: String) {}
     func tabs(under id: UUID) -> [SidebarItem] { [] }
-    func space(_ id: UUID) -> Space? { nil }
+    var spaces: [Space] = []
+    func space(_ id: UUID) -> Space? { spaces.first { $0.id == id } }
     func isStandalone(space id: UUID) -> Bool { false }
+    /// Every tab made: its address and the space it was sent to (nil = the one in use).
+    var madeTabs: [(url: String, space: UUID?)] = []
     @discardableResult func createTab(url: String, in space: UUID? = nil, select: Bool, window: UUID) -> SidebarItem {
-        SidebarItem.folder(url, parent: nil)
+        madeTabs.append((url, space))
+        return SidebarItem.folder(url, parent: nil)
     }
     func focusedSpaceID(window: UUID) -> UUID { UUID() }
 }
@@ -130,12 +136,14 @@ final class AppCompositionStub {
 
 @MainActor
 final class BrowserManagerStub {
-    func beginRedirectRouting(for id: UUID, space: UUID) {}
+    var redirectsFollowed: [UUID] = []
+    func beginRedirectRouting(for id: UUID, space: UUID) { redirectsFollowed.append(id) }
 }
 
 @MainActor
 final class MainWindowStub {
     let windowID = UUID()
+    let focusedSpaceID = UUID()
     let browsers = BrowserManagerStub()
     func showWindow(_ sender: Any?) {}
 }
@@ -153,9 +161,22 @@ final class AppDelegate {
 
     func relaunch() {}
     func confirmQuitCancellingDownloads() -> Bool { true }
-    func prepareForUpdateRelaunch() {}
+    var relaunches = 0
+    func prepareForUpdateRelaunch() { relaunches += 1 }
     func useNormalWindow(forSpace id: UUID? = nil) -> MainWindowStub { main }
-    func autoUpdateBlocker() -> String? { nil }
+    var normalWindow: MainWindowStub { main }
+    /// The spaces asked about, and the answer: refused, `then` doesn't run.
+    var unlocksAsked: [UUID] = []
+    var allowsUnlock = true
+    func unlockSpace(_ id: UUID, then: @escaping @MainActor () -> Void) {
+        unlocksAsked.append(id)
+        if allowsUnlock { then() }
+    }
+    var updateBlocker: String?
+    func autoUpdateBlocker() -> String? { updateBlocker }
+    /// Every question to the pages, for the test to answer.
+    var pageQuestions: [@MainActor (Bool) -> Void] = []
+    func pageWantsToStay(_ done: @escaping @MainActor (Bool) -> Void) { pageQuestions.append(done) }
 }
 
 @MainActor
@@ -177,6 +198,7 @@ final class UpdatePrewarmer {
 final class DownloadHistory {
     static let shared = DownloadHistory()
     var hasRunningDownloads = false
+    var lastEnded: Date?
 }
 
 @MainActor
@@ -217,6 +239,11 @@ enum IdleTimersPrefsTests {
         await testCoalescedRefreshAbortAndForceEdgeCases()
         await testSoftwareUpdaterBundleCheckTimerLifecycle()
         testSoftwareUpdaterPrepareLaunchFlags()
+        testCardLinksUnlockTheirSpaceFirst()
+        testUpdateIsNotedAsCraStarts()
+        testOnlyTheUpdatedCraTakesTheUpdateNote()
+        testAutomaticRestartWaitsForPagesAndDownloads()
+        testTranslatedSitePromptsResetCoversContainers()
         print("Idle timers and prefs: \(checks) checks passed")
     }
 
@@ -1024,5 +1051,214 @@ enum IdleTimersPrefsTests {
         unsetenv("CRA_TEST_AUTO_UPDATE_LAUNCH")
         updater.prepareLaunchFlags()
         expect(updater.launchedByAutoUpdate, "prepareLaunchFlags is idempotent on repeated calls")
+    }
+
+    // promise: #2850
+    /// The "Cra updated!" card's links unlock the space they open in first: the one Air Traffic Control routes the address
+    /// to, else the one in use. Refused, nothing opens and Star on GitHub stays on the card.
+    @MainActor
+    private static func testCardLinksUnlockTheirSpaceFirst() {
+        let app = AppDelegate(clock: ManualScheduler())
+        let work = Space(id: UUID(), title: "Work", emoji: "", theme: SpaceTheme.presets[0], favoritesContainerID: UUID(),
+                         pinnedContainerID: UUID(), todayContainerID: UUID(), createdAt: Date())
+        app.store.spaces = [work]
+        app.store.settings.linkRoutes = [LinkRoute(match: .contains, text: "crabrowser.app/release-notes", destination: .space(work.id))]
+        let updater = SoftwareUpdater()
+        updater.start(app: app)
+        let inUse = app.main.focusedSpaceID
+
+        app.allowsUnlock = false
+        updater.openReleaseNotes()
+        updater.openSponsors()
+        updater.openRepository()
+        expect(app.unlocksAsked == [work.id, inUse, inUse], "each link asks for the space it opens in")
+        expect(app.store.madeTabs.isEmpty, "refused, nothing opens")
+        expect(UpdatedCardRow.rows(app.store.settings).contains(.star), "and Star on GitHub stays")
+
+        app.allowsUnlock = true
+        updater.openReleaseNotes()
+        expect(app.store.madeTabs.count == 1 && app.store.madeTabs[0].url == UpdatedCardRow.whatsNew.url
+               && app.store.madeTabs[0].space == work.id, "unlocked, a routed link opens in its route's space")
+        expect(app.main.browsers.redirectsFollowed.isEmpty, "where no redirect moves it")
+        updater.openSponsors()
+        expect(app.store.madeTabs.last?.url == UpdatedCardRow.sponsor.url && app.store.madeTabs.last?.space == nil
+               && app.main.browsers.redirectsFollowed.count == 1, "another opens in the space in use, its redirect followed")
+        updater.openRepository()
+        expect(app.store.madeTabs.last?.url == UpdatedCardRow.star.url && !UpdatedCardRow.rows(app.store.settings).contains(.star),
+               "Star on GitHub goes once it has opened")
+    }
+
+    // promise: #2943
+    /// The version Cra updated to is noted for the home page's What's New line as Cra starts, in place of an older one,
+    /// and stays noted once the "Cra updated!" card is closed: no home page has to show in between.
+    @MainActor
+    private static func testUpdateIsNotedAsCraStarts() {
+        let app = AppDelegate(clock: ManualScheduler())
+        app.store.settings.homePage.noteUpdate(to: "1.0.2")
+        let updater = SoftwareUpdater()
+        updater.start(app: app)
+        expect(app.store.settings.homePage.whatsNewVersion == "1.0.2", "a launch that isn't an update notes nothing")
+        let updated = SoftwareUpdater()
+        updated.debugUpdated("1.0.3")
+        expect(app.store.settings.homePage.whatsNewVersion == "1.0.2", "nothing is noted before Cra starts")
+        updated.start(app: app)
+        expect(app.store.settings.homePage.whatsNewVersion == "1.0.3", "the update is noted as Cra starts (#2943)")
+        updated.dismissBanner()
+        expect(updated.updatedTo == nil && app.store.settings.homePage.whatsNewVersion == "1.0.3", "and stays when its card is closed")
+    }
+
+    /// The note that brings the "Cra updated!" card survives every other copy of Cra that starts before the updated one: a
+    /// copy on a data folder of its own shares the installed Cra's defaults, and a development build is another build.
+    @MainActor
+    private static func testOnlyTheUpdatedCraTakesTheUpdateNote() {
+        let d = UserDefaults(suiteName: "dk.kildahl.cra.update-note-test")!
+        let (note, restarted) = ("updateSummaryPendingBuild", "automaticUpdateWillRelaunchApp")
+        defer { d.removePersistentDomain(forName: "dk.kildahl.cra.update-note-test") }
+        func launch(build: String, dataFolder: String? = nil) -> SoftwareUpdater {
+            let updater = SoftwareUpdater()
+            updater.prepareLaunchFlags(environment: dataFolder.map { ["CRA_DATA_DIR": $0] } ?? [:], defaults: d,
+                                       bundleID: "dk.kildahl.cra", version: "1.0.7", build: build)
+            return updater
+        }
+        d.set("1007", forKey: note)
+        d.set(true, forKey: restarted)
+
+        let scenario = launch(build: "1007", dataFolder: "/tmp/cra-scenario")
+        expect(scenario.updatedTo == nil && !scenario.launchedByAutoUpdate, "a test copy isn't after the installed Cra's update")
+        expect(d.string(forKey: note) == "1007" && d.bool(forKey: restarted), "and leaves its notes alone")
+
+        let other = launch(build: "1")
+        expect(other.updatedTo == nil && d.string(forKey: note) == "1007", "another build leaves the note for the one it names")
+
+        let updated = launch(build: "1007")
+        expect(updated.updatedTo == "1.0.7", "the updated Cra shows its card")
+        expect(d.string(forKey: note) == nil, "once")
+        expect(launch(build: "1007").updatedTo == nil, "and not at the launch after")
+    }
+
+    // promise: #2909
+    /// A downloaded update restarts Cra by itself once nobody is here, but not while a page wants to stay (a transfer of
+    /// its own, unsaved work), a download ended a moment ago, or what held it came up while the pages answered.
+    @MainActor
+    private static func testAutomaticRestartWaitsForPagesAndDownloads() {
+        setenv("CRA_UPDATE_IDLE_SECONDS", "0", 1)
+        defer {
+            unsetenv("CRA_UPDATE_IDLE_SECONDS")
+            DownloadHistory.shared.lastEnded = nil
+            for key in ["automaticUpdateWillRelaunchApp", "updateSummaryPendingBuild"] { UserDefaults.standard.removeObject(forKey: key) }
+        }
+        let clock = ManualScheduler()
+        let app = AppDelegate(clock: clock)
+        let updater = SoftwareUpdater()
+        updater.start(app: app)
+        updater.automaticallyUpdates = true
+        var installs = 0
+        let item = SUAppcastItem()
+        (item.displayVersionString, item.versionString) = ("9.9.9", "999")
+        _ = updater.updater(SPUUpdater(hostBundle: .main, applicationBundle: .main, userDriver: updater, delegate: updater),
+                            willInstallUpdateOnQuit: item) { installs += 1 }
+
+        clock.advance(by: 1)
+        expect(app.pageQuestions.count == 1 && installs == 0, "the pages are asked before the restart")
+        clock.advance(by: 5)
+        expect(app.pageQuestions.count == 1, "and once, while they answer")
+        app.pageQuestions.removeFirst()(true)
+        expect(installs == 0 && app.relaunches == 0, "a page that wants to stay holds the restart (#2909)")
+        clock.advance(by: UpdateRestartHold.askAgain - 10)
+        expect(app.pageQuestions.isEmpty, "it is left alone for a while")
+        clock.advance(by: 20)
+        expect(app.pageQuestions.count == 1, "then asked again")
+
+        app.updateBlocker = "a download is in progress"
+        app.pageQuestions.removeFirst()(false)
+        expect(installs == 0, "a download that started while the pages answered holds it")
+        app.updateBlocker = nil
+
+        DownloadHistory.shared.lastEnded = clock.now
+        clock.advance(by: UpdateRestartHold.downloadsSettle - 5)
+        expect(app.pageQuestions.isEmpty && installs == 0, "the next of many downloads may follow the one that just ended")
+        clock.advance(by: 10)
+        expect(app.pageQuestions.count == 1, "ten minutes on, the pages are asked")
+
+        updater.automaticallyUpdates = false
+        app.pageQuestions.removeFirst()(false)
+        expect(installs == 0, "switched off meanwhile, Cra never restarts by itself")
+        updater.automaticallyUpdates = true
+        clock.advance(by: 1)
+        app.pageQuestions.removeFirst()(false)
+        expect(installs == 1 && app.relaunches == 1, "with nothing to lose the update restarts Cra")
+    }
+
+    @MainActor
+    private static func testTranslatedSitePromptsResetCoversContainers() {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("cra-translate-reset-\(UUID().uuidString)", isDirectory: true)
+        try! FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let clock = ManualScheduler()
+        let store = SidebarStore(clock: clock)
+        let regular = BrowserProfile(id: UUID(), name: "Work")
+        let regularPath = AppPaths.chromiumCache.appendingPathComponent(regular.directoryName, isDirectory: true).path
+        let loadedContainer = root.appendingPathComponent("Container Loaded", isDirectory: true).path
+        let loadingContainer = root.appendingPathComponent("Container Loading", isDirectory: true).path
+        let unloadedContainerURL = root.appendingPathComponent("Container Unloaded", isDirectory: true)
+        let unloadedContainer = unloadedContainerURL.path
+        try! FileManager.default.createDirectory(at: unloadedContainerURL, withIntermediateDirectories: true)
+        let prefsFile = unloadedContainerURL.appendingPathComponent("Preferences")
+        let initialPrefs = #"{"profile":{"name":"Shopping"},"translate":{"enabled":true},"translate_site_blocklist_with_time":{"example.net":"13345678901234567"},"translate_blocked_languages":["en","de"]}"#
+        try! Data(initialPrefs.utf8).write(to: prefsFile)
+
+        store.profiles = [regular]
+        store.chromiumProfilePaths = [nil, regularPath, loadedContainer, loadingContainer, unloadedContainer]
+
+        let savedLoaded = CraEngineRuntime.loadedProfiles
+        let savedLoading = CraEngineRuntime.loadingProfiles
+        let savedPrefs = CraEngineRuntime.prefs
+        defer {
+            CraEngineRuntime.loadedProfiles = savedLoaded
+            CraEngineRuntime.loadingProfiles = savedLoading
+            CraEngineRuntime.prefs = savedPrefs
+        }
+
+        let seeded: [String: String] = [
+            "translate_site_blocklist_with_time": #"{"example.com":"13345678901234567"}"#,
+            "translate_blocked_languages": #"["en","fr"]"#,
+        ]
+        CraEngineRuntime.loadedProfiles = ["Default", regularPath, loadedContainer]
+        CraEngineRuntime.loadingProfiles = [loadingContainer]
+        CraEngineRuntime.prefs = [
+            "Default": seeded,
+            regularPath: seeded,
+            loadedContainer: seeded,
+            loadingContainer: seeded,
+        ]
+        CraEngineRuntime.resetRecorder()
+
+        let firstReached = TranslatedSitePrompts.reset(store: store)
+        expect(firstReached == 4, "reset reaches Default, regular profile, loaded container, and unloaded container file (got \(firstReached))")
+        for key in ["Default", regularPath, loadedContainer] {
+            for pref in TranslateReset.preferences {
+                expect(CraEngineRuntime.prefs[key]?[pref] == nil, "\(key) cleared \(pref)")
+            }
+        }
+        expect(CraEngineRuntime.prefs[loadingContainer]?["translate_site_blocklist_with_time"] != nil,
+               "loading container waits for ProfileLoads before resetting")
+
+        let diskAfterFirst = try! JSONSerialization.jsonObject(with: Data(contentsOf: prefsFile)) as! [String: Any]
+        for pref in TranslateReset.preferences {
+            expect(diskAfterFirst[pref] == nil, "unloaded container Preferences cleared \(pref)")
+        }
+        expect((diskAfterFirst["translate"] as? [String: Any])?["enabled"] as? Bool == true,
+               "unloaded container keeps translate.enabled")
+        expect((diskAfterFirst["profile"] as? [String: Any])?["name"] as? String == "Shopping",
+               "unloaded container keeps unrelated profile prefs")
+
+        CraEngineRuntime.fireProfileLoaded(loadingContainer)
+        for pref in TranslateReset.preferences {
+            expect(CraEngineRuntime.prefs[loadingContainer]?[pref] == nil, "loading container cleared \(pref) once loaded")
+        }
+
+        let secondReached = TranslatedSitePrompts.reset(store: store)
+        expect(secondReached == 4, "repeat reset reaches 4 loaded profiles and skips already-clean unloaded file (got \(secondReached))")
     }
 }

@@ -83,7 +83,7 @@ public enum HeadlessLaunch {
     }
 
     private static func isSameFolder(_ one: URL, _ other: URL) -> Bool {
-        let paths = [one, other].map { $0.standardizedFileURL.resolvingSymlinksInPath() }
+        let paths = [one, other].map { DataFolderPath.resolvedWhereItExists($0) }
         if paths[0].path == paths[1].path { return true }
         let ids = paths.map { try? $0.resourceValues(forKeys: [.fileResourceIdentifierKey]).fileResourceIdentifier }
         guard let first = ids[0], let second = ids[1] else { return false }

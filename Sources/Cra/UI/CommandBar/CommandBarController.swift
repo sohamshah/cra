@@ -266,9 +266,9 @@ extension CommandBarController {
         previewText = nil
     }
 
-    /// Search suggestions, history or engines changed: list again, keeping the selection on its row while that is
-    /// listed. Once the arrows moved the selection for what is typed, nothing that comes in changes the rows: only
-    /// one that went away leaves (CraCore CommandBarRelist).
+    /// Search suggestions, history or engines changed: list again, keeping the selection at the top, or on the
+    /// row the pointer selected while that is listed. Once the arrows moved the selection for what is typed, nothing that
+    /// comes in changes the rows: only one that went away leaves (CraCore CommandBarRelist).
     private func relist() {
         guard scope == nil else { return }
         if arrowed {

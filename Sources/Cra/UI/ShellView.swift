@@ -45,7 +45,8 @@ final class ShellView: NSView {
     /// System Settings ▸ Accessibility ▸ Display ▸ Reduce transparency (or Increase contrast):
     /// AppKit's materials, and Arc's sidebar, go opaque. The backdrop layer path follows (GitHub #156).
     private var reduceTransparency = ReduceTransparency.shared.isOn
-    var usesBackdropLayer: Bool { (solidBackdrop || vibrantLight || vibrantDark) && backdropLayer != nil }
+    /// The flat look needs no capture, so it is drawn on the material path too (#2955).
+    var usesBackdropLayer: Bool { (solidBackdrop || vibrantLight || vibrantDark) && (backdropLayer != nil || reduceTransparency) }
     /// Lifts the dark blur toward Arc's mid-grey base before the gradient goes on.
     let vibrancyLift = NSView()
     let backgroundHost: NSView
@@ -432,6 +433,8 @@ final class ShellView: NSView {
     }
 
     private var swipedBackdrop: SidebarBackdrop?
+    /// A Space swipe draws the backdrop, and the window counts as see-through until it lands (WindowOpacity).
+    var isSwipingBackdrop: Bool { swipedBackdrop != nil }
     private var backdropSettle: DispatchWorkItem?
     private var spaceWindowBackground: NSColor?
     private static let backdropSettleKey = "spaceBackdropSettle"
@@ -717,6 +720,16 @@ final class ShellView: NSView {
     }
 
     override var isFlipped: Bool { false }
+
+    /// Leave the title row to Cra when a drag has to attach or switch shadows. WindowServer
+    /// can otherwise move the window before Cra gets the press, even after leaving Fill.
+    @objc(_opaqueRectForWindowMoveWhenInTitlebar)
+    func titlebarDragExclusion() -> NSRect {
+        guard let window = window as? CraWindow,
+              window.isFilledForDrag || (window.windowController as? MainWindowController)?.drawnShadow?.look != nil else { return .zero }
+        let height = CraMetrics.titleAreaHeight
+        return NSRect(x: bounds.minX, y: bounds.maxY - height, width: bounds.width, height: height)
+    }
 
     // MARK: Panes
 

@@ -59,6 +59,17 @@ public enum UpdatePrewarm {
         outcome != .warm
     }
 
+    /// What the warm-up does when one of its programs has ended.
+    public enum Next: Equatable, Sendable { case runNext, renewFiles, nothing }
+
+    /// `quitting`: Cra quits, and Sparkle moves the staged copy to /Applications as soon as Cra is gone. Nothing more of
+    /// the copy runs then and its files stay as they are. The warm-up outlived Cra before: a helper that was starting
+    /// lost its app under it and crashed on its missing bundle, or on libaperitif (crash-update-warm-up-quit).
+    public static func next(after outcome: Outcome, quitting: Bool) -> Next {
+        guard !quitting else { return .nothing }
+        return renewsFiles(after: outcome) ? .renewFiles : .runNext
+    }
+
     /// A copy of Cra Sparkle extracted: where it is, its version and when it was written.
     public struct Candidate: Equatable, Sendable {
         public var path: String
@@ -99,6 +110,18 @@ public enum UpdatePrewarm {
             .filter { $0.hasSuffix(".app") && $0.contains("Helper") }
             .sorted()
             .map { "\(helpersFolder)/\($0)/Contents/MacOS/\(String($0.dropLast(4)))" }
+    }
+
+    /// Whether a staged copy may run before Sparkle installs it: signed, unchanged since, and by the team that signed
+    /// this Cra. A build without a team (a developer's own) has none to compare.
+    public static func mayRun(signatureValid: Bool, team: String?, ownTeam: String?) -> Bool {
+        signatureValid && (ownTeam == nil || team == ownTeam)
+    }
+
+    /// Whether `copy` really is in `folder`, with every link followed.
+    public static func isWithin(_ copy: URL, _ folder: URL) -> Bool {
+        let root = DataFolderPath.resolved(folder).pathComponents, parts = DataFolderPath.resolved(copy).pathComponents
+        return parts.count > root.count && parts.starts(with: root)
     }
 
     /// Whether a waiting update should run again now.

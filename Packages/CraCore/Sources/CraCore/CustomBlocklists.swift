@@ -308,7 +308,10 @@ public struct CachedBlocklist: Equatable {
     /// 4 (#845): scriptlet and procedural hiding lines are kept, and `!#if` blocks for Chromium are read. 5: `$popup`
     /// rules are kept (PopupFilters). A copy of an older format reads as having no network source, so the next launch
     /// fetches it again.
-    private static let formatVersion = "5"
+    private static func formatVersion(for url: String) -> String {
+        // Older copies of this subscription omitted its companion file. Only they need a refresh.
+        url == EasyListCookieSupplement.address ? "6" : "5"
+    }
     public var hasNetworkSource = false
     // Standard keeps only YouTube or $popup subsets from uBlock/EasyList until subscribed.
     public var isStandardSubset = false
@@ -375,7 +378,7 @@ public struct CachedBlocklist: Equatable {
         if let title { lines.append("# title: " + oneLine(title)) }
         lines.append("# fetched: " + Self.dateFormatter().string(from: fetched))
         lines.append("# skipped: \(skippedRules)")
-        if hasNetworkSource { lines.append("# network-format: " + Self.formatVersion) }
+        if hasNetworkSource { lines.append("# network-format: " + Self.formatVersion(for: url)) }
         if isStandardSubset { lines.append("# standard-subset: 1") }
         if let sourceHosts {
             lines.append("# separate-hosts: 1")
@@ -391,6 +394,7 @@ public struct CachedBlocklist: Equatable {
         var url: String?
         var title: String?
         var fetched: Date?
+        var format: String?
         var skipped = 0
         var domains: [String] = []
         for raw in text.split(whereSeparator: \.isNewline) {
@@ -407,7 +411,7 @@ public struct CachedBlocklist: Equatable {
             else if value("separate-hosts") == "1" { sourceHosts = [] }
             else if let v = value("host"), let domain = ParsedBlocklist.domain(v[...]) { sourceHosts?.append(domain) }
             else if let v = value("net") { networkRules.append(v) }
-            else if value("network-format") == Self.formatVersion { hasNetworkSource = true }
+            else if let v = value("network-format") { format = v }
             else if value("standard-subset") == "1" { isStandardSubset = true }
             else if let v = value("url") { url = v }
             else if let v = value("title") { title = v }
@@ -415,6 +419,7 @@ public struct CachedBlocklist: Equatable {
             else if let v = value("skipped") { skipped = Int(v) ?? 0 }
         }
         guard let url, let fetched else { return nil }
+        hasNetworkSource = format == Self.formatVersion(for: url)
         self.url = url
         self.title = title
         self.fetched = fetched

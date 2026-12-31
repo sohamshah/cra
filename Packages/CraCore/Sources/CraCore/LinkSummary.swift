@@ -110,6 +110,11 @@ public enum LinkSummaryPolicy {
         a.host()?.lowercased() == b.host()?.lowercased() && a.port == b.port && a.path() == b.path() && a.query() == b.query()
     }
 
+    /// Whether a name ends in a suffix only a local network answers for: no public domain is registered under them.
+    static func hasLocalNetworkSuffix(_ host: String) -> Bool {
+        ["local", "internal", "lan", "home", "intranet", "corp", "home.arpa"].contains { host == $0 || host.hasSuffix("." + $0) }
+    }
+
     /// False for loopback, private, link-local and shared address ranges, IPv6 literals, single-label
     /// names and the local-only suffixes.
     public static func isPublicHost(_ rawHost: String) -> Bool {
@@ -118,9 +123,7 @@ public enum LinkSummaryPolicy {
         if host.isEmpty || host.contains(":") || host.hasPrefix("[") { return false }
         let labels = host.split(separator: ".", omittingEmptySubsequences: false)
         if labels.count < 2 || labels.contains(where: \.isEmpty) { return false }
-        for suffix in ["localhost", "local", "internal", "lan", "home", "intranet", "corp", "home.arpa"] {
-            if host == suffix || host.hasSuffix("." + suffix) { return false }
-        }
+        if host == "localhost" || host.hasSuffix(".localhost") || hasLocalNetworkSuffix(host) { return false }
         if host.allSatisfy({ $0.isNumber || $0 == "." }) {
             // Short or odd forms (127.1, 0x7f.1 never gets here) resolve to whatever the resolver makes of them.
             let octets = labels.compactMap { Int($0) }

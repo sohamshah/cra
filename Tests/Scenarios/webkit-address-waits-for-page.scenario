@@ -1,0 +1,21 @@
+# On Safari's engine the sidebar named the next site from the moment a page sent the tab there, so a page that went to a site
+# that never answers stood under that site's name. The page's own address stays until the next page is there, as in a
+# Chromium tab (CraCore ShownPageAddress). ${WEBKIT} pages run in WebKit; ${STALL} takes the request and says nothing.
+budget rss=900 stalls50=40
+seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true, "showToolbar": false}
+cra://open?url=${WEBKIT}/page.html?n=first
+expect-log GET /page.html\?n=first
+wait 2
+cra://debug?urlFieldEdit=look
+expect-log url field look: text=localhost
+cra://debug?cdp=Runtime.evaluate&params={"expression":"setTimeout(()=>{location='${STALL}/bank'},100),'leaving'"}
+expect-log Cra cdp Runtime.evaluate .*"value":"leaving"
+wait 2
+cra://debug?urlFieldEdit=look
+cra://debug?selectedTab=waiting
+expect-log selected tab waiting: \S*n=first
+reject-log url field look: text=127
+# A page that does come is named.
+cra://debug?cdp=Runtime.evaluate&params={"expression":"setTimeout(()=>{location='${WEBKIT}/page.html?n=second'},100),'going on'"}
+expect-log GET /page.html\?n=second
+until-log cra://debug?selectedTab=second selected tab second: \S*n=second

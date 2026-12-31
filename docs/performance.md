@@ -91,6 +91,9 @@ and long tasks per 5 minutes.
 Never: addresses beyond the host, paths, query strings, titles, page text, form values, typed
 text, an installation id. Incognito pages give counts only.
 
+One thing leaves the Mac without an export: a crash report the user shares says how much memory Cra was
+using, from `blackbox.previous.json` (CraCore's `CrashMemory`, [sharing.md](sharing.md#crash-reports)).
+
 ## Files
 
 `Application Support/Cra/Perf/`, written atomically (not through `JSONStore`, which copies a
@@ -173,7 +176,8 @@ real export. On `fifty-tabs` the 13.5 ms were: observer 6.7, process sample 5.1 
    actions), `Services/BrowserManager.swift`, `Services/Persistence.swift`,
    `Services/HitchMonitor.swift`, `Services/Diagnostics.swift`, `Services/ExtensionActions.swift`
    (the popup's `Perf.time`), `UI/Settings/SettingsWindowController.swift`
-   (the pane, `isOpen`). Then the two rules in `scripts/lint.py`.
+   (the pane, `isOpen`). Then the two rules in `scripts/lint.py`. `Services/SharingService.swift` asks for
+   `CrashMemory.lastSession()`: remove that and CraCore's `CrashMemory` with its `reduce` arguments and tests.
 3. `CraLog.sitesSeen` and `SiteNames` serve "Hide site names"; keep them if that stays.
 4. The `lt` and `lf` observers in `PageScript.isolatedWorld`, the `load-start`/`load-end` and
    `diagnostics-export` marks, and `setProcessEventHandler` in CraEngine.

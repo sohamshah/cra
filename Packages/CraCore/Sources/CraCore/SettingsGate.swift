@@ -7,6 +7,7 @@ import Foundation
 /// Intelligence. A Settings search that finds a hidden row lights the one it hangs on instead.
 public enum SettingsGate: CaseIterable, Sendable {
     case siteIconsOnFolders
+    case sidebarGlassButtons
     case roundedCorners
     case toolbarFullURL, toolbarSuggestions, toolbarAutoHide
     case sitesKeptLight
@@ -30,6 +31,7 @@ public enum SettingsGate: CaseIterable, Sendable {
     public var title: String {
         switch self {
         case .siteIconsOnFolders: "Site icons on folders"
+        case .sidebarGlassButtons: "Liquid Glass sidebar buttons"
         case .roundedCorners: "Rounded corners"
         case .toolbarFullURL: "Show full URL"
         case .toolbarSuggestions: "Show suggestions under the toolbar’s address"
@@ -59,6 +61,7 @@ public enum SettingsGate: CaseIterable, Sendable {
     public var parent: String {
         switch self {
         case .siteIconsOnFolders: "Open folders on cards"
+        case .sidebarGlassButtons: "Liquid Glass sidebar controls"
         case .roundedCorners: "Page edges"
         case .toolbarFullURL, .toolbarSuggestions, .toolbarAutoHide: "Address bar"
         case .sitesKeptLight: "Dark websites"
@@ -86,6 +89,7 @@ public enum SettingsGate: CaseIterable, Sendable {
         let s = state.settings
         switch self {
         case .siteIconsOnFolders: return s.folderCards
+        case .sidebarGlassButtons: return s.liquidGlassSidebarControls
         case .roundedCorners: return s.edgeToEdgeContent
         case .toolbarFullURL, .toolbarSuggestions, .toolbarAutoHide: return s.addressBarPlacement == .toolbar
         case .sitesKeptLight: return s.darkenWebsites

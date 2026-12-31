@@ -116,10 +116,11 @@ public enum MCPCommandLine {
                  cra https://example.com
                  cra tab_open url=https://example.com
                  cra page_read tabId=<id from tab_open>
-        Commands one after another share a session for 30 seconds: the windowless pages, split panes and console logs
-        they started stay. --session NAME (or CRA_SESSION) keeps independent work apart.
+        Commands one after another share a session for 30 seconds: the windowless pages, split panes, console logs
+        and browser_headers overrides they started stay (tab_handoff requires a persistent MCP connection, not CLI).
+        --session NAME (or CRA_SESSION) keeps independent work apart.
         Options: --json          one JSON object: {"ok": true, "result", "images"} or {"ok": false, "code", "error"}
-                 --compact       token-efficient plain text for tabs_list, page_read and page_snapshot (or CRA_COMPACT=1)
+                 --compact       token-efficient plain text for tabs_list, tabs_search, page_read and page_snapshot (or CRA_COMPACT=1; ignored with --json)
                  --session NAME  a session of its own (or CRA_SESSION)
                  --keep S        keep session alive S seconds after command exits (default 30, max 1800; or CRA_SESSION_KEEP)
                  --timeout S     seconds to wait for Cra's answer (default 630)
@@ -175,7 +176,10 @@ public enum MCPCommandLine {
         subcommands.first { $0.allNames.contains(name) }
     }
 
-    private static func hasJSONOption(_ slice: ArraySlice<String>) -> Bool {
+    private static func hasJSONOption(_ slice: ArraySlice<String>,
+                                      currentDirectory: String,
+                                      homeDirectory: String,
+                                      fileExists: (String) -> Bool) -> Bool {
         var remaining = slice
         while let word = remaining.first, word.hasPrefix("--"), word != "--help" {
             remaining = remaining.dropFirst()
@@ -184,7 +188,34 @@ public enum MCPCommandLine {
                 remaining = remaining.dropFirst()
             }
         }
-        return false
+        var restWords = Array(remaining)
+        var json = false, compact = false, nonVersionOption = false
+        peelTrailingSubcommandOptions(&restWords, json: &json, compact: &compact, nonVersionOption: &nonVersionOption,
+                                      currentDirectory: currentDirectory, homeDirectory: homeDirectory, fileExists: fileExists)
+        return json
+    }
+
+    private static func peelTrailingSubcommandOptions(_ restWords: inout [String],
+                                                      json: inout Bool,
+                                                      compact: inout Bool,
+                                                      nonVersionOption: inout Bool,
+                                                      currentDirectory: String,
+                                                      homeDirectory: String,
+                                                      fileExists: (String) -> Bool) {
+        guard let first = restWords.first, subcommand(first) != nil else { return }
+        if first == "open", restWords.dropFirst().first == "--" { return }
+        while restWords.count > 1, let last = restWords.last, last == "--json" || last == "--compact" {
+            if first == "open", fileExists(localFileURL(for: last, currentDirectory: currentDirectory, homeDirectory: homeDirectory).path) {
+                break
+            }
+            restWords.removeLast()
+            if last == "--json" {
+                json = true
+            } else {
+                compact = true
+                nonVersionOption = true
+            }
+        }
     }
 
     /// What reading `-` from stdin produced, keeping size-limit overflow, invalid UTF-8 and read errors distinct from empty input.
@@ -268,7 +299,7 @@ public enum MCPCommandLine {
                 if word == "--timeout" { rest = rest.dropFirst() }
                 guard let seconds = value.flatMap(TimeInterval.init), seconds > 0, seconds <= 3600 else {
                     return .failure(Failure(message: "--timeout is seconds, more than 0 and up to 3600: \(value ?? "")",
-                                            json: json || hasJSONOption(rest)))
+                                            json: json || hasJSONOption(rest, currentDirectory: currentDirectory, homeDirectory: homeDirectory, fileExists: fileExists)))
                 }
                 timeout = seconds
                 nonVersionOption = true
@@ -279,7 +310,7 @@ public enum MCPCommandLine {
                 if word == "--session" { rest = rest.dropFirst() }
                 guard let name, !name.isEmpty else {
                     return .failure(Failure(message: "--session needs a name: cra --session research <tool> ...",
-                                            json: json || hasJSONOption(rest)))
+                                            json: json || hasJSONOption(rest, currentDirectory: currentDirectory, homeDirectory: homeDirectory, fileExists: fileExists)))
                 }
                 session = name
                 nonVersionOption = true
@@ -290,14 +321,14 @@ public enum MCPCommandLine {
                 if word == "--keep" { rest = rest.dropFirst() }
                 guard let seconds = value.flatMap(TimeInterval.init), seconds.isFinite, seconds >= 0 else {
                     return .failure(Failure(message: "--keep must be non-negative seconds: \(value ?? "")",
-                                            json: json || hasJSONOption(rest)))
+                                            json: json || hasJSONOption(rest, currentDirectory: currentDirectory, homeDirectory: homeDirectory, fileExists: fileExists)))
                 }
                 keep = seconds
                 nonVersionOption = true
                 continue
             }
             return .failure(Failure(message: "cra has no option \(word). Options go before the tool: --json, --compact, --session NAME, --keep S, --timeout S, --no-wait, --version.",
-                                    json: json || hasJSONOption(rest)))
+                                    json: json || hasJSONOption(rest, currentDirectory: currentDirectory, homeDirectory: homeDirectory, fileExists: fileExists)))
         }
         if version {
             guard rest.isEmpty, !nonVersionOption else {
@@ -305,7 +336,9 @@ public enum MCPCommandLine {
             }
             return .success(Invocation(command: .version, json: json))
         }
-        let restWords = Array(rest)
+        var restWords = Array(rest)
+        peelTrailingSubcommandOptions(&restWords, json: &json, compact: &compact, nonVersionOption: &nonVersionOption,
+                                      currentDirectory: currentDirectory, homeDirectory: homeDirectory, fileExists: fileExists)
         let isOpenRequest = isDirectOpenInvocation(restWords, currentDirectory: currentDirectory,
                                                    homeDirectory: homeDirectory, fileExists: fileExists)
         if isOpenRequest {
@@ -1235,7 +1268,7 @@ public enum MCPCommandLine {
 
         - `tab_open` prints `tabId`. `tabs_list` lists tabs (`active`: the user sees it). `tabs_search query=mail` finds one.
         - `page_snapshot` gives refs (`e12`) to click, type and fill; narrow big pages with `viewport=true`, `compact=true`,
-          `maxElements`, or `rootRef`. Each action prints what changed, so another snapshot is rarely needed.
+          `maxElements`, or `rootRef`. Actions print what changed: rarely snapshot again.
         - Several steps in one command:
 
         ```sh
@@ -1248,19 +1281,20 @@ public enum MCPCommandLine {
         \(c) browser_repl code='return await cra.page_screenshot({tabId: "<id>"});'
         ```
 
-        - JS dialogs (alert, confirm, prompt) block tools on that tab until answered: `\(c) page_dialog tabId=<id> action=accept`
+        - JS dialogs block tools on that tab until answered: `\(c) page_dialog tabId=<id> action=accept`
           (`dismiss`, `promptText=...`). Native prompts (`permission`, `bubble`, `external_app`) report read-only as `blocker` in
           `tabs_list` and action replies; `page_dialog` doesn't handle them.
-        - Long text or JSON the shell would mangle goes on stdin: `\(c) page_fill -` reads one JSON object.
+        - Long text or JSON goes on stdin: `\(c) page_fill -` reads one JSON object.
         - `tab_open windowless=true` makes a hidden page outside the sidebar (needed for `page_download`).
-        - `page_console` and `page_network` show logs and requests; `page_mock` stubs or fails loopback HTTP(S) (`localhost`,
-          `127.0.0.1`, `::1`) when Settings ▸ AI ▸ Agents ▸ Let agents run JavaScript in pages is on.
+        - Act, then `page_wait event=console` (response, dialog, download, closed).
+        - `page_console`/`page_network` show logs/requests; `page_mock` (loopback HTTP(S)) and `browser_headers` require
+          Settings ▸ AI ▸ Agents ▸ Let agents run JavaScript in pages.
 
         ## Sessions
 
-        Commands share a session for 30 s after each (`--keep S` or `CRA_SESSION_KEEP`, max 1800 s; `0` ends now),
-        keeping windowless pages, split panes and console logs. Isolate work with `--session`, or manage via `sessions`,
-        `keepalive` and `close`:
+        Commands share a session for 30 s (`--keep S` or `CRA_SESSION_KEEP`, max 1800 s; `0` ends now), keeping windowless
+        pages, split panes, logs and `browser_headers` rules. `tab_handoff` requires persistent MCP (refused on CLI). Use
+        `--session`, `sessions`, `keepalive` and `close`:
 
         ```sh
         \(c) --session research --keep 300 tab_open url=https://example.com windowless=true
@@ -1276,9 +1310,8 @@ public enum MCPCommandLine {
           local agents to control Cra.
         - First command asks the user to allow it and waits up to 90 s. If it fails with "Cra is asking the user to allow", tell
           the user and retry once allowed.
-        - `\(c) --json <tool> ...` prints one JSON object: `{"ok": true, "result": ..., "images": [...]}` or
-          `{"ok": false, "code": ..., "error": ...}`.
-        - `\(c) --compact <tool> ...` (or `CRA_COMPACT=1`) prints compact text for `tabs_list`, `page_read` and `page_snapshot`.
+        - `\(c) --json <tool> ...` prints `{"ok": true, "result": ..., "images": [...]}` or `{"ok": false, "code": ..., "error": ...}`.
+        - `\(c) --compact <tool> ...` (or `CRA_COMPACT=1`) compacts `tabs_list`, `tabs_search`, `page_read`, `page_snapshot` (ignored with `--json`).
 
         ## Rules
 

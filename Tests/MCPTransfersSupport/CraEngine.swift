@@ -1,14 +1,17 @@
 import Foundation
 
 /// What MCPTransfers.swift takes from CraEngine, for scripts/test-mcp-transfers.sh.
+@objc public enum CraDownloadHold: Int { case none, insecure, dangerous, blocked }
+
 public enum CraDownloadState: Int {
     case inProgress = 0
     case complete = 1
     case cancelled = 2
     case interrupted = 3
+    case held = 5
 }
 
-public final class CraDownloadInfo {
+public final class CraDownloadInfo: NSObject {
     public var identifier: UInt32 = 1
     public var url: String = ""
     public var fullPath: String = ""
@@ -17,7 +20,7 @@ public final class CraDownloadInfo {
     public var totalBytes: Int64 = -1
     public var percent: Int = 0
     public var state: CraDownloadState = .inProgress
-    public init() {}
+    @objc public var hold: CraDownloadHold = .none
 }
 
 public final class CraBrowser {

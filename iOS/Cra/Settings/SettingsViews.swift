@@ -331,6 +331,12 @@ struct AppSettingsList: View {
                     SettingLabel(title: L10n.tr("Auto-Open Keyboard"), symbol: "keyboard.fill", color: .yellow)
                 }
                 .accessibilityIdentifier("setting-keyboard-on-launch")
+                // Discussion #781, not in Arc Search, which has favorites only under the empty search field.
+                Toggle(isOn: model.binding(\.favoritesInTabSwitcher)) {
+                    SettingLabel(title: L10n.tr("Favorites in Tab Switcher"), symbol: "star.fill", color: .orange,
+                                 subtitle: L10n.tr("Your favorite sites above your tabs"))
+                }
+                .accessibilityIdentifier("setting-switcher-favorites")
                 // Discussion #751, not in Arc Search: light-only pages drawn dark while the iPhone is dark.
                 Toggle(isOn: model.binding(\.darkWebsites)) {
                     SettingLabel(title: L10n.tr("Dark Websites"), symbol: "moon.fill", color: .indigo,

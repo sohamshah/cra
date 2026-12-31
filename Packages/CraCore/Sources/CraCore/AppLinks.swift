@@ -22,9 +22,10 @@ public enum AppLinks {
         "http", "https", "about", "blob", "data", "filesystem", "ws", "wss", "file", "javascript",
         "view-source", "chrome", "chrome-extension", "chrome-untrusted", "chrome-search", "devtools",
     ]
-    /// The rest of Chrome's kDeniedSchemes (external_protocol_handler.cc), plus cra:.
+    /// The rest of Chrome's kDeniedSchemes (external_protocol_handler.cc), plus cra:. applescript: opens Script Editor
+    /// with a script the page wrote.
     static let refusedSchemes: Set<String> = [
-        "afp", "disk", "disks", "hcp", "ie.http", "login", "mk", "ms-help", "nntp", "res", "shell",
+        "afp", "applescript", "disk", "disks", "hcp", "ie.http", "login", "mk", "ms-help", "nntp", "res", "shell",
         "vbscript", "vnd.ms.radio", "cra",
     ]
     /// Chrome's kAllowedSchemes.

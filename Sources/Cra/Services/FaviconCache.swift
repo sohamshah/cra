@@ -99,11 +99,12 @@ extension FaviconCache {
 
     func image(for urlString: String) -> NSImage? { image(forKey: FaviconKey.sectionKey(for: urlString)) }
 
-    /// Spatial logo colors for the selected favorite's outline, cached until the icon changes.
-    func selectionColors(forKey key: String?) -> [String]? {
+    /// Spatial logo colors for the selected favorite's outline, cached until the icon changes. `picked` is an icon kept
+    /// outside this cache (a split's), read under a key of its own.
+    func selectionColors(forKey key: String?, picked: NSImage? = nil) -> [String]? {
         guard let key else { return nil }
         if let colors = selectionPalettes[key] { return colors }
-        guard let image = image(forKey: key),
+        guard let image = picked ?? image(forKey: key),
               let cg = image.cgImage(forProposedRect: nil, context: nil, hints: nil),
               let colors = Self.computeSelectionColors(cg) else { return nil }
         selectionPalettes[key] = colors
@@ -111,11 +112,11 @@ extension FaviconCache {
     }
 
     /// The icon's main colour for the open favorite's rim (Arc's FaviconDominantColorFetcher, #1048),
-    /// cached until the icon changes; nil for an icon without colour of its own.
-    func mainColor(forKey key: String?) -> String? {
+    /// cached until the icon changes; nil for an icon without colour of its own. `picked` as in `selectionColors`.
+    func mainColor(forKey key: String?, picked: NSImage? = nil) -> String? {
         guard let key else { return nil }
         if let c = mainColors[key] { return c.isEmpty ? nil : c }
-        guard let image = image(forKey: key),
+        guard let image = picked ?? image(forKey: key),
               let cg = image.cgImage(forProposedRect: nil, context: nil, hints: nil),
               let pixels = Self.render32RGBA(cg) else { return nil }
         let color = FavoriteSelectionTint.mainColor(rgba: pixels, width: 32, height: 32)

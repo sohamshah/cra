@@ -8,6 +8,16 @@ public enum CrxPackage {
         case notAPackage
     }
 
+    /// For chrome://extensions, around a package let go on it: Chrome takes one in Developer mode only. The page keeps whether
+    /// the mode was off, and it goes off again then; it stayed on, and Chrome checks an unpacked extension less with it.
+    public static let developerModeOn = """
+    chrome.developerPrivate.getProfileConfiguration().then(p => { window.craModeWasOff ??= !p.inDeveloperMode; \
+    if (!p.inDeveloperMode) chrome.developerPrivate.updateProfileConfiguration({inDeveloperMode: true}); })
+    """
+    public static let developerModeBack = """
+    if (window.craModeWasOff) chrome.developerPrivate.updateProfileConfiguration({inDeveloperMode: false}); delete window.craModeWasOff
+    """
+
     public static func check(header: [UInt8]) -> Check {
         guard header.count >= 8, Array(header[0..<4]) == Array("Cr24".utf8) else { return .notAPackage }
         let version = UInt32(header[4]) | UInt32(header[5]) << 8 | UInt32(header[6]) << 16 | UInt32(header[7]) << 24

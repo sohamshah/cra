@@ -15,6 +15,8 @@ public enum MCPDownloadFailure: Equatable, Sendable {
     case tooLarge
     case chmodFailed
     case interrupted
+    /// Chromium held it, and only a person may keep a held file (#3051).
+    case held(DownloadHold)
 
     public var message: String {
         switch self {
@@ -30,6 +32,10 @@ public enum MCPDownloadFailure: Equatable, Sendable {
             return "Downloaded file permissions could not be restricted."
         case .interrupted:
             return "Download was interrupted before completing."
+        case .held(.insecure):
+            return "Chromium held the download as insecure (not served over HTTPS), so it was discarded."
+        case .held:
+            return "Chromium held the download as dangerous, so it was discarded."
         }
     }
 }

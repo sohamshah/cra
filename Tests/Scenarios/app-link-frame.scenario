@@ -1,0 +1,54 @@
+# promise: web-app-link-frame
+# "Always allow" for another app's links belongs to the frame that opened the link, not to the page around it. A frame
+# of another site that called window.open was asked about as the page's own site, and once that site was allowed, any
+# frame on it opened the app without a question. A sandboxed frame has no origin to remember: it is named by its site,
+# without the box. The page's own links keep the box and their "Always allow".
+# appLinkOpenedByApp makes a stand-in app the one for macappstore:, so nothing reaches macOS.
+# Needs the first engine after -39, the first with this bridge change.
+budget rss=1200 stalls50=60
+pace 0.5
+# The frame's window opens without a click of its own; each page load may ask once that way (AppLinks.RedirectGuard).
+arg --disable-popup-blocking
+seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true}
+cra://debug?appLinkOpenedByApp=macappstore
+
+# The page's own ⌘-clicked link and window.open: asked about, always allowed, then opened without a question.
+cra://open?url=${ORIGIN}/app-link-frame.html?n=page
+expect-log GET /app-link-frame\.html\?inner&n=page
+wait 1   # the frame's page runs its script
+cra://debug?pageEval=command1&js=go('command')
+until-log cra://debug?dialogMessage=page-command dialog message page-command: http://127\.0\.0\.1:[0-9]+ wants to open this application\. box=Always allow http://127\.0\.0\.1:[0-9]+ to open links
+cra://debug?answerDialog=Cancel
+cra://debug?pageEval=page1&js=go('open')
+until-log cra://debug?dialogMessage=page dialog message page: http://127\.0\.0\.1:[0-9]+ wants to open this application\. box=Always allow http://127\.0\.0\.1:[0-9]+ to open links
+cra://debug?answerDialog=Open Scenario App&tick=1
+expect-log page 127\.0\.0\.1 always allows macappstore: for its origin
+cra://debug?pageEval=page2&js=go('noopener')
+expect-log page 127\.0\.0\.1 opens Scenario App for macappstore:: always allowed
+
+# Its frame's: a question of the frame's own.
+cra://debug?pageEval=open&js=ask('open')
+until-log cra://debug?dialogMessage=open dialog message open: http://frame\.localhost:[0-9]+ wants to open this application\. box=Always allow http://frame\.localhost:[0-9]+ to open links
+cra://debug?answerDialog=Cancel
+
+cra://open?url=${ORIGIN}/app-link-frame.html?n=noopener
+expect-log GET /app-link-frame\.html\?inner&n=noopener
+wait 1   # the frame's page runs its script
+cra://debug?pageEval=noopener&js=ask('noopener')
+until-log cra://debug?dialogMessage=noopener dialog message noopener: http://frame\.localhost:[0-9]+ wants to open this application\. box=Always allow http://frame\.localhost:[0-9]+ to open links
+cra://debug?answerDialog=Cancel
+
+cra://open?url=${ORIGIN}/app-link-frame.html?n=command
+expect-log GET /app-link-frame\.html\?inner&n=command
+wait 1   # the frame's page runs its script
+cra://debug?pageEval=command&js=ask('command')
+until-log cra://debug?dialogMessage=command dialog message command: http://frame\.localhost:[0-9]+ wants to open this application\. box=Always allow http://frame\.localhost:[0-9]+ to open links
+cra://debug?answerDialog=Cancel
+
+# Sandboxed: named, never remembered.
+cra://open?url=${ORIGIN}/app-link-frame.html?n=sandboxed%26sandbox
+expect-log GET /app-link-frame\.html\?inner&n=sandboxed
+wait 1   # the frame's page runs its script
+cra://debug?pageEval=sandboxed&js=ask('open')
+until-log cra://debug?dialogMessage=sandboxed dialog message sandboxed: http://frame\.localhost:[0-9]+ wants to open this application\. box=none$
+cra://debug?answerDialog=Cancel

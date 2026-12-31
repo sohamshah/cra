@@ -222,6 +222,7 @@ extension AppDialog {
         if let window = presentedWindow { return window }
         result = .abort
         palette = DialogPalette(dark: NSApp.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) != .aqua)
+            .tinted(by: DialogSpaceColor.over(parent))
         // Arc's own Quit row is a few points wider than its card's usual margins leave it, and its card stays 450 pt.
         let row = NSHostingView(rootView: AppDialogButtonRow(dialog: self)).fittingSize.width + 2 * (inset - buttonOutset)
         cardWidth = row > width + 6 ? row.rounded(.up) : width
@@ -525,12 +526,15 @@ struct DialogCheckbox: View {
     let title: String
     @Binding var isOn: Bool
     var palette = DialogPalette.dark
+    private var tick: Color {
+        palette.tint == nil ? Color(.displayP3, red: 0x39 / 255, green: 0x7C / 255, blue: 0xF7 / 255) : Color(palette.accentFill)
+    }
 
     var body: some View {
         Button { isOn.toggle() } label: {
             HStack(spacing: 13) {
                 RoundedRectangle(cornerRadius: BlasLook.corner(4))
-                    .fill(isOn ? Color(.displayP3, red: 0x39 / 255, green: 0x7C / 255, blue: 0xF7 / 255) : Color(palette.checkboxFill))
+                    .fill(isOn ? tick : Color(palette.checkboxFill))
                     .frame(width: 16, height: 16)
                     .overlay {
                         if isOn {

@@ -820,7 +820,7 @@ struct MCPReplHostTests {
                     configuration: cfg,
                     onSubcall: { _, done in done(.success(nil)) },
                     onTerminal: { outcome in
-                        precondition(outcome.reason == .completed)
+                        precondition(outcome.reason == .completed, "ended as \(outcome.reason)")
                         if proc?.tryBeginCommit() == true { proc?.finishCommit() }
                         proc = nil // drop caller reference immediately!
                         sem.signal()

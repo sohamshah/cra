@@ -96,36 +96,13 @@ enum LittleMetrics {
     static let minSize = NSSize(width: 480, height: 360)
 }
 
-/// The Little Window's fixed colours: its tips, toast and dark ⌥⌘N card, and the padlock. The strip and the
-/// "Open in" menu take theirs from the page and the Mac's appearance (CraCore LittleChromeTones).
+/// The Little Window's padlock and its colour before it has a strip. The strip and the "Open in" menu take theirs from the
+/// Mac's appearance (CraCore LittleChromeTones); its tips, toast and dark ⌥⌘N card are CraCore's LittleFixedTones.
 enum LittlePalette {
     /// The open padlock for an http page (Arc's `hasInsecureContext`): orange on a pale orange wash.
     /// From the capture attached to #330: strokes about #E93700, and a tile that reads #4B3B45 over the
     /// pill's #3A3A4B, which is that orange at about 10 %.
     static let insecure = NSColor(srgbRed: 233 / 255, green: 55 / 255, blue: 0, alpha: 1)
-    // Hover tips (measured): navy pill, lavender-white text, pale key caps with blue glyphs.
-    static let tooltip = Color(red: 10 / 255, green: 13 / 255, blue: 75 / 255)
-    static let tooltipText = Color(red: 222 / 255, green: 223 / 255, blue: 253 / 255)
-    static let tooltipBorder = Color(red: 34 / 255, green: 37 / 255, blue: 93 / 255)
-    static let tooltipCap = Color(red: 211 / 255, green: 212 / 255, blue: 253 / 255)
-    static let tooltipCapGlyph = Color(red: 40 / 255, green: 46 / 255, blue: 252 / 255)
-    /// Arc's toast in a Little Arc ("Copied Current URL", 1.171, 3 Nov 2026, sRGB): deeper than the
-    /// default dark theme's in a browser window, the same in every space.
-    /// Not measured on Arc 1.177's toast (#1531): kept as a gradient of its own over no fill.
-    static let toast: ShinyToast.Colors = (.clear, NSColor(srgbRed: 41 / 255, green: 18 / 255, blue: 77 / 255, alpha: 1),
-                                           NSColor(srgbRed: 33 / 255, green: 16 / 255, blue: 61 / 255, alpha: 1),
-                                           NSColor(srgbRed: 33 / 255, green: 14 / 255, blue: 66 / 255, alpha: 1), .white)
-    /// ⌥⌘N's card (Arc 1.172.1, 10 Nov 2026, 2x captures attached to #337): the bar #14141C to #17141B
-    /// with a #4B4A50 hairline round it, the divider #2C2B32, the ✕ a #28262D tile with a #9C9A9E glyph.
-    /// Below a bar that shrank to its rows the window shows dark navy at the top left (about #0D0B1B)
-    /// running to plum at the bottom right (about #1C0A20), with grain that isn't drawn here.
-    static let cardBar = NSColor(srgbRed: 0x15 / 255, green: 0x14 / 255, blue: 0x1C / 255, alpha: 1)
-    static let cardBarBorder = NSColor(srgbRed: 0x4B / 255, green: 0x4A / 255, blue: 0x50 / 255, alpha: 1)
-    static let cardDivider = NSColor(srgbRed: 0x2C / 255, green: 0x2B / 255, blue: 0x32 / 255, alpha: 1)
-    static let cardClose = NSColor(srgbRed: 0x28 / 255, green: 0x26 / 255, blue: 0x2D / 255, alpha: 1)
-    static let cardCloseGlyph = NSColor(srgbRed: 0x9C / 255, green: 0x9A / 255, blue: 0x9E / 255, alpha: 1)
-    static let cardTopLeft = NSColor(srgbRed: 0x0D / 255, green: 0x0B / 255, blue: 0x1B / 255, alpha: 1)
-    static let cardBottomRight = NSColor(srgbRed: 0x1C / 255, green: 0x0A / 255, blue: 0x20 / 255, alpha: 1)
     /// Behind a Peek's bar and page, and a Little Window's until its strip has its colours.
     static let barNS = NSColor(LittleStripTones.stripLeft)
 
@@ -141,8 +118,19 @@ extension LittleWindowState {
     /// Arc keeps it (#1178), and the space "Open in" names.
     func chromeTones(store: SidebarStore) -> LittleChromeTones {
         let space = store.space(targetSpaceID) ?? store.focusedSpace
-        return LittleChromeTones(openedDark: openedDark, target: space.theme)
+        let tones = LittleChromeTones(openedDark: openedDark, target: space.theme)
+        // Discussion #1806, off by default: the same strip in the space's hue.
+        return tones.tinted(by: spaceTint(store: store))
     }
+
+    /// The colour "Little Window in the space’s color" gives this window; nil while the setting is off, Arc's own colours.
+    func spaceTint(store: SidebarStore) -> RGB? {
+        guard store.settings.littleWindowInSpaceColor else { return nil }
+        return LittleChromeTones.color(of: (store.space(targetSpaceID) ?? store.focusedSpace).theme, systemDark: openedDark)
+    }
+
+    /// The tips, the toast, the dark card and the Extensions menu's highlight, in the space's hue as the strip (#3059).
+    func fixedTones(store: SidebarStore) -> LittleFixedTones { LittleFixedTones.arc.tinted(by: spaceTint(store: store)) }
 }
 
 @MainActor
@@ -169,21 +157,58 @@ final class LittleWindowController: NSWindowController, NSWindowDelegate, @preco
     var browser: CraBrowser?
     /// The window's notification observers, removed when it goes.
     let observers = ObserverBag()
-    /// The page's view this window hid as Cra hid, shown again as Cra unhides (#1912).
+    /// The page's view this window hid as Cra hid or displays slept, shown again once both clear (#1912).
     private weak var pageHiddenWithApp: NSView?
+    private var appHiddenForPage = NSApp?.isHidden == true
+    private var displaysAsleepForPage = DisplaySleepMonitor.shared.isAsleep
+    private var pulsedPopupHidden = false
+    var pageHealthGeneration = 0
 
-    /// Hides the page's view as Cra hides, so it stops drawing and its document is hidden, and shows it again as Cra
-    /// unhides; a view something else hid in between stays as it is (AppHiddenPages, #1912).
+    var isPageHiddenForAppOrSleep: Bool {
+        AppHiddenPages.viewHidden(appHidden: appHiddenForPage, displaysAsleep: displaysAsleepForPage, inOwnSpace: false)
+    }
+
+    /// Hides the page's view while Cra is hidden or every online display sleeps, so it stops drawing and its document is
+    /// hidden, and shows it again once both clear; a view something else hid in between stays as it is (AppHiddenPages, #1912).
     private func appHiddenChanged(_ hidden: Bool) {
-        if hidden {
-            guard let v = browser?.containerView, !v.isHidden,
-                  AppHiddenPages.viewHidden(appHidden: true, inOwnSpace: false) else { return }
-            v.isHidden = true
+        guard hidden != appHiddenForPage else { return }
+        appHiddenForPage = hidden
+        syncPageVisibility()
+    }
+
+    private func displaySleepChanged(_ asleep: Bool) {
+        guard asleep != displaysAsleepForPage else { return }
+        displaysAsleepForPage = asleep
+        syncPageVisibility()
+    }
+
+    func syncPageVisibility() {
+        if isPageHiddenForAppOrSleep {
+            pageHealthGeneration &+= 1
+            pageCheck?.cancel()
+            pageCheck = nil
+            guard let v = browser?.containerView, !v.isHidden else { return }
+            HiddenPageFocusMemory.shared.hidePageView(v)
             pageHiddenWithApp = v
         } else if let v = pageHiddenWithApp {
             pageHiddenWithApp = nil
-            if v === browser?.containerView { v.isHidden = false }
+            pulsedPopupHidden = false
+            if v === browser?.containerView {
+                HiddenPageFocusMemory.shared.showPageView(v)
+                if window?.isVisible == true, !isCard, !isParked, !closingPeek {
+                    checkPageDraws("after page shown again")
+                }
+            }
         }
+    }
+
+    /// One-shot pulse so Chromium registers hidden on popups created by `window.open` while displays sleep or Cra hides.
+    func pulsePopupHiddenIfNeeded() {
+        guard isPageHiddenForAppOrSleep, isPopupHost, !pulsedPopupHidden,
+              let v = browser?.containerView, v.isHidden,
+              EmbeddedPages.webContentsView(in: v) != nil else { return }
+        pulsedPopupHidden = true
+        HiddenPageFocusMemory.shared.pulseHiddenView(v)
     }
     var handoff: AgentHandoffSession?
     private(set) var isHandoff = false
@@ -200,6 +225,8 @@ final class LittleWindowController: NSWindowController, NSWindowDelegate, @preco
     /// What the page asked for and nobody answered yet, the first one's card up while the page is in sight (#371).
     var permissionRequests: [PermissionRequest] = []
     var favicon: NSImage?
+    /// The address of the page's visit in Cra's history, until the page sends the window on (HistoryVisits, #2928).
+    var savedVisit: String?
     var promoted = false
     /// The Peek goes because it expands into a tab: the page bounces in its card as it lands (#1827).
     var expandsIntoTab = false
@@ -235,6 +262,12 @@ final class LittleWindowController: NSWindowController, NSWindowDelegate, @preco
     /// The tab the Peek came from: links that leave the Peek open as tabs placed from it, and
     /// the Peek waits on it while another tab is on screen (#242).
     let peekSourceTab: UUID?
+    /// The address of the page this Peek's page just made with window.open, whose tab shows that page (#3020):
+    /// set when Chromium asks (keepsOpenedPageForURL), used up when it hands the page over (popupHostForURL).
+    private var openedPageForTab: String?
+    /// The space it was opened from (AppDelegate.originSpace): while that one is locked, the window is out of sight (#929).
+    var originSpaceID: UUID?
+    private(set) var hiddenWithSpace = false
     /// Names this window's page for Pause All Media (#438), as a tab's id names a tab's.
     let pageID = UUID()
     /// The page's sound as it starts or stops (the speaker's audible state holds 2 s), for Pause
@@ -536,6 +569,8 @@ final class LittleWindowController: NSWindowController, NSWindowDelegate, @preco
             MainActor.assumeIsolated {
                 self?.settleActivation()
                 self?.commandBarCraCameBack()
+                // AppKit gives the window the keyboard back at the end of its own handling of the activation.
+                DispatchQueue.main.async { (self?.window as? LittleWindow)?.tellKeyAgainIfEarly() }
             }
         }
         observers.observe(NSApplication.didResignActiveNotification) { [weak self] _ in
@@ -547,6 +582,11 @@ final class LittleWindowController: NSWindowController, NSWindowDelegate, @preco
                 MainActor.assumeIsolated { self?.appHiddenChanged(hidden) }
             }
         }
+        // Displays asleep: stop drawing even on macOS 27+ where Chromium's occlusion checker is shut off.
+        observers.observe(DisplaySleepMonitor.didChangeNotification, object: DisplaySleepMonitor.shared, queue: nil) { [weak self] _ in
+            MainActor.assumeIsolated { self?.displaySleepChanged(DisplaySleepMonitor.shared.isAsleep) }
+        }
+        displaysAsleepForPage = DisplaySleepMonitor.shared.isAsleep
         commandBar.onNoticeSettings = { [weak self] in self?.app.showSettingsWindow(on: SettingsPlace(.profiles)) }
         commandBar.onNoticeLearnMore = { [weak self] in self?.app.openInNormalWindow(MainWindowController.privacyPage) }
 
@@ -582,6 +622,8 @@ final class LittleWindowController: NSWindowController, NSWindowDelegate, @preco
             } else {
                 let sid = state.targetSpaceID
                 state.profileID = app.store.isIncognito(space: sid) ? nil : app.store.profile(app.store.space(sid)?.profileID)?.id
+                // Its space's default container, as the link gets when it opens in a tab (Discussion #1749).
+                if !isPeek { state.containerID = app.store.freshPageContainer(inSpace: sid) }
             }
             if !isPeek {
                 refreshTarget()
@@ -613,6 +655,13 @@ final class LittleWindowController: NSWindowController, NSWindowDelegate, @preco
     required init?(coder: NSCoder) { fatalError() }
 
     func attach(_ b: CraBrowser) {
+        if let old = browser?.containerView, old !== b.containerView {
+            HiddenPageFocusMemory.shared.invalidate(pageRoot: old)
+        }
+        pageHealthGeneration &+= 1
+        pageCheck?.cancel()
+        pageCheck = nil
+        pulsedPopupHidden = false
         browser = b
         // Embedded hosting: the page's view lives inside the page area.
         // Chrome-style hosting delivers a window later (-browser:didCreateHostWindow:).
@@ -628,6 +677,7 @@ final class LittleWindowController: NSWindowController, NSWindowDelegate, @preco
         }
         finder.pageChanged()
         if let w = b.hostWindow { attachHostWindow(w) }
+        syncPageVisibility()
         headerOverridesChanged()
     }
 
@@ -648,7 +698,7 @@ final class LittleWindowController: NSWindowController, NSWindowDelegate, @preco
         w.isOpaque = false
         w.backgroundColor = .clear
         ChromiumChildFullscreen.attach(w)
-        w.contentView?.isHidden = false   // a background tab's page (MainWindowController hides it)
+        w.contentView?.isHidden = isPageHiddenForAppOrSleep   // a background tab's page (MainWindowController hides it)
         // CEF handed the page window over at its own small frame: shown during a Peek's open it
         // flashed as a black block in the corner.
         // A Peek waiting on its tab shows it when it is back (unparkPeek).
@@ -778,10 +828,30 @@ final class LittleWindowController: NSWindowController, NSWindowDelegate, @preco
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in
             self?.browsersBehind.putBack(clickedIfKey: true)
             self?.browsersBehind = .none
+            self?.app.putWindowsBackInStrip()
+            self?.app.linkHandled()
         }
     }
 
     /// Shows the window without making it key (a link opened in the background).
+    /// Its space locked, or opened again: the window goes and comes back with its page as it was. A Peek waits with its
+    /// tab instead (MainWindowController.syncPeeks).
+    func hideWithSpace(_ hidden: Bool) {
+        guard hidden != hiddenWithSpace, let window else { return }
+        hiddenWithSpace = hidden
+        if hidden { browser?.quietForLock() } else { browser?.setAudioMuted(false) }
+        guard !isPeek else { return }
+        if hidden {
+            commandBar.close()
+            finder.close()
+            closePopup()
+            window.orderOut(nil)
+        } else {
+            window.orderFront(nil)
+            rejoinPage()
+        }
+    }
+
     func orderFrontInBackground() {
         window?.orderFront(nil)
         rejoinPage()
@@ -922,7 +992,7 @@ final class LittleWindowController: NSWindowController, NSWindowDelegate, @preco
 
     private func enterCard() {
         guard let window else { return }
-        shell.showCard(dark: state.openedDark)
+        shell.showCard(dark: state.openedDark, tint: state.spaceTint(store: store))
         shell.hidesBar = true
         for type in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] { window.standardWindowButton(type)?.isHidden = true }
         // Arc's card isn't resized; its edges would offer it.
@@ -948,7 +1018,7 @@ final class LittleWindowController: NSWindowController, NSWindowDelegate, @preco
         notePlacedSize()
         for w in pageWindows {
             w.ignoresMouseEvents = false
-            w.contentView?.isHidden = false
+            w.contentView?.isHidden = isPageHiddenForAppOrSleep
         }
         // A bar still open (the page navigated on its own) goes back to the browser window's look.
         if commandBar.isOpen { commandBar.close() }
@@ -989,7 +1059,7 @@ final class LittleWindowController: NSWindowController, NSWindowDelegate, @preco
     private func showTooltip(_ text: String, caps: [String], for h: LittleHover) {
         guard let window, state.hover == h, popup == nil, !commandBar.isOpen else { return }
         let panel = LittleTooltipPanel()
-        let tip = LittleTooltipView(text: text, caps: caps)
+        let tip = LittleTooltipView(text: text, caps: caps, tones: state.fixedTones(store: store))
         let size = tip.frame.size
         panel.contentView = tip
         let w = window.frame.width
@@ -1007,6 +1077,15 @@ final class LittleWindowController: NSWindowController, NSWindowDelegate, @preco
         window.addChildWindow(panel, ordered: .above)
         panel.orderFront(nil)
         tooltip = panel
+    }
+
+    /// cra://debug?littleTips: Copy URL's tip and the toast put up, and the colours they are drawn in.
+    func debugTips() -> String {
+        hideTooltip()
+        state.hover = .link
+        showTooltip(L10n.tr("Copy URL"), caps: ["⇧", "⌘", "C"], for: .link)
+        copyURL()
+        return "tip=\((tooltip?.contentView as? LittleTooltipView)?.debugFill ?? "none") toast=\(toast.debugFill)"
     }
 
     func hideTooltip() {
@@ -1107,8 +1186,14 @@ final class LittleWindowController: NSWindowController, NSWindowDelegate, @preco
     /// Move the page into a space (nil = the window's target space) as a Today
     /// tab, in the window already showing that space if there is one (Arc). The
     /// live browser goes with it, so history, scroll position and logins stay.
+    /// A locked space is unlocked first (#2850); refused, the page stays here.
     func promote(to spaceID: UUID?) {
         guard let b = browser, hasPage else { return }
+        let space = promoteSpace(spaceID)
+        if !isIncognito, store.isLocked(space: space) {
+            app.unlockSpace(space) { [weak self] in self?.promote(to: spaceID) }
+            return
+        }
         closeCapture()
         downloadCard.close()
         (b as? EaselBrowser)?.usePageLook()
@@ -1157,6 +1242,12 @@ final class LittleWindowController: NSWindowController, NSWindowDelegate, @preco
             target.window?.makeKeyAndOrderFront(nil)
             NSApp.activate(ignoringOtherApps: true)
         }
+    }
+
+    /// The space `promote(to:)` moves the page into, read without putting another window in use.
+    private func promoteSpace(_ picked: UUID?) -> UUID {
+        if picked == nil { refreshTarget() }
+        return app.openableSpace(picked ?? state.targetSpaceID) ?? app.normalWindow.focusedSpaceID
     }
 
     func movePage(_ page: CraBrowser, to tab: UUID, in destination: MainWindowController) {
@@ -1371,9 +1462,15 @@ final class LittleWindowController: NSWindowController, NSWindowDelegate, @preco
     }
 
     /// A page this window's page opened with window.open and holds on to stays a window of its own
-    /// (LittleWindowLinks, #1335). A Peek's goes as before: a tab (PeekTrigger.leavesPeek, #202).
+    /// (LittleWindowLinks, #1335). A Peek's leaves it for a tab (#202), which shows that page with its opener (#3020).
     func browser(_ browser: CraBrowser, keepsOpenedPageForURL url: String) -> Bool {
-        !isPeek && !LittleWindowLinks.loadsInWindow(url, shiftClick: false, newTab: true, keepsOpener: true)
+        guard isPeek else { return !LittleWindowLinks.loadsInWindow(url, shiftClick: false, newTab: true, keepsOpener: true) }
+        let click = PageLastClick.last(in: browser.containerView)
+        let outcome = WindowLinkClick.newTabOrWindow(url, shiftClick: false, newTab: true, clickModifiers: click.modifiers,
+                                                     clickAge: click.age, in: linkPlace, littleWindowSwitch: littleWindowSwitch)
+        guard PeekTrigger.keepsOpenedPage(url, keysDecide: outcome != nil) else { return false }
+        openedPageForTab = url
+        return true
     }
 
     /// Links that want a new tab (the page menu's) open another little window; one a WebKit page opens loads in it first
@@ -1467,6 +1564,12 @@ final class LittleWindowController: NSWindowController, NSWindowDelegate, @preco
         if isPeek, background {
             openTabFromPeek(url, inBackground: true)
             return nil
+        }
+        // A sign-in pop-up (window.open with features) never asked keepsOpenedPageForURL: it stays a window.
+        let forTab = openedPageForTab == url
+        openedPageForTab = nil
+        if isPeek, forTab, let parent = peekParent {
+            return parent.browsers.peekPopupTabHost(url, from: peekSourceTab, opener: browser)
         }
         let w = app.makeLittleWindow(url: nil, opener: browser)
         w.state.url = url

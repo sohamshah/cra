@@ -1,0 +1,14 @@
+# A downloaded update runs once, hidden, while it waits to be installed (UpdatePrewarm). It waits in a folder any program of
+# the person's can write to, and it runs as Cra, so Cra checks it first: every program it starts and their framework signed
+# as this Cra is, unchanged since, and inside Sparkle's own folder. A whole copy passes the signature check, one with another
+# framework or another helper doesn't, and a copy in any other folder never runs as an update.
+budget rss=900
+cra://debug?prewarmCopy=whole
+expect-log prewarm whole copy: signed as this Cra=true may run from here=false
+expect-log prewarm whole copy: outcome=warm
+cra://debug?prewarmCopy=refused
+expect-log prewarm refused copy: signed as this Cra=false may run from here=false
+expect-log prewarm refused copy: outcome=refused
+cra://debug?prewarmCopy=helper-failed
+expect-log prewarm helper-failed copy: signed as this Cra=false may run from here=false
+expect-log prewarm helper-failed copy: outcome=failed

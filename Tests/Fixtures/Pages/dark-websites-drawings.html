@@ -1,0 +1,21 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Dark drawings</title>
+<!-- SVGs over 64 px on a light page (dark-websites-drawings scenario, #3072). Every row's square is at x 30-70, 10 px below
+     the row's top: rows are 80 px apart from y 0. late-box gets a light box a second after the page is up. -->
+<style>html,body{margin:0;background:#fff;color:#202122}div{position:absolute;left:20px;height:60px}svg,img{display:block}</style>
+<div style="top:0px" title="inline"><svg xmlns="http://www.w3.org/2000/svg" width="200" height="60" viewBox="0 0 200 60" fill="currentColor"><path d="M10 10H50V50H10Z M60 28H190V32H60Z"/></svg></div>
+<div style="top:80px" title="image"><img width="200" height="60" alt="" src="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22200%22 height=%2260%22 viewBox=%220 0 200 60%22%3E%3Cpath d=%22M10 10H50V50H10Z M60 28H190V32H60Z%22/%3E%3C/svg%3E"></div>
+<div style="top:160px" title="white-ground"><img width="200" height="60" alt="" src="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22200%22 height=%2260%22 viewBox=%220 0 200 60%22%3E%3Crect width=%22200%22 height=%2260%22 fill=%22%23fff%22/%3E%3Cpath d=%22M10 10H50V50H10Z M60 28H190V32H60Z%22/%3E%3C/svg%3E"></div>
+<div style="top:240px" title="pastel-box"><svg xmlns="http://www.w3.org/2000/svg" width="200" height="60" viewBox="0 0 200 60"><rect x="4" y="4" width="120" height="52" fill="#ececff"/><path d="M10 10H50V50H10Z M60 28H190V32H60Z"/></svg></div>
+<div style="top:320px" title="dark-ground"><svg xmlns="http://www.w3.org/2000/svg" width="200" height="60" viewBox="0 0 200 60"><rect width="200" height="60" fill="#102040"/><path d="M150 20h20v20h-20z"/></svg></div>
+<div style="top:400px" title="orange-line"><svg xmlns="http://www.w3.org/2000/svg" width="200" height="60" viewBox="0 0 200 60"><path d="M60 50L190 10" fill="none" stroke="#ffb000" stroke-width="3"/><path d="M10 10H50V50H10Z M60 28H190V32H60Z"/></svg></div>
+<div style="top:480px" title="late-box"><svg xmlns="http://www.w3.org/2000/svg" width="200" height="60" viewBox="0 0 200 60" id="late"><path d="M10 10H50V50H10Z M60 28H190V32H60Z"/></svg></div>
+<div style="top:560px" title="unpainted-white"><svg xmlns="http://www.w3.org/2000/svg" width="200" height="60" viewBox="0 0 200 60"><defs><rect width="200" height="60" fill="#fff"/></defs><path d="M10 10H50V50H10Z M60 28H190V32H60Z"/></svg></div>
+<script>
+setTimeout(() => {
+  const box = document.createElementNS("http://www.w3.org/2000/svg", "rect")
+  for (const [k, v] of Object.entries({ x: 4, y: 4, width: 120, height: 52, fill: "#ececff" })) box.setAttribute(k, v)
+  document.getElementById("late").prepend(box)
+}, 1000)
+</script>

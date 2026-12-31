@@ -370,7 +370,8 @@ struct SpaceBackground: View {
         let stops = colors.enumerated().map { i, c in
             Gradient.Stop(color: Color(nsColor: c), location: Double(i) / Double(max(1, colors.count - 1)))
         }
-        return ZStack {
+        let thinning = SidebarGlass.mask(height: 0, fadeBottom: nil, thinning: Self.thinning(palette))
+        let colours = ZStack {
             // Arc's axis (#669): 45° from the top left, the last colour 0.76 of the way to the far corner.
             GeometryReader { g in
                 let e = SpaceGradient.unitEnd(width: g.size.width, height: g.size.height)
@@ -382,6 +383,15 @@ struct SpaceBackground: View {
                 LinearGradient(stops: overlay.enumerated().map { i, c in
                     Gradient.Stop(color: Color(nsColor: c), location: Double(i) / Double(max(1, overlay.count - 1)))
                 }, startPoint: .top, endPoint: .bottom)
+            }
+        }
+        return ZStack {
+            // Under the glass the two together stay as thin as two colours (#2979).
+            if let thinning {
+                colours.mask(LinearGradient(stops: thinning.map { Gradient.Stop(color: .black.opacity($0.alpha), location: $0.location) },
+                                            startPoint: .top, endPoint: .bottom))
+            } else {
+                colours
             }
             NoiseOverlay(amount: palette.noise, isDark: palette.isDark, texture: palette.texture)
         }
@@ -498,6 +508,15 @@ struct SpaceBackground: View {
         }
     }
 
+    /// How much of the gradient and its overlay to keep from the window's top down, under the glass
+    /// (SidebarGlass.overlayThinning, #2979); empty for a theme that needs no mask.
+    static func thinning(_ palette: SpacePalette) -> [Double] {
+        guard palette.glass, palette.overlay != nil else { return [] }
+        return (0..<sampleCount).map {
+            SidebarGlass.overlayThinning(at: Double($0) / Double(sampleCount - 1), alpha: palette.gradientAlpha)
+        }
+    }
+
     /// Whether any of these overlay colours shows; a layer of clear ones is hidden, not blended (#1068).
     static func showsOverlay(_ colors: [CGColor]) -> Bool { colors.contains { $0.alpha > 0.002 } }
 }
@@ -550,6 +569,8 @@ final class PaletteBackgroundView: NSView {
     private let gradient = CAGradientLayer()
     /// A three-colour theme's overlay (#1581), from the top down; y up, as layerAxis has it.
     private let overlay = CAGradientLayer()
+    /// Thins the two under the glass (#2979); unset for a theme that needs none.
+    private let thinMask = CAGradientLayer()
     private let noise = ThemeNoiseView()
 
     init(palette: SpacePalette) {
@@ -559,7 +580,9 @@ final class PaletteBackgroundView: NSView {
         layer?.addSublayer(gradient)
         overlay.startPoint = CGPoint(x: 0.5, y: 1)
         overlay.endPoint = CGPoint(x: 0.5, y: 0)
-        layer?.addSublayer(overlay)
+        gradient.addSublayer(overlay)
+        thinMask.startPoint = overlay.startPoint
+        thinMask.endPoint = overlay.endPoint
         addSubview(noise)
         apply()
     }
@@ -578,6 +601,10 @@ final class PaletteBackgroundView: NSView {
         overlay.colors = over
         overlay.locations = over.indices.map { NSNumber(value: Double($0) / Double(max(1, over.count - 1))) }
         overlay.isHidden = !SpaceBackground.showsOverlay(over)
+        let thinning = SidebarGlass.mask(height: 0, fadeBottom: nil, thinning: SpaceBackground.thinning(palette))
+        thinMask.colors = thinning?.map { NSColor.black.withAlphaComponent($0.alpha).cgColor }
+        thinMask.locations = thinning?.map { NSNumber(value: $0.location) }
+        gradient.mask = thinning == nil ? nil : thinMask
         CATransaction.commit()
         noise.apply(palette)
     }
@@ -588,6 +615,7 @@ final class PaletteBackgroundView: NSView {
         CATransaction.setDisableActions(true)
         gradient.frame = bounds
         overlay.frame = bounds
+        thinMask.frame = bounds
         let axis = SpaceBackground.layerAxis(bounds.size)
         gradient.startPoint = axis.start
         gradient.endPoint = axis.end
@@ -609,10 +637,12 @@ final class PagedGradientView: NSView {
     /// A three-colour theme's overlay from the top down (Arc's overlayColors, #1581), inside the gradient so its fade
     /// mask covers both.
     private let overlay = CAGradientLayer()
-    /// Sidebar follows the page under the glass: the vertical fade over the gradient (PageTint.glassFade); unset
-    /// while no space shown fades.
+    /// Under the glass (SidebarGlass.mask), from the top down: the fade of a page's colour (Sidebar follows the page,
+    /// PageTint.glassFade) and what a third colour's space keeps, to stay as thin as two colours (#2979). Unset while no
+    /// space shown needs either.
     private let fadeMask = CAGradientLayer()
     private var fadeBottom: Double?
+    private var thinning: [Double] = []
     private struct Grain: Hashable {
         let texture: ThemeOverlay
         let isDark: Bool
@@ -795,22 +825,48 @@ final class PagedGradientView: NSView {
         let neighbor = min(palettes.count - 1, max(0, index + (swipe < 0 ? -1 : 1)))
         fadeBottom = PageTint.fadeBottom(palettes[index].glassFade, palettes[neighbor].glassFade,
                                          progress: neighbor == index ? 0 : min(1, abs(Double(swipe))))
-        applyFade()
+        thinning = Self.thinning(palettes, at: position)
+        applyFade(spring: spring, keepsMask: !overlay.isHidden)
         CATransaction.commit()
     }
 
     var fadeReadout: String { fadeBottom.map { String(format: "%.2f", $0) } ?? "none" }
 
-    /// The page's colour under the glass: opaque across the toolbar's band, fading to the glass below (PageTint).
-    private func applyFade() {
-        guard let bottom = fadeBottom else {
+    /// The mask as it is now. It settles after a swipe with the overlay it thins, and stays, clear of any thinning, while
+    /// that overlay is still on its way out (`keepsMask`).
+    private func applyFade(spring: CASpringAnimation? = nil, keepsMask: Bool = false) {
+        let height = Double(bounds.height)
+        var stops = SidebarGlass.mask(height: height, fadeBottom: fadeBottom, thinning: thinning)
+        if stops == nil, keepsMask, gradient.mask === fadeMask, fadeMask.colors?.count == Self.samples {
+            stops = (0..<Self.samples).map { (Double($0) / Double(Self.samples - 1), 1) }
+        }
+        guard let stops else {
+            fadeMask.removeAnimation(forKey: Self.settleKey)
             if gradient.mask != nil { gradient.mask = nil }
             return
         }
-        let stops = PageTint.glassFade(height: Double(bounds.height), bottom: bottom)
-        fadeMask.colors = stops.map { NSColor.black.withAlphaComponent($0.alpha).cgColor }
+        let colors = stops.map { NSColor.black.withAlphaComponent($0.alpha).cgColor }
+        // A space without a mask shows everything, so its first one settles from there.
+        let from = gradient.mask === fadeMask ? fadeMask.colors as? [CGColor] : colors.map { _ in NSColor.black.cgColor }
+        fadeMask.colors = colors
         fadeMask.locations = stops.map { NSNumber(value: $0.location) }
         if gradient.mask !== fadeMask { gradient.mask = fadeMask }
+        if let spring, let from, from.count == colors.count, from != colors, fadeBottom == nil {
+            addSettle(spring, to: fadeMask, keyPath: "colors", from: from, toValue: colors)
+        } else if spring != nil || ui.spaceSwipe != 0 || ui.spaceSwipeTracking {
+            fadeMask.removeAnimation(forKey: Self.settleKey)
+        }
+    }
+
+    /// What the spaces either side of `position` keep of their colours, mixed (SpaceBackground.thinning).
+    static func thinning(_ palettes: [SpacePalette], at position: Double) -> [Double] {
+        let (lo, hi, f) = neighbors(palettes, at: position)
+        let a = SpaceBackground.thinning(palettes[lo]), b = SpaceBackground.thinning(palettes[hi])
+        guard !(a.isEmpty && b.isEmpty) else { return [] }
+        return (0..<samples).map { i in
+            let x = a.isEmpty ? 1 : a[i], y = b.isEmpty ? 1 : b[i]
+            return x + (y - x) * f
+        }
     }
 
     private func hasLivePage(in spaceID: UUID) -> Bool {
@@ -973,11 +1029,22 @@ final class PagedGradientView: NSView {
         let grain = grainViews.map { "\($0.key.texture.rawValue)=\($0.value.isHidden ? "hidden" : "shown")" }.sorted()
         return String(format: "size %dx%d start %.3f,%.3f end %.3f,%.3f topRight %.3f bottomLeft %.3f colours %d",
                       Int(w), Int(h), s.x, s.y, e.x, e.y, at(w, 0), at(0, h), gradient.colors?.count ?? 0)
-            + " grain " + (grain.isEmpty ? "none" : grain.joined(separator: ",")) + " overlay " + overlayReadout
+            + " grain " + (grain.isEmpty ? "none" : grain.joined(separator: ","))
+    }
+
+    /// How much of the material the gradient, its overlay and the mask cover together, at the top and the bottom
+    /// (cra://debug?spaceGradient, #2979).
+    var coverageReadout: String {
+        guard let base = gradient.colors as? [CGColor], let top = base.first?.alpha, let bottom = base.last?.alpha else { return "-" }
+        let over = overlay.isHidden ? [] : overlay.colors as? [CGColor] ?? []
+        let mask = gradient.mask == nil ? [] : fadeMask.colors as? [CGColor] ?? []
+        func covers(_ a: CGFloat, _ b: CGFloat?, _ m: CGFloat?) -> Double { Double((1 - (1 - a) * (1 - (b ?? 0))) * (m ?? 1)) }
+        return String(format: "%.2f-%.2f", covers(top, over.first?.alpha, mask.first?.alpha),
+                      covers(bottom, over.last?.alpha, mask.last?.alpha))
     }
 
     /// "none", or the overlay's colour (0–255 "r/g/b"), its direction and its opacity at the top and the bottom (#1581).
-    private var overlayReadout: String {
+    var overlayReadout: String {
         guard !overlay.isHidden, let colours = overlay.colors as? [CGColor], let first = colours.first, let last = colours.last,
               let c = NSColor(cgColor: last)?.usingColorSpace(.sRGB) else { return "none" }
         let down = overlay.startPoint.y > overlay.endPoint.y && overlay.startPoint.x == overlay.endPoint.x
@@ -1052,6 +1119,12 @@ enum CraMetrics {
     static var roundness: CornerRoundness { SidebarDensitySetting.current.roundness }
     /// A favorite tile's continuous corner: Arc 1.177's 12 pt, times the roundness (TabSize.tileCorner).
     static var tileCorner: CGFloat { SidebarDensitySetting.current.tileCorner }
+    /// `rowCorner` on a row's fill, never past half of it (TabSize.rowFillCorner).
+    static var rowFillCorner: CGFloat { SidebarDensitySetting.current.rowFillCorner }
+    /// An open folder's card's corner (TabSize.cardCorner).
+    static func cardCorner(level: Int) -> CGFloat { SidebarDensitySetting.current.cardCorner(level: level) }
+    /// A closed group's box's corner (TabSize.boxCorner).
+    static func boxCorner(level: Int, height: CGFloat) -> CGFloat { SidebarDensitySetting.current.boxCorner(level: level, height: height) }
     /// A tab, folder, split or New Tab row's title: Arc's 14 pt, Settings ▸ Tabs ▸ Text size makes it smaller.
     static var titleSize: CGFloat { SidebarDensitySetting.current.textSize }
     static let favicon: CGFloat = 16

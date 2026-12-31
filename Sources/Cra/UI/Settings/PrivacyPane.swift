@@ -84,11 +84,11 @@ struct PrivacyPane: View {
                 SettingsCardDivider()
                 SecureDNSRows(error: $dnsError, footnote: dnsFootnote)
             }
-            if let dnsError { SettingsFootnote(dnsError).foregroundStyle(Color.settingsProblem) }
+            if let dnsError { SettingsFootnote(error: dnsError) }
 
             // Not in Arc's settings (Arc leaves it to macOS's prompt): Crest and Ardia show this row, Victor's ask
             // (8 Dec 2026). PasskeyAccess decides what it says.
-            SettingsHeader("Passkeys").padding(.top, 20)
+            SettingsHeader("Passkeys and verification codes").padding(.top, 20)
             SettingsFeatureCard {
                 SettingsPlainRow("Passkeys saved on this Mac", detail: passkeys.access.explanation, trailing: {
                     switch passkeys.access.action {
@@ -100,6 +100,11 @@ struct PrivacyPane: View {
                         EmptyView()
                     }
                 })
+                SettingsCardDivider()
+                // Not in Arc (#2564, Victor's yes, 28 Dec 2026).
+                SettingsToggleRow("Show the verification code bar",
+                                  detail: "Offers to fill a code when you click into a code field.",
+                                  isOn: $store.settings.showVerificationCodeBar)
             }
             .onAppear { passkeys.refresh() }
             .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
@@ -118,7 +123,7 @@ struct PrivacyPane: View {
             SettingsFeatureCard {
                 SettingsPlainRow("Clear browsing data",
                                    detail: "Delete history, cookies and cache for this space’s profile.",
-                                   trailing: { Button(L10n.tr("Clear…")) { actions.openURL(BrowsingDataClear.pageURL) } })
+                                   trailing: { Button(L10n.tr("Clear…")) { actions.openURL(BrowsingDataClear.pageURL) }.clickTarget(L10n.tr("Clear…")) })
                 if !ForkIdentity.wearsItsLook {
                 SettingsCardDivider()
                 // Discussion #1282: one switch that stops everything Cra itself sends.

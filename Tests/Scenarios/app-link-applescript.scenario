@@ -1,0 +1,29 @@
+# promise: web-app-link-applescript
+# An applescript: link opens Script Editor with a script the page wrote. Chrome refuses the scheme
+# (external_protocol_handler.cc, kDeniedSchemes); Cra asked "Open Script Editor?". A page's own redirect, a click and an
+# address typed in the command bar are all refused, and nothing is asked.
+# appLinkOpenedByApp makes a stand-in app the one for applescript:, so nothing reaches macOS. The redirect is in Chromium
+# (127.0.0.1) and the click in WebKit (localhost), so each has a log line of its own.
+budget rss=900 stalls50=40
+seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true, "showToolbar": false, "searchEngine": "duckduckgo"}
+cra://debug?appLinkOpenedByApp=applescript
+
+# Chromium: the page's own redirect, with no click. Other apps' links get one question per page load that way.
+cra://open?url=${PAGE}?n=redirect
+expect-log GET /page\.html\?n=redirect HTTP
+wait 2
+cra://debug?cdp=Runtime.evaluate&params={"expression":"String(location.href='AppleScript:x')"}
+expect-log page 127\.0\.0\.1 can't open applescript: \(refused\)
+
+# WebKit: window.open from a click (the cdp script counts as one).
+cra://open?url=${WEBKIT}/page.html?n=click
+expect-log loaded localhost \(HTTP 200\)
+cra://debug?cdp=Runtime.evaluate&params={"expression":"String(window.open('applescript://com.apple.scripteditor?action=new'))"}
+expect-log page localhost can't open applescript: \(refused\)
+
+cra://commandbar?query=applescript://com.apple.scripteditor?action=new
+wait 1
+cra://debug?key=%0D,36,0
+expect-log command bar can't open applescript: \(refused\)
+reject-log asks to open .* for applescript:
+reject-log macOS opens applescript:

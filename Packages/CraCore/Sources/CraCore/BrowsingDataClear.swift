@@ -36,6 +36,16 @@ public enum BrowsingDataClear {
         return range(timePeriod: timePeriod, now: now)
     }
 
+    /// browsing_data::prefs::kDeleteDownloadHistory.
+    public static let downloadsDataType = "browser.clear_data.download_history"
+
+    /// The downloads the dialog's "Download history" takes off Cra's own list too (downloads.json), or nil when it
+    /// isn't ticked. The files stay, as Chrome leaves them.
+    public static func downloadsRange(messageJSON: String, now: Date) -> Range? {
+        guard let (types, period) = arguments(messageJSON), types.contains(downloadsDataType) else { return nil }
+        return range(timePeriod: period, now: now)
+    }
+
     /// What the dialog's Delete data takes from the same folder's WebKit store too (#1753): the sites that open in
     /// Safari's engine (docs/protected-media.md) keep their cookies and storage there, one store per Chromium folder
     /// (a profile's or a container's), so "Cookies and other site data" and "Cached images and files" empty both.

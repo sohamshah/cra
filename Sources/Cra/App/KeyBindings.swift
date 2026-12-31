@@ -206,7 +206,8 @@ extension KeyBindingRegistry {
         var bypassesMenuBar: Bool
     }
 
-    /// Resolves `event` to the command it runs, disambiguating shared shortcuts by `shortcutContext` (#2368).
+    /// Resolves `event` to the command it runs. When commands share it, the user's own shortcuts and `shortcutContext`
+    /// decide (SharedShortcut, #2368).
     func resolvedAction(for event: NSEvent) -> ResolvedAction? {
         guard let press = Shortcut.press(event) else { return nil }
         // Exit's keys are read where it acts (a Peek, the window's full screen), never as a command's (#1512).
@@ -216,7 +217,12 @@ extension KeyBindingRegistry {
         guard !matching.isEmpty else { return tabAction(for: event, press: press).map { ResolvedAction(action: $0, bypassesMenuBar: false) } }
         if matching.count == 1 { return ResolvedAction(action: matching[0], bypassesMenuBar: false) }
         let ids = matching.map(\.id)
-        guard let chosenID = SharedShortcut.pick(from: ids, context: shortcutContext(event)),
+        let defaults = defaultActions
+        let own = Set(ids.filter { id in
+            let keys = defaults.first { $0.id == id }?.shortcuts ?? []
+            return !keys.contains { $0.match(press, typable: KeyboardLayoutCharacters.types) != nil }
+        })
+        guard let chosenID = SharedShortcut.pick(from: ids, own: own, context: shortcutContext(event)),
               let chosen = matching.first(where: { $0.id == chosenID }) else { return nil }
         return ResolvedAction(action: chosen, bypassesMenuBar: SharedShortcut.bypassesMenuBar(chosen: chosenID, matching: ids))
     }
@@ -405,6 +411,11 @@ extension KeyBindingRegistry {
             KeyAction(id: "renameSpace", name: L10n.key("Rename Space"), section: .spaces, shortcuts: [], triggers: ["rename space", "space name", "edit space"]),
             KeyAction(id: "changeProfile", name: L10n.key("Change Profile"), section: .spaces, shortcuts: [], triggers: ["profile", "change profile", "set profile"]),
             KeyAction(id: "deleteSpace", name: L10n.key("Delete Space…"), section: .spaces, shortcuts: [], triggers: ["delete space", "remove space"]),
+            // Not in Arc (Discussion #929). ⌃⌘L, L for Lock: free in Cra, and one key locks the space in front and opens it.
+            KeyAction(id: SpaceLockCommand.toggle, name: L10n.key("Lock Space…"), section: .spaces, shortcuts: [Shortcut("l", [.control, .command])],
+                      triggers: ["lock", "unlock", "hide space", "private space", "touch id"], symbol: "lock"),
+            KeyAction(id: SpaceLockCommand.remove, name: L10n.key("Remove Space Lock"), section: .spaces, shortcuts: [],
+                      triggers: ["remove lock", "lock", "unlock"], symbol: "lock.open"),
             KeyAction(id: "manageSpaces", name: L10n.key("Manage Spaces…"), section: .spaces, shortcuts: [], triggers: ["manage spaces", "reorder spaces"]),
             // Tabs
             KeyAction(id: "pinTab", name: L10n.key("Pin/Unpin Tab"), section: .tabs, shortcuts: [Shortcut("d", cmd)], triggers: ["pin", "unpin"]),

@@ -116,20 +116,20 @@ private struct MemberCardColumn: View {
         let card = card
         VStack(spacing: 18) {
             TiltingMemberCard(card: card)
-            HStack(spacing: 34) {
+            HStack(spacing: 28) {
                 if let image = Self.render(card) {
                     ShareLink(item: Image(nsImage: image), message: Text(ShareCra.text),
                               preview: SharePreview(L10n.tr("My Cra card"), image: Image(nsImage: image))) {
-                        Image(systemName: "square.and.arrow.up")
+                        cardActionIcon("square.and.arrow.up", size: 17)
                     }
                     .help(L10n.tr("Share your card"))
                 }
-                Button { save(card) } label: { Image(systemName: "square.and.arrow.down") }
+                Button { save(card) } label: { cardActionIcon("square.and.arrow.down", size: 17) }
                     .help(L10n.tr("Save your card as a picture"))
-                Button { copy(card) } label: { Image(systemName: copied ? "checkmark" : "doc.on.doc") }
+                Button { copy(card) } label: { cardActionIcon(copied ? "checkmark" : "doc.on.doc", size: 14.5) }
                     .help(L10n.tr("Copy your card"))
                 // Discussion #1585: a name of your own for the card, outside the card with the other actions.
-                Button { showingNameEditor = true } label: { Image(systemName: "pencil") }
+                Button { showingNameEditor = true } label: { cardActionIcon("pencil", size: 13.5) }
                     .help(L10n.tr("Edit the name on your card"))
                     .popover(isPresented: $showingNameEditor) {
                         MemberNameEditor(name: Binding(get: { store.settings.memberName },
@@ -138,9 +138,17 @@ private struct MemberCardColumn: View {
                     }
             }
             .buttonStyle(.plain)
-            .font(.system(size: 16))
             .foregroundStyle(.settingsMuted)
         }
+    }
+
+    // The arrows include a stem above the square. Size the ink independently of the hit area.
+    private func cardActionIcon(_ symbol: String, size: CGFloat) -> some View {
+        Image(systemName: symbol)
+            .resizable().scaledToFit()
+            .frame(width: size, height: size)
+            .frame(width: 24, height: 24)
+            .contentShape(Rectangle())
     }
 
     @MainActor static func render(_ card: MemberCard) -> NSImage? {

@@ -1,0 +1,30 @@
+# promise: #3072
+# Dark websites on, SVGs over 64 px on a light page: Chrome leaves them all as they are, so Wikipedia's formulas stayed
+# black on a page turned dark. A drawing that is only dark, on no background of its own, is lightened as text is, inline
+# or as an image. One with a white or dark ground or a light box of its own keeps its colours, also when a script adds
+# the box later.
+budget rss=700 stalls50=10
+seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true, "showToolbar": false, "websiteAppearance": "dark", "darkenWebsites": true}
+cra://open?url=${ORIGIN}/dark-websites-drawings.html
+expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
+wait 3
+cra://debug?pagePixel=page&x=400&y=300
+expect-log Cra page pixel page: [0-9]{1,2}/[0-9]{1,2}/[0-9]{1,2}$
+cra://debug?pagePixel=inline&x=40&y=30
+expect-log Cra page pixel inline: 2[0-9][0-9]/2[0-9][0-9]/2[0-9][0-9]$
+cra://debug?pagePixel=image&x=40&y=110
+expect-log Cra page pixel image: 2[0-9][0-9]/2[0-9][0-9]/2[0-9][0-9]$
+cra://debug?pagePixel=orange-line&x=40&y=430
+expect-log Cra page pixel orange-line: 2[0-9][0-9]/2[0-9][0-9]/2[0-9][0-9]$
+cra://debug?pagePixel=unpainted-white&x=40&y=590
+expect-log Cra page pixel unpainted-white: 2[0-9][0-9]/2[0-9][0-9]/2[0-9][0-9]$
+cra://debug?pagePixel=white-ground&x=40&y=190
+expect-log Cra page pixel white-ground: [0-9]{1,2}/[0-9]{1,2}/[0-9]{1,2}$
+cra://debug?pagePixel=white-ground-edge&x=215&y=165
+expect-log Cra page pixel white-ground-edge: 2[0-9][0-9]/2[0-9][0-9]/2[0-9][0-9]$
+cra://debug?pagePixel=pastel-box&x=40&y=270
+expect-log Cra page pixel pastel-box: [0-9]{1,2}/[0-9]{1,2}/[0-9]{1,2}$
+cra://debug?pagePixel=dark-ground&x=40&y=350
+expect-log Cra page pixel dark-ground: [0-9]{1,2}/[0-9]{1,2}/[0-9]{1,2}$
+cra://debug?pagePixel=late-box&x=40&y=510
+expect-log Cra page pixel late-box: [0-9]{1,2}/[0-9]{1,2}/[0-9]{1,2}$
