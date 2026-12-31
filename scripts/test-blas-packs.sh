@@ -153,7 +153,8 @@ plain = {200 + i: page.format("", mark if mark[0] == "<" else f"<script {mark}><
 error = "<!doctype html>\n<html><head><style>body { --primary-button-fill-color: blue; }</style></head><body><div id=\"main-frame-error\"></div></body></html>"
 everything = {
     10: "/* Copyright 2023 The Chromium Authors\n * A licence. */\n\nhtml {\n  --md-background-color: white;\n}\n", 11: seat,
-    12: '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24"><path d="' + packs.CORNER + ' 5"/></svg>',
+    12: '<svg width="24" height="24" viewBox="4 7 50 50"><path d="' + packs.CORNER + '" stroke="#fff"/></svg>',
+    13: '<svg width="24" height="24" viewBox="4 7 50 50"><path d="' + packs.CORNER + '" stroke="#000"/></svg>',
     **pages, **plain, 300: error, 301: page.format("", "someone else's page"),
 }
 path = pack("Resources/resources.pak", everything)
@@ -164,7 +165,8 @@ same("Chromium's own part of the stylesheet", look.startswith(everything[10]), T
 same("Blas's part of the stylesheet", (look.count(packs.STYLE_START), "--blas-canvas: #F2EADF" in look, packs.FONT_ADDRESS in look), (1, True, True))
 same("a file named in the stylesheet that no page could load", re.findall(r"url\((?!data:|//resources/)[^)]*\)", look), [])
 same("the font's place", packs.Pack(path).resources[11][:4], b"wOFF")
-same("the corner of a dark page", 'aria-label="Fossil"' in text(path, 12), True)
+same("the corner of a dark page and of a light one", [re.findall('aria-label="Fossil"|fill="[^"]*"', text(path, id)) for id in (12, 13)],
+     [['aria-label="Fossil"', 'fill="#F2EADF"'], ['aria-label="Fossil"', 'fill="#181512"']])
 same("Chromium's newer design on a page", "<html webui-refresh-2026>" in text(path, 100), True)
 same("the link on a plain page", [text(path, id).count(link) for id in plain], [1] * len(plain))
 inside = text(path, 300)

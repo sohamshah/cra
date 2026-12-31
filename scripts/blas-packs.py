@@ -392,8 +392,10 @@ PAPER, INK, CLAY = (0xF8, 0xF0, 0xE4), (0x18, 0x15, 0x12), (0xAC, 0x59, 0x3A)
 HEX = re.compile(r"#([0-9a-fA-F]{6}|[0-9a-fA-F]{3})\b")
 RESULTS = {"dc362e", "ffbb29", "1ea446"}
 TONED = "<!-- Blas's tones -->"
-# The browser's sign in the corner of a dark page is a drawing of its own, and is Chrome's in every Chromium.
-CORNER, FOSSIL = "M5.225 10.265A6.996", "fossil-bone.svg"
+# The browser's sign in the corner of Chromium's own pages is a drawing of one colour, one for dark pages and one for light
+# ones. Cra's engine has its C there (engine/chromium/patches/cra-page-logo.patch, since 159.0.8154.113-32).
+CORNER = "M43.08 46.18a18 18 0 1 1 0-28.36"
+FOSSILS = {"dark": ('stroke="#fff"', "fossil-bone.svg"), "light": ('stroke="#000"', "fossil-ink.svg")}
 
 
 def between(a, b, share):
@@ -426,9 +428,10 @@ def in_blas_tones(text):
 
 def tone_drawings(resources):
     pack, count = Pack(os.path.join(resources, "resources.pak")), 0
-    with open(os.path.join(BRAND, FOSSIL), encoding="utf-8") as f:
-        fossil = f.read()
-    corner = []
+    fossils, corners = {}, {page: [] for page in FOSSILS}
+    for page, (_, name) in FOSSILS.items():
+        with open(os.path.join(BRAND, name), encoding="utf-8") as f:
+            fossils[page] = f.read()
     for id, value in pack.resources.items():
         if value[:len(PNG)] == PNG or value[:2] == BROTLI:
             continue
@@ -436,15 +439,17 @@ def tone_drawings(resources):
         if not re.match(rb"\s*(<\?xml[^>]*>\s*)?(<!--.*?-->\s*)*<svg", plain, re.S):
             continue
         text = plain.decode("utf-8")
-        if CORNER in text or text == fossil:
-            corner.append(id)
-            new = fossil
+        page = next((p for p, (colour, _) in FOSSILS.items() if text == fossils[p] or CORNER in text and colour in text), None)
+        if page:
+            corners[page].append(id)
+            new = fossils[page]
         else:
             new = in_blas_tones(text)
         if new and new != text:
             pack.resources[id] = packed(new.encode("utf-8"), value)
             count += 1
-    only(pack, "sign for the corner of a dark page", corner)
+    for page, found in corners.items():
+        only(pack, f"sign for the corner of a {page} page", found)
     pack.save()
     return f"{count} drawings"
 
@@ -595,7 +600,7 @@ def edit_scripts(resources):
     """The few edits inside the pages' scripts (scripts/blas_page_scripts.py)."""
     sys.path.insert(0, os.path.join(ROOT, "scripts"))
     import blas_page_scripts as scripts
-    with open(os.path.join(BRAND, FOSSIL), encoding="utf-8") as f:
+    with open(os.path.join(BRAND, FOSSILS["dark"][1]), encoding="utf-8") as f:
         drawing = f.read()
     sign = re.search(r'viewBox="([^"]*)"', drawing)[1], re.search(r'<path[^>]* d="([^"]*)"', drawing)[1]
     pack, count = Pack(os.path.join(resources, "resources.pak")), 0
