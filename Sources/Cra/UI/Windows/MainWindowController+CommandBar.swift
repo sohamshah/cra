@@ -20,8 +20,23 @@ extension MainWindowController {
         commandBar.openScoped(to: ChatGPTCommandBar.site)
     }
 
+    /// "Pin to…", "Move to…", "Go to…" and "Split with…" from their keys and menu rows: the bar, asking for the place.
+    func openCommandBar(asking command: PlaceCommand) {
+        guard commandBar.engine.offers(command, placeSubject) else { return NSSound.beep() }
+        if !commandBar.isOpen { openCommandBar(.newTab, overPage: true) }
+        guard commandBar.isOpen else { return }
+        commandBar.openScoped(.place(command))
+    }
+
+    /// What those commands act on: the tab in front, unless it is a new one with no page yet or its space is locked.
+    var placeSubject: PlaceSubject? {
+        guard let id = selectedTabID, store.item(id)?.isEmptyTab == false, !store.isLocked(space: focusedSpaceID) else { return nil }
+        return .tab(id)
+    }
+
     /// `group`: the group whose + row opened the bar (Open folders on cards); its new tab goes at the group's end.
-    func openCommandBar(_ mode: CommandBarMode, fromSidebarAddress: Bool = false, group: UUID? = nil) {
+    /// `overPage`: the bar over the page in front, whatever a new tab opens: what it is asked is about that page.
+    func openCommandBar(_ mode: CommandBarMode, fromSidebarAddress: Bool = false, group: UUID? = nil, overPage: Bool = false) {
         guard let window else { return }
         // The bar takes the popup's focus, which closes it: its row then closes it rather than opening it again (#1654).
         if !commandBar.isOpen { popupUnderCommandBar = ExtensionPopupWindow.shownExtensionID }
@@ -39,7 +54,7 @@ extension MainWindowController {
         // Settings ▸ Tabs ▸ "New tab opens": Home Page makes a New Tab that shows the home page, and the bar opens on its
         // box once it is on screen.
         let newTab = HomePage.newTab(opens: store.settings.newTabOpens, homeShown: homeShown,
-                                     forGroup: group != nil, standalone: isStandalone, locked: store.isLocked(space: focusedSpaceID))
+                                     forGroup: group != nil || overPage, standalone: isStandalone, locked: store.isLocked(space: focusedSpaceID))
         // Web Page (#2008): a tab loading the page, an extension's new tab page in Chrome's place, and no bar.
         // Not for the home page's own box, on a New Tab chrome://newtab was typed for (Discussion #1653).
         if mode == .newTab, !fromSidebarAddress, !homeSearchFromPage, newTab == .pageTab {
@@ -468,14 +483,7 @@ extension MainWindowController {
         case .moveToSpace(let id):
             moveOpenTab(toSpace: id) { [weak self] in self?.closeLibrary(shownBefore: before) }
         case .revealFolder(let id):
-            guard store.spaceID(ofItem: id) == focusedSpaceID else { return }
-            store.revealInSidebar(id, window: windowID)
-            store.setExpanded(id, true, window: windowID)
-            if sidebarUI.libraryPage != nil { closeLibrary() }
-            if !sidebarVisible { toggleSidebar() }
-            sidebarUI.keyboardFocusID = id
-            let ui = sidebarUI, space = focusedSpaceID
-            DispatchQueue.main.async { SpaceListView.jumpToFolder(id, for: ui, space: space) }
+            reveal(folder: id)
         case .moveToFolder(let id):
             // Arc's toast says which folder took it, as ⌘D's says which space (#1503).
             guard let t = selectedTabID, let space = store.spaceID(ofItem: id) else { return }
@@ -484,7 +492,46 @@ extension MainWindowController {
                 closeLibrary(shownBefore: before)
                 showToast(PinTabToast.text(folderTitle: store.item(id)?.title ?? ""))
             }
+        case .place(let command, let place):
+            store.recordCommandUse(place.usageKey)
+            if command == .go { return go(to: place) }
+            send(command, to: place, staying: commandBar.staysHere) { [weak self] in self?.closeLibrary(shownBefore: before) }
         }
+    }
+
+    /// "Pin to" and "Move to" (PlaceCommand): the open tab, with its split, goes there. The window goes along to another
+    /// space, unless it was sent with ⌘Return (`staying`): then the next tab here is shown. `moved`: runs once it is there.
+    func send(_ command: PlaceCommand, to place: TabPlace, staying: Bool, moved: @escaping @MainActor () -> Void = {}) {
+        guard let t = selectedTabID else { return }
+        ProfileMoveDialog.ask([store.splitContaining(t)?.id ?? t], toSpace: place.space, in: store, over: window) { [weak self] in
+            guard let self, store.sendTab(t, to: place, window: windowID, staying: staying) else { return }
+            if !staying { moved() }
+            showPlaceToast(command, place, for: t)
+        }
+    }
+
+    func showPlaceToast(_ command: PlaceCommand, _ place: TabPlace, for tab: UUID) {
+        let item = store.splitContaining(tab)?.id ?? tab
+        let folder = store.item(item)?.parentID.flatMap(store.item).flatMap { $0.isFolder ? $0.title ?? "" : nil }
+        showToast(PlaceTarget.toast(command, place, space: store.space(place.space)?.title ?? "", folder: folder))
+    }
+
+    /// "Go to" a space, or a folder in any of them: the window goes to its space, where the folder opens and is shown.
+    private func go(to place: TabPlace) {
+        if focusedSpaceID != place.space { store.focusSpace(place.space, window: windowID) }
+        if case .folder(let id, _) = place { reveal(folder: id) }
+    }
+
+    /// A folder of the space in front, opened and scrolled to in the sidebar.
+    private func reveal(folder id: UUID) {
+        guard store.spaceID(ofItem: id) == focusedSpaceID else { return }
+        store.revealInSidebar(id, window: windowID)
+        store.setExpanded(id, true, window: windowID)
+        if sidebarUI.libraryPage != nil { closeLibrary() }
+        if !sidebarVisible { toggleSidebar() }
+        sidebarUI.keyboardFocusID = id
+        let ui = sidebarUI, space = focusedSpaceID
+        DispatchQueue.main.async { SpaceListView.jumpToFolder(id, for: ui, space: space) }
     }
 
     /// A pick in the bar with another tab or space on screen after it closes the Library over the sidebar

@@ -29,7 +29,10 @@ import Foundation
 /// the menu as hidden rows (`hidden`).
 public enum TabsMenu {
     /// Rows are key-action identifiers.
-    public static let head = ["newTab", "pinTab", openIn, "newFolder"]
+    public static let head = ["newTab", "pinTab"] + asking + [openIn, "newFolder"]
+
+    /// "Pin to…" and "Move to…" (PlaceCommand), which only this fork has.
+    public static let asking = ForkIdentity.wearsItsLook ? [PlaceCommand.pin.actionID, PlaceCommand.move.actionID] : []
 
     /// The rows the menu draws, in Arc's groups.
     public static let sections: [[String]] = [

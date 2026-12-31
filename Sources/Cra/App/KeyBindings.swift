@@ -419,6 +419,16 @@ extension KeyBindingRegistry {
             KeyAction(id: "manageSpaces", name: L10n.key("Manage Spaces…"), section: .spaces, shortcuts: [], triggers: ["manage spaces", "reorder spaces"]),
             // Tabs
             KeyAction(id: "pinTab", name: L10n.key("Pin/Unpin Tab"), section: .tabs, shortcuts: [Shortcut("d", cmd)], triggers: ["pin", "unpin"]),
+            // This fork's, after Arc's "Pin to <folder>" and "Move to Today in <space>" (CraCore PlaceCommand): the bar asks where to.
+            // ⌃⌘ with the command's letter, beside Move Tab to Space N (⌃⌘1–9): ⌥⌘D and ⌥⌘M are macOS's.
+            KeyAction(id: PlaceCommand.pin.actionID, name: PlaceCommand.pin.title, section: .tabs, shortcuts: [Shortcut("p", [.control, .command])],
+                      triggers: ["pin to", "pin tab to", "pin to folder", "pin to space"], symbol: PlaceCommand.pin.symbol),
+            KeyAction(id: PlaceCommand.move.actionID, name: PlaceCommand.move.title, section: .tabs, shortcuts: [Shortcut("m", [.control, .command])],
+                      triggers: ["move to", "move tab to", "send to", "move to folder", "move to space"], symbol: PlaceCommand.move.symbol),
+            KeyAction(id: PlaceCommand.go.actionID, name: PlaceCommand.go.title, section: .tabs, shortcuts: [],
+                      triggers: ["go to", "jump to", "switch to", "go to folder", "go to space"], symbol: PlaceCommand.go.symbol),
+            KeyAction(id: PlaceCommand.split.actionID, name: PlaceCommand.split.title, section: .tabs, shortcuts: [],
+                      triggers: ["split with", "split view with", "split"], symbol: PlaceCommand.split.symbol),
             // Arc: Next Tab ⌥⌘↓ and ⌘}, Previous Tab ⌥⌘↑ and ⌘{ (Settings ▸ Shortcuts).
             KeyAction(id: "nextTab", name: L10n.key("Next Tab"), section: .tabs, shortcuts: [Shortcut(Shortcut.down, cmdOpt), Shortcut("]", cmdShift)], inCommandBar: false),
             KeyAction(id: "previousTab", name: L10n.key("Previous Tab"), section: .tabs, shortcuts: [Shortcut(Shortcut.up, cmdOpt), Shortcut("[", cmdShift)], inCommandBar: false),
@@ -553,7 +563,8 @@ extension KeyBindingRegistry {
             list.append(KeyAction(id: "moveTabToSpace\(n)", name: L10n.key("Move Tab to Space \(n)"), section: .spaces,
                                   shortcuts: [Shortcut("\(n)", [.command, .control])], inCommandBar: false))
         }
-        return ForkIdentity.absentCommands.isEmpty ? list : list.filter { !ForkIdentity.absentCommands.contains($0.id) }
+        let absent = ForkIdentity.absentCommands.union(PlaceCommand.absent)
+        return absent.isEmpty ? list : list.filter { !absent.contains($0.id) }
     }()
 }
 

@@ -235,6 +235,8 @@ final class LittleWindowController: NSWindowController, NSWindowDelegate, @preco
     var focusReturn = LittleWindowReturn(app: nil)
     /// The page moved into a tab of the browser window (Open in): that's where the keyboard goes.
     var movedToTab = false
+    /// That tab, once it is made: "Pin to" and "Move to" send it on (PlaceCommand).
+    private(set) var promotedTab: UUID?
     var handedBack = false
     /// Hosts a page's window.open (a sign-in popup); its URL arrives after it shows.
     let isPopupHost: Bool
@@ -564,6 +566,7 @@ final class LittleWindowController: NSWindowController, NSWindowDelegate, @preco
         commandPanel.delegate = self
         commandBar.onCommit = { [weak self] s, typed, mode in self?.handleCommit(s, typed: typed, mode: mode) }
         commandBar.currentPageURL = { [weak self] in self?.currentURL }
+        commandBar.placeSubject = { [weak self] in self?.placeSubject }
         commandBar.onClose = { [weak self] in self?.hideCommandPanel() }
         observers.observe(NSApplication.didBecomeActiveNotification) { [weak self] _ in
             MainActor.assumeIsolated {
@@ -1229,6 +1232,7 @@ final class LittleWindowController: NSWindowController, NSWindowDelegate, @preco
                                   index: slot?.index, window: target.windowID, container: state.containerID)
         if let favicon, let key = FaviconKey.key(for: b.currentURL) { app.favicons.store(favicon, forKey: key, persist: !isIncognito) }
         movedToTab = true
+        promotedTab = tab.id
         if let pendingHandoff = handoff {
             handoff = nil
             pendingHandoff.onPromote()

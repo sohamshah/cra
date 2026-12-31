@@ -530,9 +530,30 @@ extension LittleWindowController {
             if isCard { openCommandBar() }
         case .moveToSpace(let id):
             promote(to: id)
+        case .place(let command, let place):
+            store.recordCommandUse(place.usageKey)
+            send(command, to: place)
         case .moveToFolder, .revealFolder:
             break
         }
+    }
+
+    /// "Pin to" and "Move to" in this window's bar (PlaceCommand): its page becomes a tab of that space, and goes on to the place.
+    func send(_ command: PlaceCommand, to place: TabPlace) {
+        promote(to: place.space)
+        guard let tab = promotedTab, let main = app.mainWindows.first(where: { store.selectedTabID(window: $0.windowID) == tab }) else { return }
+        store.sendTab(tab, to: place, window: main.windowID)
+        main.showPlaceToast(command, place, for: tab)
+    }
+
+    /// What those commands act on here: the page, once there is one. An incognito one stays in incognito.
+    var placeSubject: PlaceSubject { hasPage && !isIncognito ? .page : .nothing }
+
+    /// Those commands from their keys: the window's bar, asking for the place.
+    func openCommandBar(asking command: PlaceCommand) {
+        guard commandBar.engine.offers(command, placeSubject) else { return NSSound.beep() }
+        openCommandBar()
+        commandBar.openScoped(.place(command))
     }
 
     /// `cra://debug?littleCommit=<typed>`: the bar's "Switch to" row for `typed`, committed as ↩

@@ -309,6 +309,16 @@ extension AppDelegate {
         // littleCommit=<typed>: the newest Little Window's command bar commits its "Switch to"
         // row for what was typed, as ↩ on it does (#316).
         if let typed = dict["littleCommit"] { littleWindows.last?.debugCommit(typed); return true }
+        // littlePlace=pin|move&type=<text>: that command in the newest Little Window (PlaceCommand), as from its key: its bar
+        // asks for the place, <text> typed. "little place <command>: <row> | <row>", then ↩.
+        if let command = dict["littlePlace"].flatMap({ PlaceCommand(rawValue: $0) }), let little = littleWindows.last {
+            little.openCommandBar(asking: command)
+            little.commandBar.update(query: dict["type"] ?? "", allowCompletion: false)
+            CraLog.note("little place \(command.rawValue): \(little.commandBar.scope?.name ?? "no scope"), "
+                        + little.commandBar.result.items.map(\.title).joined(separator: " | "))
+            little.commandBar.commit()
+            return true
+        }
         // littleProfile=<name>: the newest Little Window's page moved to the profile of that name
         // ("Default"), as a pick in its address pill's menu with "Don't ask again" on.
         if let name = dict["littleProfile"] { littleWindows.last?.debugChangeProfile(named: name); return true }

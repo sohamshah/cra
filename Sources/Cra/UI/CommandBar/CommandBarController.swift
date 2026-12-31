@@ -128,6 +128,11 @@ final class CommandBarController {
         self.store = store
     }
 
+    /// What "Pin to…" and "Move to…" act on in this bar's window (PlaceCommand), nil with no page in it.
+    var placeSubject: () -> PlaceSubject? = { nil }
+    /// ⌘Return on a place: the page goes there and the window stays. Read by `onCommit`.
+    private(set) var staysHere = false
+
     /// The group whose + row opened the bar (Open folders on cards), where its new tab goes; every opening sets it.
     private(set) var group: UUID?
 
@@ -152,6 +157,7 @@ extension CommandBarController {
 
     var placeholder: String {
         if case .site(let site)? = scope { return site.placeholder }
+        if case .place(let command)? = scope { return command.placeholder }
         if scope != nil { return L10n.tr("Search…") }
         switch mode {
         case .newTab: return L10n.tr("Search or Enter URL…")
@@ -182,7 +188,7 @@ extension CommandBarController {
         previewText = nil
         noticePressed = false
         refreshQuickAction()
-        result = listed(engine.suggestions(for: query, mode: mode, currentTabID: store.selectedTabID, spaceShown: spaceShown, folderSpace: window == .browser ? focusedSpaceID : nil))
+        result = listed(engine.suggestions(for: query, mode: mode, currentTabID: store.selectedTabID, spaceShown: spaceShown, folderSpace: window == .browser ? focusedSpaceID : nil, placing: placeSubject()))
         isOpen = true
         if onInstantLinks != nil { InstantLinksService.shared.prewarm(store) }
     }
@@ -193,7 +199,10 @@ extension CommandBarController {
         guard isOpen, focusedSpaceID != space else { return }
         focusedSpaceID = space
         engine.spaceChanged()
-        if scope == .tabs { update(query: query, allowCompletion: allowCompletion) } else { relist() }
+        switch scope {
+        case .tabs, .place: update(query: query, allowCompletion: allowCompletion)
+        default: relist()
+        }
     }
 
     /// Open on the home page: it lists nothing until something is typed (CraCore HomePage.listsRows), so the site cards
@@ -240,7 +249,9 @@ extension CommandBarController {
             case .tabs:
                 result = listed(engine.suggestions(for: newQuery, inTabsOf: focusedSpaceID ?? store.focusedSpaceID, currentTabID: store.selectedTabID))
             case .actions:
-                result = listed(engine.suggestions(forActionsMatching: newQuery, currentTabID: store.selectedTabID, spaceShown: spaceShown))
+                result = listed(engine.suggestions(forActionsMatching: newQuery, currentTabID: store.selectedTabID, spaceShown: spaceShown, placing: placeSubject()))
+            case .place(let command):
+                result = listed(engine.suggestions(for: newQuery, places: command, placing: placeSubject(), spaceShown: spaceShown))
             }
             selectedIndex = 0
             previewText = nil
@@ -260,7 +271,7 @@ extension CommandBarController {
             guard let self, self.isOpen, self.query == typed else { return }
             self.relist()
         }
-        result = listed(engine.suggestions(for: newQuery, mode: mode, currentTabID: store.selectedTabID, spaceShown: spaceShown, folderSpace: window == .browser ? focusedSpaceID : nil))
+        result = listed(engine.suggestions(for: newQuery, mode: mode, currentTabID: store.selectedTabID, spaceShown: spaceShown, folderSpace: window == .browser ? focusedSpaceID : nil, placing: placeSubject()))
         if !allowCompletion { result.inlineCompletion = nil }
         selectedIndex = 0
         previewText = nil
@@ -277,7 +288,7 @@ extension CommandBarController {
         }
         let shown = result.items.map(\.id)
         let selectedID = shown.indices.contains(selectedIndex) ? shown[selectedIndex] : nil
-        result = listed(engine.suggestions(for: query, mode: mode, currentTabID: store.selectedTabID, spaceShown: spaceShown, folderSpace: window == .browser ? focusedSpaceID : nil))
+        result = listed(engine.suggestions(for: query, mode: mode, currentTabID: store.selectedTabID, spaceShown: spaceShown, folderSpace: window == .browser ? focusedSpaceID : nil, placing: placeSubject()))
         if !allowCompletion { result.inlineCompletion = nil }
         selectedIndex = CommandBarRelist.rows(shown: shown, selected: selectedIndex, fresh: result.items.map(\.id), arrowed: false).selected
         let stillSelected = result.items.indices.contains(selectedIndex) && result.items[selectedIndex].id == selectedID
@@ -336,7 +347,7 @@ extension CommandBarController {
     private func fillText(for s: Suggestion) -> String {
         if s.id == "typed" { return query }
         switch s.kind {
-        case .search, .command, .switchSpace, .moveToSpace, .moveToFolder, .revealFolder:
+        case .search, .command, .switchSpace, .moveToSpace, .moveToFolder, .revealFolder, .place:
             return s.title
         case .switchToTab, .archived, .history, .navigate, .topDomain:
             // Arc's: https:// stays, so the field copies as a working link; http:// goes (#1074).
@@ -350,7 +361,8 @@ extension CommandBarController {
         guard scope == nil, previewText == nil, let offered = result.scope else { return false }
         scopeTyped = query
         scope = offered
-        pushFieldText("")
+        // "pin to wor": the command goes in the pill, and the name typed so far stays in the field.
+        if case .place = offered { pushFieldText(PlaceCommand.typed(query)?.rest ?? "") } else { pushFieldText("") }
         return true
     }
 
@@ -376,6 +388,24 @@ extension CommandBarController {
         scopeTyped = ""
         scope = to
         pushFieldText("")
+    }
+
+    /// "Pin to…" and its kin picked: the bar stays, now asking for the place (PlaceCommand). false for any other row.
+    private func asksWhere(_ selected: Suggestion?) -> Bool {
+        guard case .command(let id)? = selected?.kind, let command = PlaceCommand(actionID: id), engine.offers(command, placeSubject()) else { return false }
+        store.recordCommandUse(id)
+        scopeTyped = scope == nil ? query : ""
+        scope = .place(command)
+        pushFieldText("")
+        return true
+    }
+
+    /// A tab picked under "Split with…" goes beside the page in front. false for any other row.
+    private func splits(_ selected: Suggestion?, _ typed: String) -> Bool {
+        guard let selected, selected.splits else { return false }
+        close(for: .pick)
+        _ = onOpenInSplit(selected, typed)
+        return true
     }
 
     /// Backspace on the empty scoped field: back to what was typed, the hint showing again.
@@ -411,6 +441,7 @@ extension CommandBarController {
     func commit() {
         if waitForQuickAction({ [weak self] in self?.commit() }) { return }
         guard let (selected, typed) = committed() else { return }
+        if asksWhere(selected) || splits(selected, typed) { return }
         close(for: .pick)
         onCommit(selected, typed, mode)
     }
@@ -452,6 +483,14 @@ extension CommandBarController {
     func commitInBackground() {
         if waitForQuickAction({ [weak self] in self?.commitInBackground() }) { return }
         guard let (selected, typed) = committed() else { return }
+        if asksWhere(selected) || splits(selected, typed) { return }
+        if case .place? = selected?.kind {
+            staysHere = true
+            defer { staysHere = false }
+            close(for: .pick)
+            onCommit(selected, typed, mode)
+            return
+        }
         if onOpenInBackground(selected, typed) { return }
         close(for: .pick)
         onCommit(selected, typed, mode)
@@ -462,6 +501,7 @@ extension CommandBarController {
     func commitInSplit() {
         if waitForQuickAction({ [weak self] in self?.commitInSplit() }) { return }
         guard let (selected, typed) = committed() else { return }
+        if asksWhere(selected) || splits(selected, typed) { return }
         close(for: .pick)
         if !onOpenInSplit(selected, typed) { onCommit(selected, typed, mode) }
     }
@@ -482,8 +522,8 @@ extension CommandBarController {
             return site.homeURL.map { (nil, $0) }
         }
         let selected = result.items.indices.contains(selectedIndex) ? result.items[selectedIndex] : nil
-        // No tab or action matched: Return has nowhere to go, and neither scope searches the web.
-        if scope == .tabs || scope == .actions, selected == nil { return nil }
+        // No tab, action or place matched: Return has nowhere to go, and none of these scopes searches the web.
+        if scope?.needsRow == true, selected == nil { return nil }
         var typed = query
         // Enter on the typed row with an inline completion goes to the completion.
         if selectedIndex == 0, let c = result.inlineCompletion, selected?.id == "typed" { typed = c }
@@ -507,6 +547,7 @@ extension CommandBarController {
             }
             return
         }
+        if asksWhere(suggestion) || splits(suggestion, query) { return }
         close(for: .pick)
         onCommit(suggestion, query, mode)
     }
@@ -581,7 +622,7 @@ extension CommandBarController {
             return true
         }
         let selectedID = i == selectedIndex ? nil : result.items.indices.contains(selectedIndex) ? result.items[selectedIndex].id : nil
-        result = listed(engine.suggestions(for: query, mode: mode, currentTabID: store.selectedTabID, spaceShown: spaceShown, folderSpace: window == .browser ? focusedSpaceID : nil))
+        result = listed(engine.suggestions(for: query, mode: mode, currentTabID: store.selectedTabID, spaceShown: spaceShown, folderSpace: window == .browser ? focusedSpaceID : nil, placing: placeSubject()))
         if !allowCompletion { result.inlineCompletion = nil }
         selectedIndex = result.items.firstIndex { $0.id == selectedID }
             ?? SuggestionDeletion.selection(afterDeleting: i, count: result.items.count)

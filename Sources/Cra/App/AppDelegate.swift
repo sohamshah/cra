@@ -3071,6 +3071,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         case "pinTab":
             item.title = store.selectedTabID.map { store.isPinned($0) ? L10n.tr("Unpin Tab") : L10n.tr("Pin Tab") } ?? L10n.tr("Pin/Unpin Tab")
             return !main.isBlank  // a Blank Window has no pinned section (Arc)
+        case let id? where PlaceCommand(actionID: id) != nil:
+            let subject = keyLittleWindow.map { $0.placeSubject } ?? main.placeSubject
+            return PlaceCommand(actionID: id).map { main.commandBar.engine.offers($0, subject) } ?? false
         case "setDefaultBrowser":
             // Only the default browser: the rest of `refresh` held the Cra menu up for seconds on some Macs (#1584).
             SystemIntegration.shared.refreshDefaultBrowser()
@@ -3990,6 +3993,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         case "print": main.currentBrowser?.print()
         case "capturePage": main.capturePage()
         case ChatGPTCommandBar.actionID: main.newChatGPTMessage()
+        case let id where PlaceCommand(actionID: id) != nil:
+            if let command = PlaceCommand(actionID: id) { main.openCommandBar(asking: command) }
         case "find": main.showFindBarForCommand()
         case "findNext": main.findNext(forward: true)
         case "findPrevious": main.findNext(forward: false)

@@ -13,6 +13,20 @@ enum SuggestionKind: Equatable {
     case moveToSpace(UUID)
     case revealFolder(UUID)
     case moveToFolder(UUID)
+    /// "Pin to", "Move to" or "Go to" a place (CraCore PlaceCommand, this fork's).
+    case place(PlaceCommand, TabPlace)
+}
+
+/// What "Pin to…" and "Move to…" act on: the tab in front of a browser window, or a Little Window's page, which is no tab yet.
+enum PlaceSubject: Equatable {
+    case tab(UUID)
+    case page
+    /// A Little Window with no page to send, or an incognito one.
+    case nothing
+
+    /// A page that can go to a place.
+    var moves: Bool { self != .nothing }
+    var isTab: Bool { if case .tab = self { true } else { false } }
 }
 
 struct Suggestion: Identifiable, Equatable {
@@ -35,6 +49,10 @@ struct Suggestion: Identifiable, Equatable {
     var pillName: String? = nil
     /// A command whose name the typed text starts (CraCore CommandBarRanking.namedCommand lifts it over the pages, #1775).
     var startsName = false
+    /// Where the place's path starts in the title, which has the space's icon before it.
+    var pathStart: Int? = nil
+    /// A tab's row under "Split with…": Return puts it beside the page in front.
+    var splits = false
     /// A site the user may never have been to, whose icon is not asked for (SiteIconQueue): anything but
     /// one of the user's tabs, archived tabs or visited pages.
     var isPresetSite: Bool {
@@ -103,7 +121,9 @@ final class SuggestionEngine {
 
     /// `spaceShown` is the space the bar's window shows, which "Switch to" leaves out: a Little
     /// Window's own target (#316); nil, the focused space.
-    func suggestions(for rawQuery: String, mode: CommandBarMode, currentTabID: UUID?, spaceShown: UUID? = nil, folderSpace: UUID? = nil) -> SuggestionResult {
+    /// `placing`: what "Pin to…" and its kin act on (PlaceCommand).
+    func suggestions(for rawQuery: String, mode: CommandBarMode, currentTabID: UUID?, spaceShown: UUID? = nil, folderSpace: UUID? = nil,
+                     placing: PlaceSubject? = nil) -> SuggestionResult {
         let query = rawQuery.trimmingCharacters(in: .whitespaces)
         // A typed chrome:// finds Chromium's pages, which show as cra:// (#944).
         let q = ChromePageAddress.query(query.lowercased())
@@ -139,7 +159,8 @@ final class SuggestionEngine {
             sourceCap: sourceCap,
             folderCards: settings.folderCards,
             excludedSites: settings.commandBarExcludedSites,
-            learned: learned
+            learned: learned,
+            placing: placing
         )
         var items: [Suggestion]
         if let cached = localResultCache, cached.key == localKey {
@@ -172,7 +193,7 @@ final class SuggestionEngine {
                 local.append(contentsOf: historyMatch.items)
                 local.append(contentsOf: topDomainSuggestions(q, learned: learned, exclusions: exclusions))
             }
-            local.append(contentsOf: commandSuggestions(q, currentTabID: currentTabID, spaceShown: spaceShown, folderCards: settings.folderCards))
+            local.append(contentsOf: commandSuggestions(q, currentTabID: currentTabID, spaceShown: spaceShown, folderCards: settings.folderCards, placing: placing))
             localResultCache = LocalResultCache(key: localKey, items: local, scoredAt: now)
             items = local
         }
@@ -287,6 +308,10 @@ final class SuggestionEngine {
             items.insert(Suggestion(id: "askBlas", kind: .search, title: query, subtitle: "", url: ask, faviconKey: nil, symbol: ForkIdentity.symbol,
                                     trailing: L10n.tr("Ask Blas"), score: 0), at: min(asking ? 1 : 4, items.count))
         }
+        // Blas: "pin to" and what follows it are a place's (PlaceCommand), unless they are a Quick Action's.
+        let asked = store.quickActions.url(for: rawQuery) == nil && shortcut == nil
+            ? listPlaces(for: query, among: &items, typed: typed, placing: placing, spaceShown: spaceShown, most: maxListedRows) : nil
+        if asked != nil { completion = nil }
         // Rows are scored without their subtitles; only the ones listed get them (#617). The bar holds
         // Arc's MaxSuggestions and shows five, the rest a scroll away (#805).
         result.items = items.prefix(maxListedRows).map(finished)
@@ -295,6 +320,7 @@ final class SuggestionEngine {
         result.scope = TabSearchScope.isOffered(by: query) ? .tabs
             : SiteSearch.match(q, completion: completion?.text, keywords: currentEngines.keywords,
                                sites: ChatGPTCommandBar.sites(enabled: settings.chatGPTInCommandBar, among: currentEngines.sites)).map(CommandBarScope.site)
+        if let asked { result.scope = .place(asked) }
         if case .site(let site) = result.scope {
             // A dynamic alias keeps Space for its arguments; Tab can still explicitly choose the site's search.
             result.scopeAcceptsSpace = store.quickActions.invocation(for: rawQuery, currentURL: nil) == nil
@@ -363,12 +389,12 @@ final class SuggestionEngine {
 
     /// The bar scoped to actions (Tab on the empty field, Arc's typeTravel): commands, space
     /// switches and moves, the most used first, narrowed by what is typed.
-    func suggestions(forActionsMatching rawQuery: String, currentTabID: UUID?, spaceShown: UUID? = nil) -> SuggestionResult {
+    func suggestions(forActionsMatching rawQuery: String, currentTabID: UUID?, spaceShown: UUID? = nil, placing: PlaceSubject? = nil) -> SuggestionResult {
         let query = rawQuery.trimmingCharacters(in: .whitespaces)
         // A typed chrome:// finds Chromium's pages, which show as cra:// (#944).
         let q = ChromePageAddress.query(query.lowercased())
         var result = SuggestionResult(query: query)
-        let rows = actionRows(q, currentTabID: currentTabID, spaceShown: spaceShown, scoped: true)
+        let rows = actionRows(q, currentTabID: currentTabID, spaceShown: spaceShown, scoped: true, placing: placing)
         let ranked = ActionSearchScope.rank(rows.indices.map {
             ActionSearchScope.Candidate(id: $0, score: rows[$0].suggestion.score, uses: rows[$0].uses)
         }, typed: !q.isEmpty)
@@ -467,6 +493,7 @@ final class SuggestionEngine {
         let folderCards: Bool
         let excludedSites: [String]
         let learned: String?
+        let placing: PlaceSubject?
     }
 
     private struct LocalResultCache {
@@ -1155,9 +1182,9 @@ final class SuggestionEngine {
     /// A command's name score when the typed text starts its name (`nameScore`, ExtensionCommand.score).
     static let startsNameScore: Double = 80
 
-    private func commandSuggestions(_ q: String, currentTabID: UUID?, spaceShown: UUID?, folderCards: Bool) -> [Suggestion] {
+    private func commandSuggestions(_ q: String, currentTabID: UUID?, spaceShown: UUID?, folderCards: Bool, placing: PlaceSubject?) -> [Suggestion] {
         guard q.count >= 2 else { return [] }
-        return actionRows(q, currentTabID: currentTabID, spaceShown: spaceShown, folderCards: folderCards).map { row in
+        return actionRows(q, currentTabID: currentTabID, spaceShown: spaceShown, folderCards: folderCards, placing: placing).map { row in
             var s = row.suggestion
             s.score += Double(min(row.uses, 10)) * 2
             return s
@@ -1167,7 +1194,8 @@ final class SuggestionEngine {
     /// Commands, space switches and moves the text names (all of them with nothing typed), each
     /// scored by its name alone, with how often it was run from the bar. `scoped`: for the Actions scope, whose list is
     /// ActionSearchScope's.
-    private func actionRows(_ q: String, currentTabID: UUID?, spaceShown: UUID?, folderCards: Bool? = nil, scoped: Bool = false) -> [(suggestion: Suggestion, uses: Int)] {
+    private func actionRows(_ q: String, currentTabID: UUID?, spaceShown: UUID?, folderCards: Bool? = nil, scoped: Bool = false,
+                            placing: PlaceSubject? = nil) -> [(suggestion: Suggestion, uses: Int)] {
         var out: [(suggestion: Suggestion, uses: Int)] = []
         func nameScore(_ name: String, triggers: [String]) -> Double {
             let n = name.lowercased()
@@ -1185,6 +1213,7 @@ final class SuggestionEngine {
             && TabGroupEdits.offers(action: a.id, cards: cards) {
             if a.id == PageWatchCommand.id, !PageWatchCommand.offered(url: pageURL, incognito: incognito) { continue }
             guard SpaceLockCommand.offers(a.id, state: lock, standalone: standalone) else { continue }
+            if let command = PlaceCommand(actionID: a.id), !offers(command, placing) { continue }
             // On cards New Folder is New Group (TabGroupEdits.commandName). The row shows the name in Cra's language; typing
             // finds it by that name, its English one, Arc's other words for it (#2590), and the search words its
             // translators gave it (#240).
@@ -1454,6 +1483,127 @@ final class SuggestionEngine {
     }
 }
 
+// MARK: Places
+
+/// "Pin to…", "Move to…", "Go to…" and "Split with…" (CraCore PlaceCommand, this fork's): which are offered, and their rows.
+extension SuggestionEngine {
+    /// Not in an incognito or a Blank Window, which have no spaces and nothing pinned. A Little Window's page goes to a
+    /// place; the other commands are its browser window's.
+    func offers(_ command: PlaceCommand, _ subject: PlaceSubject?) -> Bool {
+        guard ForkIdentity.wearsItsLook, !store.isStandalone(space: store.focusedSpaceID) else { return false }
+        switch command {
+        case .pin, .move: return subject?.moves == true
+        case .go: return subject.map(\.isTab) ?? true
+        case .split: return subject?.isTab == true
+        }
+    }
+
+    /// The bar scoped to `command`: every place it can take, the most used first, narrowed by what is typed.
+    func suggestions(for rawQuery: String, places command: PlaceCommand, placing: PlaceSubject?, spaceShown: UUID? = nil) -> SuggestionResult {
+        let query = rawQuery.trimmingCharacters(in: .whitespaces)
+        var result = SuggestionResult(query: query)
+        let rows = placeRows(command, typed: query, placing: placing, spaceShown: spaceShown, named: false)
+        result.items = rows.sure + rows.loose + [rows.make].compactMap { $0 }
+        return result
+    }
+
+    /// Puts the places in `items` when `query` starts with a command's words, and says which command that is. "pin" and
+    /// "move t" only bring the command itself up beside the first commands.
+    fileprivate func listPlaces(for query: String, among items: inout [Suggestion], typed: Suggestion, placing: PlaceSubject?, spaceShown: UUID?,
+                                most: Int) -> PlaceCommand? {
+        guard let said = PlaceCommand.typed(query) else {
+            guard let command = PlaceCommand.begun(query), offers(command, placing),
+                  let at = items.firstIndex(where: { $0.id == "cmd:\(command.actionID)" }) else { return nil }
+            let after = (items.firstIndex { $0.id == typed.id } ?? 0) + 1
+            guard at > after else { return nil }
+            let row = items.remove(at: at)
+            // Under Pin Tab, which "pin" names too.
+            let slot = items.indices.contains(after) && items[after].id == "cmd:pinTab" ? after + 1 : after
+            items.insert(row, at: min(slot, items.count))
+            return nil
+        }
+        guard offers(said.command, placing), let ask = bindings.actions.first(where: { $0.id == said.command.actionID }) else { return nil }
+        let rows = placeRows(said.command, typed: said.rest, placing: placing, spaceShown: spaceShown, named: true)
+        guard said.rest.isEmpty || !rows.sure.isEmpty || !rows.loose.isEmpty || rows.make != nil else { return nil }
+        // The folders and spaces Cra lists for these words are among the places already.
+        let others = items.filter { row in
+            switch row.kind {
+            case .moveToFolder, .moveToSpace: return false
+            case .switchSpace, .revealFolder: return said.command != .go
+            default: return row.id != typed.id && row.id != "cmd:\(ask.id)"
+            }
+        }
+        let command = Suggestion(id: "cmd:\(ask.id)", kind: .command(ask.id), title: L10n.lookup(ask.name), subtitle: L10n.tr("Command"), url: nil,
+                                 faviconKey: nil, symbol: said.command.symbol, trailing: ask.primary?.display, score: 0)
+        items = PlaceTarget.arranged(command: command, sure: rows.sure, loose: rows.loose, make: rows.make, typed: typed, others: others,
+                                     bare: said.rest.isEmpty, most: most)
+        return said.command
+    }
+
+    /// `named`: with the command's words before each place, where other rows are listed too.
+    private func placeRows(_ command: PlaceCommand, typed: String, placing: PlaceSubject?, spaceShown: UUID?, named: Bool)
+        -> (sure: [Suggestion], loose: [Suggestion], make: Suggestion?) {
+        guard offers(command, placing) else { return ([], [], nil) }
+        let shown = spaceShown ?? store.focusedSpaceID
+        if command == .split {
+            guard case .tab(let current) = placing else { return ([], [], nil) }
+            return (splitRows(typed, beside: current), [], nil)
+        }
+        // A locked space's folders aren't named, and nothing goes there unseen; "Go to" asks to unlock it.
+        let locked = Set(store.orderedSpaces.filter { store.isLocked(space: $0.id) }.map(\.id))
+        let spaces = store.orderedSpaces.filter { command == .go || !locked.contains($0.id) }
+        let hidden = Set(spaces.filter { locked.contains($0.id) }.map(\.pinnedContainerID))
+        let places = PlaceTarget.all(for: command, spaces: spaces, shown: shown, spot: placing.flatMap(spot),
+                                     folderWord: TabGroupEdits.containerName(cards: store.settings.folderCards),
+                                     children: { hidden.contains($0) ? [] : self.store.children(of: $0) })
+        let found = PlaceTarget.found(typed, among: places, uses: { self.store.ranking.commandUsage[$0.usageKey] ?? 0 })
+        let lead = named ? command.pill + " " : ""
+        func row(_ t: PlaceTarget) -> Suggestion {
+            Suggestion(id: "to:\(t.place.usageKey)", kind: .place(command, t.place), title: lead + t.title, subtitle: t.kind, url: nil, faviconKey: nil,
+                       symbol: t.symbol, trailing: t.kind.isEmpty ? nil : t.kind, score: 0, spaceID: t.place.space, pathStart: lead.utf16.count)
+        }
+        let make = PlaceTarget.toMake(typed, command: command, shown: spaces.first { $0.id == shown }, among: places).map { t in
+            let name = t.path.last ?? ""
+            let title = named ? L10n.tr("Pin to New Folder “\(name)”") : L10n.tr("New Folder “\(name)”")
+            return Suggestion(id: "to:\(t.place.usageKey)", kind: .place(command, t.place), title: title, subtitle: "", url: nil, faviconKey: nil,
+                              symbol: t.symbol, trailing: t.path.first, score: 0)
+        }
+        return (found.sure.map(row), found.loose.map(row), make)
+    }
+
+    /// Where the tab (or the split it is in) is now. A Little Window's page is nowhere yet.
+    private func spot(_ subject: PlaceSubject) -> PlaceTarget.Spot? {
+        guard case .tab(let id) = subject else { return nil }
+        let item = store.splitContaining(id)?.id ?? id
+        guard let space = store.spaceID(ofItem: item) else { return nil }
+        let parent = store.item(item)?.parentID.flatMap(store.item)
+        return .init(space: space, section: store.isFavorite(item) ? .favorites : store.isPinned(item) ? .pinned : .today,
+                     folder: parent?.isFolder == true ? parent?.id : nil)
+    }
+
+    /// The space's other tabs, as the Tabs scope ranks them: a split has the tabs of one space.
+    private func splitRows(_ typed: String, beside current: UUID) -> [Suggestion] {
+        let q = ChromePageAddress.query(typed.lowercased())
+        let panes = Set(store.paneTabIDs(for: current)).union([current])
+        let exclusions = CommandBarExclusions(sites: store.settings.commandBarExcludedSites)
+        let tabs = store.visibleTabs(in: store.spaceID(ofItem: current) ?? store.focusedSpaceID).filter {
+            !panes.contains($0.id) && $0.tab != nil && !$0.isEmptyTab && !exclusions.excludesSite($0.tab?.url)
+        }
+        let byID = Dictionary(tabs.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        let scoreQuery = CommandBarScore.Query(q)
+        let ranked = TabSearchScope.rank(tabs.map { tab in
+            let url = tab.tab?.url ?? ""
+            let score = q.isEmpty ? 0 : Self.score(scoreQuery, Self.searchable(title: tab.displayTitle, url: url), url: url)
+            return TabSearchScope.Candidate(id: tab.id, score: score < Self.looseBelow ? 0 : score, lastActive: tab.tab?.timeLastActiveAt)
+        }, typed: !q.isEmpty)
+        return ranked.prefix(CommandBarRowWindow.rows(store.settings)).compactMap { byID[$0] }.map { tab in
+            Suggestion(id: "split:\(tab.id)", kind: .switchToTab(tab.id), title: tab.displayTitle, subtitle: Self.humanURL(tab.tab?.url ?? ""),
+                       url: tab.tab?.url, faviconKey: tab.tab?.faviconKey, symbol: nil, trailing: L10n.tr("Split View"), score: 0,
+                       spaceID: store.spaceID(ofItem: tab.id), splits: true)
+        }
+    }
+}
+
 /// What Tab scopes the bar to, a pill before the field until Backspace on the empty field or
 /// Escape (Arc's ScopedSearchType).
 enum CommandBarScope: Equatable {
@@ -1463,18 +1613,27 @@ enum CommandBarScope: Equatable {
     case tabs
     /// Arc's typeTravel: Tab on the empty field lists the browser's actions (#195).
     case actions
+    /// "Pin to…", "Move to…", "Go to…" or "Split with…": the places or tabs it can take (this fork's).
+    case place(PlaceCommand)
 
     var name: String {
         switch self {
         case .site(let site): return site.name
         case .tabs: return TabSearchScope.name
         case .actions: return ActionSearchScope.name
+        case .place(let command): return command.pill
         }
     }
+
+    /// Return runs the row listed and never searches: with none it does nothing.
+    var needsRow: Bool { if case .site = self { false } else { true } }
+    /// The field shows the glyph of the row Return runs, not a search's.
+    var runsRows: Bool { switch self { case .actions, .place: true; case .site, .tabs: false } }
 
     /// The hint at the field's end while Tab offers the scope: "Search YouTube", ChatGPT's "Ask ChatGPT" (#828).
     var hint: String {
         if case .site(let site) = self { return site.hint }
+        if case .place(let command) = self { return command.hint }
         return L10n.tr("Search \(name)")
     }
 }

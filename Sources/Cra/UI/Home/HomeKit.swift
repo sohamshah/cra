@@ -268,7 +268,7 @@ final class HomeSuggestionList: NSView {
             let space: Space?
             switch s.kind {
             case .switchSpace(let id), .moveToSpace(let id): space = c.store.space(id)
-            case .switchToTab where s.spaceID != c.focusedSpaceID, .moveToFolder, .archived:
+            case .switchToTab where s.spaceID != c.focusedSpaceID, .moveToFolder, .place, .archived:
                 space = s.spaceID.flatMap(c.store.space)
             default: space = nil
             }
@@ -777,8 +777,8 @@ final class HomeRowView: NSView, HomeRow {
         ])
         let accessory: String? = {
             switch s.kind {
-            case .switchToTab: return otherSpace ?? L10n.tr("Switch to Tab")
-            case .search, .command, .switchSpace, .moveToSpace, .moveToFolder, .revealFolder: return nil
+            case .switchToTab: return s.splits ? s.trailing : otherSpace ?? L10n.tr("Switch to Tab")
+            case .search, .command, .switchSpace, .moveToSpace, .moveToFolder, .revealFolder, .place: return nil
             case .archived: return s.subtitle.isEmpty ? nil : s.subtitle
             default:
                 guard let url = s.url else { return nil }

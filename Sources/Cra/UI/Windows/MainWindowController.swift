@@ -1278,6 +1278,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
         commandBar.currentPageURL = { [weak self] in self?.currentBrowser?.currentURL }
         commandBar.onOpenInBackground = { [weak self] s, typed in self?.openInBackground(s, typed: typed) ?? false }
         commandBar.onOpenInSplit = { [weak self] s, typed in self?.openInSplit(s, typed: typed) ?? false }
+        commandBar.placeSubject = { [weak self] in self?.placeSubject }
         commandBar.onInstantLinks = { [weak self] phrase, engine in self?.runInstantLinks(phrase, engine: engine) }
         commandBar.onClose = { [weak self] in self?.hideCommandPanel() }
         commandBar.onNoticeSettings = { [weak self] in self?.app.showSettingsWindow(on: SettingsPlace(.profiles)) }

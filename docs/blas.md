@@ -18,6 +18,7 @@ Blas is an anagram of *labs*, for Blas Labs. It is also an old word: Jan Baptist
 - **Marks what you saved.** Text that you saved from a page is marked on the page each time you open it.
 - **Keeps your place.** When you open a long page again, Blas offers to go to the text where you stopped.
 - **Helps when a page is gone.** When a page that you read does not load, Blas offers the text that it kept, and a button to look in the Web Archive.
+- **Sends a page to its place.** Type *pin to*, *move to*, *go to* or *split with* in the command bar, then a part of a name. See [Pin to and Move to](#pin-to-and-move-to).
 - **Answers.** The assistant panel answers questions about the page in front, about a selection, and about everything you have read. Each answer cites the pages it used.
 - **Writes a journal.** When the Mac is idle, Apple's on-device model writes one line about each page you read and a short summary of the day.
 
@@ -28,8 +29,32 @@ Blas is an anagram of *labs*, for Blas Labs. It is also an old word: Jan Baptist
 | ⇧⌘M | Open Memory (`blas://`): journal, layers, search, ask, graph, people and topics, notes, later, settings |
 | ⌥⌘A | Open or close the assistant beside the page |
 | ⌥⌘S | Save the selected text as a highlight. With the caret in saved text, remove it |
+| ⌃⌘P | *Pin to…*: pin the open tab in a space or a folder |
+| ⌃⌘M | *Move to…*: move the open tab to another space or a folder |
 
 *Pause or Resume Memory* and *Never Remember This Site…* are commands in the command bar. You can give them keys in Settings ▸ Shortcuts.
+
+## Pin to and Move to
+
+These commands are in the command bar (⌘T). Each one asks for a name.
+
+| Type | What it does with the open page | What it finds |
+| --- | --- | --- |
+| *pin to* | Pins the tab there | The pinned section of each space, Favorites, and each folder |
+| *move to* | Moves the tab there | The other spaces, *Today*, and each folder. *Pinned* and *Favorites* of a space when you type them |
+| *go to* | Goes there. The tab stays where it is | Each space and each folder |
+| *split with* | Opens another tab beside it | The other tabs of the space |
+
+There are two ways to use them:
+
+- Type all of it, for example `pin to reading`. The best match is first, and Return uses it.
+- Type `pin to` and press Return or Tab, or press the key. The command goes into a label before the field. Then type the name.
+
+Return goes with the tab to its new space. ⌘Return sends the tab and stays in the space you are in. When *pin to* finds no match, the bar offers a new folder with that name. The places that you use most come first.
+
+The tab keeps its section when you move it to another space: a pinned tab stays pinned. A tab in a split moves with its split. A locked space is not offered as a place for a tab, because its folders are hidden. The commands are not in incognito windows.
+
+The rules are in `PlaceCommand.swift`. The scenarios `blas-pin-to`, `blas-move-to` and `blas-pin-to-little` test them in the app.
 
 ## How it fits together
 

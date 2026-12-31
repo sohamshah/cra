@@ -1,0 +1,55 @@
+# This fork's "Pin to…" (CraCore PlaceCommand): typing it lists the command with the places under it, typing on narrows them,
+# and Return on the command asks for a place in a pill of its own. Nothing here is Cra's: a copy without the look has no such rows.
+budget rss=600 stalls50=10
+env CRA_BLAS_LOOK=1
+seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true, "showToolbar": false}
+seed sidebar.json {"version":1,"spaceOrder":["A0000000-0000-0000-0000-000000000001","A0000000-0000-0000-0000-000000000002"],"spaces":[{"id":"A0000000-0000-0000-0000-000000000001","title":"Home","emoji":"🏠","theme":{"colors":["#8389FF","#8389FF"],"intensity":0.5,"noise":0,"appearance":"light","accent":"#8389FF","solid":true,"key":["#8389FF"]},"favoritesContainerID":"C0000000-0000-0000-0000-000000000011","pinnedContainerID":"C0000000-0000-0000-0000-000000000012","todayContainerID":"C0000000-0000-0000-0000-000000000013","createdAt":"2026-12-01T03:00:00Z"},{"id":"A0000000-0000-0000-0000-000000000002","title":"Work","emoji":"💼","theme":{"colors":["#8389FF","#8389FF"],"intensity":0.5,"noise":0,"appearance":"light","accent":"#8389FF","solid":true,"key":["#8389FF"]},"favoritesContainerID":"C0000000-0000-0000-0000-000000000021","pinnedContainerID":"C0000000-0000-0000-0000-000000000022","todayContainerID":"C0000000-0000-0000-0000-000000000023","createdAt":"2026-12-01T03:00:00Z"}],"items":[{"id":"C0000000-0000-0000-0000-000000000011","children":[],"isUnread":false,"createdAt":"2026-12-01T03:00:00Z","data":{"container":{"_0":{"favorites":{"spaceID":"A0000000-0000-0000-0000-000000000001"}}}}},{"id":"C0000000-0000-0000-0000-000000000012","children":["F0000000-0000-0000-0000-000000000001"],"isUnread":false,"createdAt":"2026-12-01T03:00:00Z","data":{"container":{"_0":{"pinned":{"spaceID":"A0000000-0000-0000-0000-000000000001"}}}}},{"id":"C0000000-0000-0000-0000-000000000013","children":[],"isUnread":false,"createdAt":"2026-12-01T03:00:00Z","data":{"container":{"_0":{"today":{"spaceID":"A0000000-0000-0000-0000-000000000001"}}}}},{"id":"C0000000-0000-0000-0000-000000000021","children":[],"isUnread":false,"createdAt":"2026-12-01T03:00:00Z","data":{"container":{"_0":{"favorites":{"spaceID":"A0000000-0000-0000-0000-000000000002"}}}}},{"id":"C0000000-0000-0000-0000-000000000022","children":["F0000000-0000-0000-0000-000000000002"],"isUnread":false,"createdAt":"2026-12-01T03:00:00Z","data":{"container":{"_0":{"pinned":{"spaceID":"A0000000-0000-0000-0000-000000000002"}}}}},{"id":"C0000000-0000-0000-0000-000000000023","children":[],"isUnread":false,"createdAt":"2026-12-01T03:00:00Z","data":{"container":{"_0":{"today":{"spaceID":"A0000000-0000-0000-0000-000000000002"}}}}},{"id":"F0000000-0000-0000-0000-000000000001","parentID":"C0000000-0000-0000-0000-000000000012","title":"Local","children":[],"isUnread":false,"createdAt":"2026-12-01T03:00:00Z","data":{"folder":{}}},{"id":"F0000000-0000-0000-0000-000000000002","parentID":"C0000000-0000-0000-0000-000000000022","title":"Blandet","children":["F0000000-0000-0000-0000-000000000003"],"isUnread":false,"createdAt":"2026-12-01T03:00:00Z","data":{"folder":{}}},{"id":"F0000000-0000-0000-0000-000000000003","parentID":"F0000000-0000-0000-0000-000000000002","title":"Release","children":[],"isUnread":false,"createdAt":"2026-12-01T03:00:00Z","data":{"folder":{}}}]}
+cra://open?url=${PAGE}?n=pinned
+wait 2
+# "pin" has both: Pin Tab, and the command that asks where.
+cra://commandbar?query=pin
+until-log cra://debug?commandBarRows=pin Cra command bar rows pin: open=1 .*other:Pin/Unpin Tab.* \| other:Pin to…
+# The command first, so Return asks for a place, then this space's places and the other's, folders last.
+cra://commandbar?query=pin%20to
+until-log cra://debug?commandBarRows=bare Cra command bar rows bare: open=1 mode=newTab selected=0 other:Pin to… \| other:Pin to Home \| other:Pin to Home / Favorites \| other:Pin to Work \| 
+cra://debug?commandBarReturn=ask
+until-log cra://debug?commandBarScope=state command bar scope state: Pin to, .*placeholder Type a space or a folder…
+cra://debug?commandBarRows=asked
+expect-log Cra command bar rows asked: open=1 mode=newTab selected=0 other:Home \| other:Home / Favorites \| other:Work \| other:Home / Local \| other:Work / Blandet \| other:Work / Blandet / Release completion=-$
+# Nothing to do on Return with no place found: it never searches from here.
+cra://commandbar?query=zebra%20crossing/x
+until-log cra://debug?commandBarTarget=nothing command bar target nothing: none$
+cra://commandbar?query=rel
+until-log cra://debug?commandBarRows=typed Cra command bar rows typed: open=1 mode=newTab selected=0 other:Work / Blandet / Release \|? ?.*completion=-$
+cra://debug?commandBarReturn=pin
+until-log cra://debug?toastShown=pin toast shown pin: yes 'Pinned to Release'
+cra://debug?itemParent=n=pinned
+expect-log Cra: item parent n=pinned: Work / Blandet / Release$
+cra://debug?currentSpace=followed
+expect-log Cra: current space followed: Work
+# Typed in one go, the best place is first for Return, and the search stays under it.
+cra://open?url=${PAGE}?n=quick
+wait 2
+cra://commandbar?query=pin%20to%20loc
+until-log cra://debug?commandBarRows=quick Cra command bar rows quick: open=1 mode=newTab selected=0 other:Pin to Home / Local \| other:https?://.*pin
+# ⌘Return sends it there and stays here.
+cra://debug?commandBarReturn=quick&with=command
+until-log cra://debug?itemParent=n=quick Cra: item parent n=quick: Home / Local$
+cra://debug?currentSpace=stayed
+expect-log Cra: current space stayed: Work
+# Tab carries what was typed into the pill.
+cra://open?url=${PAGE}?n=favorite
+wait 2
+cra://commandbar?query=pin%20to%20work%20fav
+wait 1
+cra://debug?commandBarScope=enter
+until-log cra://debug?commandBarTarget=carried command bar target carried: to:place:favorites:A0000000-0000-0000-0000-000000000002 work fav
+cra://debug?commandBarReturn=carried
+until-log cra://debug?itemSection=n=favorite item section n=favorite: Work / favorites, split 0$
+# A name nothing has: the search stays first, and a folder of that name is one row down.
+cra://open?url=${PAGE}?n=made
+wait 2
+cra://commandbar?query=pin%20to%20Recipes
+until-log cra://debug?commandBarRows=make Cra command bar rows make: open=1 mode=newTab selected=0 other:https?://[^|]* \| other:Pin to New Folder “Recipes”
+cra://debug?commandBarPick=New%20Folder
+until-log cra://debug?itemParent=n=made Cra: item parent n=made: Work / Recipes$

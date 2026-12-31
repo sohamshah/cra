@@ -179,10 +179,10 @@ extension AppDelegate {
             CraLog.note("crashed page \(label): \(CrashedPageView.shown(on: browser)?.debugReadout(pressReload: dict["reload"] == "1") ?? "none")")
             return true
         }
-        // commandBarReturn=<label>: Return in the browser window's open bar, on the selected row (#667).
+        // commandBarReturn=<label>: Return in the browser window's open bar, on the selected row (#667); with=command: ⌘Return.
         if let label = dict["commandBarReturn"] {
             CraLog.note("command bar return \(label): \(main.commandBar.isOpen ? "pressed" : "no bar")")
-            main.commandBar.commit()
+            if dict["with"] == "command" { main.commandBar.commitInBackground() } else { main.commandBar.commit() }
             return true
         }
         // libraryMore=<label> (#649): the Library's first download row hovered, its ••• and menu.
@@ -1399,6 +1399,18 @@ extension AppDelegate {
             while let p = at, let item = store.item(p), item.isFolder { path.insert(item.displayTitle, at: 0); at = item.parentID }
             let space = store.spaceID(ofItem: id).flatMap { store.space($0)?.title } ?? "?"
             CraLog.note("item parent \(text): " + ([space] + path).joined(separator: " / "))
+            return true
+        }
+        // itemSection=<text in a tab's address>: "item section <text>: <space> / favorites|pinned|today, split <n>": where that
+        // tab is, and how many panes the split it is in has (0 outside one).
+        if let text = dict["itemSection"] {
+            guard let id = store.allTabs().first(where: { $0.tab?.url.contains(text) == true })?.id else {
+                CraLog.note("item section \(text): none"); return true
+            }
+            let split = store.splitContaining(id)
+            let section = store.isFavorite(split?.id ?? id) ? "favorites" : store.isPinned(split?.id ?? id) ? "pinned" : "today"
+            let space = store.spaceID(ofItem: id).flatMap { store.space($0)?.title } ?? "?"
+            CraLog.note("item section \(text): \(space) / \(section), split \(split?.children.count ?? 0)")
             return true
         }
         // selectedTab=<label>: the front window's open tab, by address (⌘1…⌘9 scenarios).

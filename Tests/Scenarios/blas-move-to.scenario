@@ -1,0 +1,48 @@
+# This fork's "Move to…", "Go to…" and "Split with…" (CraCore PlaceCommand), beside "Pin to…" (blas-pin-to).
+budget rss=600 stalls50=10
+env CRA_BLAS_LOOK=1
+seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true, "showToolbar": false}
+seed sidebar.json {"version":1,"spaceOrder":["A0000000-0000-0000-0000-000000000001","A0000000-0000-0000-0000-000000000002"],"spaces":[{"id":"A0000000-0000-0000-0000-000000000001","title":"Home","emoji":"🏠","theme":{"colors":["#8389FF","#8389FF"],"intensity":0.5,"noise":0,"appearance":"light","accent":"#8389FF","solid":true,"key":["#8389FF"]},"favoritesContainerID":"C0000000-0000-0000-0000-000000000011","pinnedContainerID":"C0000000-0000-0000-0000-000000000012","todayContainerID":"C0000000-0000-0000-0000-000000000013","createdAt":"2026-12-01T03:00:00Z"},{"id":"A0000000-0000-0000-0000-000000000002","title":"Work","emoji":"💼","theme":{"colors":["#8389FF","#8389FF"],"intensity":0.5,"noise":0,"appearance":"light","accent":"#8389FF","solid":true,"key":["#8389FF"]},"favoritesContainerID":"C0000000-0000-0000-0000-000000000021","pinnedContainerID":"C0000000-0000-0000-0000-000000000022","todayContainerID":"C0000000-0000-0000-0000-000000000023","createdAt":"2026-12-01T03:00:00Z"}],"items":[{"id":"C0000000-0000-0000-0000-000000000011","children":[],"isUnread":false,"createdAt":"2026-12-01T03:00:00Z","data":{"container":{"_0":{"favorites":{"spaceID":"A0000000-0000-0000-0000-000000000001"}}}}},{"id":"C0000000-0000-0000-0000-000000000012","children":["F0000000-0000-0000-0000-000000000001"],"isUnread":false,"createdAt":"2026-12-01T03:00:00Z","data":{"container":{"_0":{"pinned":{"spaceID":"A0000000-0000-0000-0000-000000000001"}}}}},{"id":"C0000000-0000-0000-0000-000000000013","children":[],"isUnread":false,"createdAt":"2026-12-01T03:00:00Z","data":{"container":{"_0":{"today":{"spaceID":"A0000000-0000-0000-0000-000000000001"}}}}},{"id":"C0000000-0000-0000-0000-000000000021","children":[],"isUnread":false,"createdAt":"2026-12-01T03:00:00Z","data":{"container":{"_0":{"favorites":{"spaceID":"A0000000-0000-0000-0000-000000000002"}}}}},{"id":"C0000000-0000-0000-0000-000000000022","children":["F0000000-0000-0000-0000-000000000002"],"isUnread":false,"createdAt":"2026-12-01T03:00:00Z","data":{"container":{"_0":{"pinned":{"spaceID":"A0000000-0000-0000-0000-000000000002"}}}}},{"id":"C0000000-0000-0000-0000-000000000023","children":[],"isUnread":false,"createdAt":"2026-12-01T03:00:00Z","data":{"container":{"_0":{"today":{"spaceID":"A0000000-0000-0000-0000-000000000002"}}}}},{"id":"F0000000-0000-0000-0000-000000000001","parentID":"C0000000-0000-0000-0000-000000000012","title":"Local","children":[],"isUnread":false,"createdAt":"2026-12-01T03:00:00Z","data":{"folder":{}}},{"id":"F0000000-0000-0000-0000-000000000002","parentID":"C0000000-0000-0000-0000-000000000022","title":"Blandet","children":["F0000000-0000-0000-0000-000000000003"],"isUnread":false,"createdAt":"2026-12-01T03:00:00Z","data":{"folder":{}}},{"id":"F0000000-0000-0000-0000-000000000003","parentID":"F0000000-0000-0000-0000-000000000002","title":"Release","children":[],"isUnread":false,"createdAt":"2026-12-01T03:00:00Z","data":{"folder":{}}}]}
+cra://open?url=${PAGE}?n=stays
+wait 2
+cra://open?url=${PAGE}?n=moves
+wait 2
+# From its key, over the page in front.
+cra://action/moveTabTo
+until-log cra://debug?commandBarScope=state command bar scope state: Move to, 
+cra://debug?commandBarRows=move
+expect-log Cra command bar rows move: open=1 mode=newTab selected=0 other:Work \| other:Home / Local \| other:Work / Blandet \| other:Work / Blandet / Release completion=-$
+cra://debug?commandBarReturn=move
+until-log cra://debug?itemSection=n=moves item section n=moves: Work / today, split 0$
+cra://debug?currentSpace=moved
+expect-log Cra: current space moved: Work
+cra://debug?selectedTab=moved
+expect-log Cra: selected tab moved: .*n=moves$
+cra://debug?toastShown=move
+expect-log toast shown move: yes 'Moved to Work'
+# Back again by name: Pinned of a space is listed once it is asked for.
+cra://commandbar?query=move%20to%20home%20pin
+until-log cra://debug?commandBarRows=section Cra command bar rows section: open=1 mode=newTab selected=0 other:Move to Home / Pinned
+cra://debug?commandBarReturn=section
+until-log cra://debug?itemSection=n=moves item section n=moves: Home / pinned, split 0$
+# A sentence that starts the same way is still a search.
+cra://commandbar?query=move%20to%20canada
+until-log cra://debug?commandBarRows=search Cra command bar rows search: open=1 mode=newTab selected=0 other:https?://[^|]*canada
+reject-log Cra command bar rows search: .*Move to…
+# Split with: the other tabs of the space, and the one picked opens beside this one.
+cra://commandbar?query=split%20with
+wait 1
+cra://debug?commandBarReturn=split
+until-log cra://debug?commandBarRows=split Cra command bar rows split: open=1 mode=newTab selected=0 tab:[^|]*n=stays completion=-$
+cra://debug?commandBarReturn=split
+until-log cra://debug?itemSection=n=stays item section n=stays: Home / (pinned|today), split 2$
+# Go to: a space, then a folder in the other one, which opens there.
+cra://commandbar?query=go%20to%20work
+until-log cra://debug?commandBarRows=go Cra command bar rows go: open=1 mode=newTab selected=0 other:Go to Work \| 
+reject-log Cra command bar rows go: .*Focus on
+cra://debug?commandBarReturn=go
+until-log cra://debug?currentSpace=went Cra: current space went: Work
+cra://commandbar?query=go%20to%20local
+wait 1
+cra://debug?commandBarReturn=folder
+until-log cra://debug?currentSpace=folder Cra: current space folder: Home

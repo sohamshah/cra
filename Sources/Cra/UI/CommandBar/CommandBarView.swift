@@ -530,7 +530,7 @@ final class CommandBarView: NSView {
         let glyph = CommandBarGlyph.resolve(
             editingURL: c.mode == .editURL && scope == nil, untouched: !previewing && (typed.isEmpty || typed == c.openedPrefill),
             // Actions run the row, not a search: Arc shows the row's glyph once something is typed.
-            scoped: scope != nil && scope != .actions, pageFaviconKey: c.openedPrefill.flatMap(FaviconKey.sectionKey(for:)),
+            scoped: scope.map { !$0.runsRows } ?? false, pageFaviconKey: c.openedPrefill.flatMap(FaviconKey.sectionKey(for:)),
             row: row.map { ($0.faviconKey, $0.symbol) }, hasFavicon: { [favicons] in favicons.image(forKey: $0) != nil })
         if let developer {
             // The developer bar's own glyph, where the bar draws it: the address is edited in place (#663 follow-up).
@@ -608,7 +608,7 @@ final class CommandBarView: NSView {
             let space: Space?
             switch s.kind {
             case .switchSpace(let id), .moveToSpace(let id): space = c.store.space(id)
-            case .switchToTab where s.spaceID != c.focusedSpaceID, .moveToFolder, .archived where !compact:
+            case .switchToTab where s.spaceID != c.focusedSpaceID, .moveToFolder, .place, .archived where !compact:
                 space = s.spaceID.flatMap(c.store.space)
             default: space = nil
             }
@@ -1228,6 +1228,7 @@ final class CommandBarRowView: NSView {
             let offset: Int?
             switch s.kind {
             case .moveToFolder: offset = FolderMoveTarget.words.lead.utf16.count
+            case .place: offset = s.pathStart
             case .archived:
                 offset = detail.range(of: " · ").map { s.title.utf16.count + detail[..<$0.upperBound].utf16.count }
             default: offset = nil
@@ -1248,7 +1249,7 @@ final class CommandBarRowView: NSView {
         let isTab = s.tabID != nil
         // "Switch to Tab" was 14 pt semibold, a tab's space too; Arc's is 13 pt medium as a command's shortcut (#1759).
         trailing.font = .systemFont(ofSize: CommandBarType.trailingSize, weight: NSFont.Weight(CommandBarType.trailingWeight))
-        trailing.stringValue = isTab ? space?.title ?? L10n.tr("Switch to Tab") : spaceName == nil ? s.trailing ?? "" : ""
+        trailing.stringValue = s.splits ? s.trailing ?? "" : isTab ? space?.title ?? L10n.tr("Switch to Tab") : spaceName == nil ? s.trailing ?? "" : ""
         // Arc's "Ask ChatGPT" row has the arrow tile too (#828).
         let arrowed = isTab || s.id == "askChatGPT"
         arrowBox.isHidden = !arrowed
@@ -1300,7 +1301,7 @@ final class CommandBarRowView: NSView {
     private static func detail(_ s: Suggestion, isApart: Bool) -> String {
         let dash = isApart ? "\u{2003}" : " — "
         switch s.kind {
-        case .switchToTab, .search, .command, .switchSpace, .moveToSpace, .moveToFolder: return ""
+        case .switchToTab, .search, .command, .switchSpace, .moveToSpace, .moveToFolder, .place: return ""
         case .archived: return s.subtitle.isEmpty ? "" : "\(dash)\(s.subtitle)"
         default:
             guard let url = s.url else { return "" }

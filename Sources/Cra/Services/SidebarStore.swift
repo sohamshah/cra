@@ -3014,6 +3014,32 @@ extension SidebarStore {
         return items[moving]?.parentID == folder
     }
 
+    /// "Pin to" and "Move to" a place (CraCore PlaceCommand, this fork's): the tab, or the split it is in, goes there, last
+    /// in a folder or in Pinned and first in Today. The window goes along to another space with the tab open; `staying`, it
+    /// shows the next tab where it is.
+    @discardableResult
+    func sendTab(_ id: UUID, to place: TabPlace, window: UUID? = nil, staying: Bool = false) -> Bool {
+        guard items[id]?.isTab == true, let space = spaces[place.space], !isStandalone(space: space.id) else { return false }
+        if case .folder(let f, _) = place { guard let folder = items[f], folder.isFolder, !folder.isLiveFolder, spaceID(ofItem: f) == space.id else { return false } }
+        let moving = splitContaining(id)?.id ?? id
+        if spaceID(ofItem: moving) != space.id {
+            if staying { moveTab(moving, toSpace: space.id) } else { moveTabAndFollow(id, toSpace: space.id, window: window) }
+            guard spaceID(ofItem: moving) == space.id else { return false }
+        }
+        switch place {
+        case .space: break
+        case .today: moveItem(moving, to: space.todayContainerID, index: 0)
+        case .pinned: moveItem(moving, to: space.pinnedContainerID, index: nil)
+        case .favorites: addToFavorites(id, in: space.id)
+        case .folder(let f, _): moveItem(moving, to: f, index: nil)
+        case .newFolder(let name, _):
+            let last = items[space.pinnedContainerID]?.children.count ?? 0
+            let folder = createFolder(named: name, in: space.pinnedContainerID, index: TabGroupEdits.newFolderIndex(inPinnedOf: last, atTop: settings.newFoldersAtTop))
+            moveItem(moving, to: folder.id, index: nil)
+        }
+        return true
+    }
+
     /// The sidebar's Move to: the tab the window has open (or its split) takes the window
     /// along, as in Arc (#86); any other tab moves on its own.
     func moveTab(_ id: UUID, toSpace sid: UUID, window: UUID?) {

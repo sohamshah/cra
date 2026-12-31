@@ -1,0 +1,33 @@
+# "Pin to…" and "Move to…" (CraCore PlaceCommand) in a Little Window, whose page becomes a tab of the place's space, and
+# beside a locked space, whose folders they don't name. Little Windows are blas-pin-to's; the lock is Cra's space-lock.
+budget rss=700 stalls50=20
+env CRA_BLAS_LOOK=1
+seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true, "showToolbar": false}
+seed sidebar.json {"version":1,"spaceOrder":["A0000000-0000-0000-0000-000000000001","A0000000-0000-0000-0000-000000000002"],"spaces":[{"id":"A0000000-0000-0000-0000-000000000001","title":"Home","emoji":"🏠","theme":{"colors":["#8389FF","#8389FF"],"intensity":0.5,"noise":0,"appearance":"light","accent":"#8389FF","solid":true,"key":["#8389FF"]},"favoritesContainerID":"C0000000-0000-0000-0000-000000000011","pinnedContainerID":"C0000000-0000-0000-0000-000000000012","todayContainerID":"C0000000-0000-0000-0000-000000000013","createdAt":"2026-12-01T03:00:00Z"},{"id":"A0000000-0000-0000-0000-000000000002","title":"Work","emoji":"💼","theme":{"colors":["#8389FF","#8389FF"],"intensity":0.5,"noise":0,"appearance":"light","accent":"#8389FF","solid":true,"key":["#8389FF"]},"favoritesContainerID":"C0000000-0000-0000-0000-000000000021","pinnedContainerID":"C0000000-0000-0000-0000-000000000022","todayContainerID":"C0000000-0000-0000-0000-000000000023","createdAt":"2026-12-01T03:00:00Z"}],"items":[{"id":"C0000000-0000-0000-0000-000000000011","children":[],"isUnread":false,"createdAt":"2026-12-01T03:00:00Z","data":{"container":{"_0":{"favorites":{"spaceID":"A0000000-0000-0000-0000-000000000001"}}}}},{"id":"C0000000-0000-0000-0000-000000000012","children":["F0000000-0000-0000-0000-000000000001"],"isUnread":false,"createdAt":"2026-12-01T03:00:00Z","data":{"container":{"_0":{"pinned":{"spaceID":"A0000000-0000-0000-0000-000000000001"}}}}},{"id":"C0000000-0000-0000-0000-000000000013","children":[],"isUnread":false,"createdAt":"2026-12-01T03:00:00Z","data":{"container":{"_0":{"today":{"spaceID":"A0000000-0000-0000-0000-000000000001"}}}}},{"id":"C0000000-0000-0000-0000-000000000021","children":[],"isUnread":false,"createdAt":"2026-12-01T03:00:00Z","data":{"container":{"_0":{"favorites":{"spaceID":"A0000000-0000-0000-0000-000000000002"}}}}},{"id":"C0000000-0000-0000-0000-000000000022","children":["F0000000-0000-0000-0000-000000000002"],"isUnread":false,"createdAt":"2026-12-01T03:00:00Z","data":{"container":{"_0":{"pinned":{"spaceID":"A0000000-0000-0000-0000-000000000002"}}}}},{"id":"C0000000-0000-0000-0000-000000000023","children":[],"isUnread":false,"createdAt":"2026-12-01T03:00:00Z","data":{"container":{"_0":{"today":{"spaceID":"A0000000-0000-0000-0000-000000000002"}}}}},{"id":"F0000000-0000-0000-0000-000000000001","parentID":"C0000000-0000-0000-0000-000000000012","title":"Local","children":[],"isUnread":false,"createdAt":"2026-12-01T03:00:00Z","data":{"folder":{}}},{"id":"F0000000-0000-0000-0000-000000000002","parentID":"C0000000-0000-0000-0000-000000000022","title":"Blandet","children":["F0000000-0000-0000-0000-000000000003"],"isUnread":false,"createdAt":"2026-12-01T03:00:00Z","data":{"folder":{}}},{"id":"F0000000-0000-0000-0000-000000000003","parentID":"F0000000-0000-0000-0000-000000000002","title":"Release","children":[],"isUnread":false,"createdAt":"2026-12-01T03:00:00Z","data":{"folder":{}}}]}
+cra://open?url=${PAGE}?n=main
+wait 2
+cra://open?url=${PAGE}?n=little&little=1
+wait 2
+cra://debug?littlePlace=pin&type=rel
+until-log cra://debug?itemParent=n=little Cra: item parent n=little: Work / Blandet / Release$
+expect-log little place pin: Pin to, Work / Blandet / Release
+until-log cra://debug?currentSpace=promoted Cra: current space promoted: Work
+cra://open?url=${PAGE}?n=second&little=1
+wait 2
+cra://debug?littlePlace=move&type=home
+until-log cra://debug?itemSection=n=second item section n=second: Home / today, split 0$
+expect-log little place move: Move to, Home
+# Home locked, with Work in front: neither its name nor its folder is offered, and "Go to…" still is, which asks to unlock.
+cra://debug?spaceLockAnswer=yes
+cra://debug?spaceLockDo=lock
+wait 1
+cra://debug?answerDialog=Lock%20Space
+wait 1
+cra://action/space2
+until-log cra://debug?currentSpace=beside Cra: current space beside: Work
+cra://commandbar?query=pin%20to
+until-log cra://debug?commandBarRows=locked Cra command bar rows locked: open=1 mode=newTab selected=0 other:Pin to… \| other:Pin to Work \| 
+reject-log Cra command bar rows locked: .*Home
+cra://commandbar?query=go%20to%20hom
+until-log cra://debug?commandBarRows=unlock Cra command bar rows unlock: open=1 mode=newTab selected=0 other:Go to Home \| 
+reject-log Cra command bar rows unlock: .*Local
